@@ -1,6 +1,6 @@
 # 0004 — The page reads through the public API with the reader's session and decides no rights
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-06
 
 ## Context
@@ -24,5 +24,5 @@ page that decided rights itself would become a second place where rights are kep
 
 ## Consequences
 
-The page is consistent with the file system and the API by construction. Session rooms and profiles
+The page is consistent with the file system and the API by construction. Rooms and profiles
 take effect without any change to the module.

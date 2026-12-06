@@ -12,10 +12,10 @@ New records start from [the template](0000-template.md).
 
 | Record | Decision | Status |
 |---|---|---|
-| [0001](0001-show-the-kernels-view-file.md) | The page shows the kernel's view file, the same one agents read; it does not rebuild the view | proposed |
-| [0002](0002-render-in-the-browser.md) | Markdown is rendered in the browser with the frame's renderer, not by a wiki engine | proposed |
-| [0003](0003-fixed-rules-for-rendering.md) | Rendering follows fixed sanitizer rules, and files never open as a page | proposed |
-| [0004](0004-read-through-the-public-api.md) | The page reads through the public API with the reader's session and decides no rights | proposed |
-| [0005](0005-a-page-of-its-own.md) | A page of its own in the module; the rendering is shared with the frame's index tab | proposed |
-| [0006](0006-visible-through-an-empty-room.md) | The module becomes visible through an empty room and a reader profile | proposed |
-| [0007](0007-versions-attributes-first.md) | Older versions show their attributes now and their body once the kernel serves it | proposed |
+| [0001](0001-show-the-kernels-view-file.md) | The page shows the kernel's view file, the same one agents read; it does not rebuild the view | accepted |
+| [0002](0002-render-in-the-browser.md) | Markdown is rendered in the browser with the frame's renderer and existing extensions, not by a wiki engine | accepted |
+| [0003](0003-fixed-rules-for-rendering.md) | Rendering follows fixed sanitizer rules, and files never open as a page | accepted |
+| [0004](0004-read-through-the-public-api.md) | The page reads through the public API with the reader's session and decides no rights | accepted |
+| [0005](0005-a-page-of-its-own.md) | A page of its own in the module; the rendering is shared with the frame's index tab | accepted |
+| [0006](0006-visible-through-an-empty-room.md) | The module becomes visible through an empty room and a reader profile | accepted |
+| [0007](0007-versions-attributes-first.md) | Versions are built completely; the page detects what the kernel can serve | accepted |

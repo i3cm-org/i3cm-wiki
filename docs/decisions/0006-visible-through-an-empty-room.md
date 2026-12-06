@@ -1,6 +1,6 @@
 # 0006 — The module becomes visible through an empty room and a reader profile
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-06
 
 ## Context

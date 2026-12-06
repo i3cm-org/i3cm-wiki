@@ -5,12 +5,12 @@ Agents work on i3cm through a file system: every node of a view appears as a fol
 Markdown file `<name>.md`, whose front matter carries the object's identity, types, room, version
 and attributes. The module shows exactly that file in the browser, for people, read-only.
 
-In one paragraph: a page `main` with one component `<wiki-viewer>` fetches the Markdown view of a
+The frame is the browser interface of the kernel. In one paragraph: a page `main` with one component `<wiki-viewer>` fetches the Markdown view of a
 node from the kernel (`GET /v1/aspects/{a}/index`), turns its front matter into a collapsible
 object view, renders the body as Markdown through the frame's shared renderer, lists the node's
-children, and follows wiki links and relative links to the next node. It reads through the public
-API with the reader's own session, so a person sees exactly what they may read. Older versions show
-the attributes of that state. The module stores nothing and writes nothing.
+children, offers a table of contents, and follows wiki links and relative links to the next node.
+It reads through the public API with the reader's own session, so a person sees exactly what they may read. Older versions are
+shown as far as the kernel serves them. The module stores nothing and writes nothing.
 
 | You want to | Read |
 |---|---|
@@ -28,5 +28,30 @@ The kernel's documentation explains the concepts these pages build on:
 
 ## State
 
-These pages describe module version 0.1.0, built against the kernel 0.12 line. Things that depend
-on later kernel versions are marked **later** where they occur.
+These pages describe module version 0.1.0. Things that depend on later kernel versions are marked
+**later** where they occur.
+
+## Requires
+
+- **Kernel** 0.12 or later: module pages with a name and a level, pages that may show any view
+  (`anyAspect`), and file downloads served with
+  `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`.
+- **Browser frame** that provides, through `@i3cm/ui`: Markdown rendering with fixed sanitizer rules
+  and wiki links, the front matter parser, the object view component, paging helpers, the version
+  list with a selection event, `pageHref`, and page addresses with parameters (`context` and
+  `context-change`). See [architecture](architecture.md#what-the-frame-provides).
+
+The exact kernel and frame versions are given in the release notes of the module.
+
+## Linking to the wiki
+
+Other modules, the frame and outside texts (mails, discussions) link to the wiki with one of two
+stable addresses:
+
+| Form | Address | Stays valid |
+|---|---|---|
+| per object (preferred) | `<instance>/#p=wiki/main&a=_id&n=o:<uuid>` | as long as the object exists, also after renaming or moving |
+| per place in a view | `<instance>/#p=wiki/main&a=<aspect>&n=<node>` | as long as the node exists |
+
+Code builds the first form with `pageHref("wiki", "main", { a: "_id", n: "o:" + id })` from `@i3cm/ui` instead of assembling it; the frame's index tab offers
+"Open in wiki" only when the page is available to the reader.

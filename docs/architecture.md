@@ -18,7 +18,7 @@ flowchart LR
     MD["markdown<br/>render, sanitize, wiki links,<br/>front matter parser"]
     OV["object view component"]
     F["fetching<br/>paging, batches"]
-    V["version history"]
+    V["version list"]
   end
   K["Kernel<br/>views, objects, versions,<br/>rooms, rights"]
   M --> K
@@ -33,7 +33,7 @@ flowchart LR
 
 | File | Content |
 |---|---|
-| `module.ts` | Name `wiki`, `requires: ["base"]`; the room `wiki`; the profile `reader`; the page `main` on the level `work`; the colour start number |
+| `module.ts` | Name `wiki`, `requires: ["base"]`; the room `wiki`; the profile `reader`; the page `main` on the level `work`, allowed to show any view (`anyAspect: true`); the module's first colour in the colour scheme |
 | `ui/wiki.html` | `<template data-page="wiki">` holding only `<wiki-viewer>`; no code, no inline styles |
 | `ui/wiki.ts` and the files it imports | the component and its logic without DOM (address, object view model, error mapping) |
 | `i18n/{de,en}.ftl` | page title and all messages |
@@ -47,7 +47,8 @@ visible: the room `wiki` stays empty, and the profile `wiki:reader` grants read 
 
 | Purpose | Request |
 |---|---|
-| The Markdown view of a node, as the file system shows it | `GET /v1/aspects/{a}/index?node=<node>&name=<name>` |
+| The views to choose from | `GET /v1/aspects` |
+| The Markdown view of a node, as the file system shows it, also at a version | `GET /v1/aspects/{a}/index?node=<node>&name=<name>[&at=<version>]` |
 | The node itself, its name and its children | `GET /v1/aspects/{a}/node`, `GET /v1/aspects/{a}/children` |
 | Breadcrumbs | `GET /v1/aspects/{a}/path` |
 | The chain of nodes for an object id | `POST /v1/aspects/{a}/locate` |
@@ -65,19 +66,30 @@ reader may see; the module decides nothing about rights
 The module does not ship a Markdown library or a sanitizer of its own. The frame exports, through
 `@i3cm/ui`:
 
-- **markdown:** rendering with a fixed sanitizer configuration, wiki links as a Markdown extension,
-  the parser for the kernel's front matter format, and link resolution. The frame's own index tab
-  uses the same functions, so both show a node the same way.
-- **object view:** a collapsible component that takes the parsed front matter.
-- **fetching:** paging through lists and loading objects in batches, with a `truncated` result.
-- **version history:** the list of versions of an object.
+- **markdown:** `parseView` and `renderMarkdown`: rendering with marked and a fixed DOMPurify
+  configuration, heading anchors and the heading list for the table of contents
+  (marked-gfm-heading-id), wiki links as a small marked extension, and the parser for the kernel's
+  front matter format. The frame's own index tab uses the same functions, so both show a node the
+  same way.
+- **object view:** `<base-object-view>`, a collapsible component that takes the parsed front matter.
+- **fetching:** `fetchAll` and `loadBatches`, paging through lists and loading objects in batches,
+  with a `truncated` result.
+- **version list:** `base-version-history` in its selection mode, which reports the chosen version
+  (event `version-open`).
+- **page context:** the page receives `a`, `n` and `v` as `context` (for any view, because the page
+  is declared with `anyAspect`) and is told of changes by `context-change`, without being rebuilt.
+- **`pageHref(module, name, { a, n, v })`:** builds a page address, correctly encoded; the stable
+  address of an object in the wiki is `pageHref("wiki", "main", { a: "_id", n: "o:" + id })`.
+- **index tab:** offers "Open in wiki" with that address when the page is available to the reader.
 - **error bar:** messages instead of dialogs.
 
 ## Later
 
 - The body of a wiki page (the main text below the front matter) appears in the view as soon as the
   kernel puts it there; the module needs no change for it.
-- The body of an older version needs the view at a version (`at=` on the view); until then the body
-  of an older version is the current one, and the page says so.
+- The body of an older version needs the view at a version. The page already asks for it (`at=`)
+  and checks the `_version` it gets back: while the kernel still returns the current state, the page
+  shows the attributes of the chosen version and says that the body is current. Once the kernel serves
+  older views, the full older state appears with no change to the module.
 - Links by name only (no path) resolve through the kernel once it offers a resolver.
 - Frozen states and states that arrive through git appear as further sources in the version list.

@@ -2,7 +2,7 @@
 
 This page covers setting up the `wiki` module in a tenant. Groups, profile assignments and rights in
 general are described in the kernel's
-[tenant administration guide](https://github.com/i3cm-org/i3cm-base/blob/main/docs/tenant-admin/) and
+[tenant administration guide](https://github.com/i3cm-org/i3cm-base/blob/main/docs/tenant-admin/README.md) and
 its page on [profiles and rights](https://github.com/i3cm-org/i3cm-base/blob/main/docs/tenant-admin/profiles-and-rights.md).
 
 ## The module in a tenant
@@ -19,8 +19,9 @@ it counts as visible to someone only through its room:
 |---|---|---|
 | `wiki:reader` | read on the empty room `wiki` | a group that holds everyone who should see the page, usually all people of the tenant |
 
-Assign `wiki:reader` to that group once. The page "Wiki" then appears in the main navigation of
-those people.
+Assign `wiki:reader` to that group once. The page "Wiki" then appears as a button in the header
+for those people. Add new people to that group when you create their accounts; until then they do
+not see the page. To check, sign in as a person of the group and look for the "Wiki" button.
 
 ## What people see
 

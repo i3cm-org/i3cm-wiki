@@ -1,6 +1,6 @@
-# 0007 — Older versions show their attributes now and their body once the kernel serves it
+# 0007 — Versions are built completely; the page detects what the kernel can serve
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-06
 
 ## Context
@@ -13,14 +13,17 @@ would leave people without any history in the wiki.
 
 1. The version list comes from the kernel as it is, with account, time and kind; the module resolves
    no account names itself.
-2. Choosing a version shows the attributes of that state in the object view.
-3. The body stays current, and a band at the top says so, with a way back to the current version.
-4. As soon as the kernel serves the view at a version, the body follows the chosen version and the
-   band drops the remark.
+2. Choosing a version asks for the view at that version and checks the `_version` it gets back.
+3. If the kernel served that version, the whole older state is shown.
+4. If the kernel returned the current state, the object view shows the attributes of the chosen
+   version, the body stays current, and a band says so, with a way back to the current version.
+5. When the kernel learns to serve older views, the full older state appears with no change to the
+   module.
 
 ## Alternatives considered
 
 - **Show versions only when the body can follow:** no history at all until then.
+- **Wait for the kernel before building versions:** the feature would need a second build later.
 - **Rebuild an old body from attributes:** a second rendering of the view, which 0001 rules out.
 
 ## Consequences

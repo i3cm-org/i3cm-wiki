@@ -3,21 +3,22 @@
 This page covers what an operator of an i3cm instance needs to know about the `wiki` module.
 Everything that applies to every module (installing packages, trusted keys, module sync, backups) is
 described once in the kernel's
-[operator guide](https://github.com/i3cm-org/i3cm-base/blob/main/docs/operator/) and only referred to
+[operator guide](https://github.com/i3cm-org/i3cm-base/blob/main/docs/operator/README.md) and only referred to
 here. Making the page visible inside a tenant is described in
 [../tenant-admin/](../tenant-admin/README.md).
 
 ## Package and versions
 
-- **Optional module.** `wiki` is not mandatory. Install it on the instance, then activate it in the
-  tenants that want it.
+- **Optional module.** `wiki` is not mandatory. Install it on the instance
+  ([installing modules](https://github.com/i3cm-org/i3cm-base/blob/main/docs/operator/tenants-and-modules.md#installing-modules)),
+  then activate it in the tenants that want it.
 - **Package.** A release is a package `wiki-<version>.tar.gz` with its signature
   `wiki-<version>.tar.gz.sig`. It holds the manifest, the page template, the browser code and the
   texts. There is no WebAssembly component. Packages are built from a tag `v<x.y.z>` and signed in the
   release pipeline with the key of i3cm-org.
-- **Kernel version.** The module requires `base` and is built against the kernel 0.12 line. It uses
-  the frame's shared building blocks (`@i3cm/ui`: markdown, object view, fetching), so it needs a
-  frame that provides them.
+- **Kernel and frame.** The module requires `base`, kernel 0.12 or later, and a frame with the
+  building blocks listed under [Requires](../README.md#requires). The release notes name the exact
+  versions.
 - **Versions.** i3cm is not stable before 1.0: pin exact versions of the kernel and of the module,
   and read the release notes before an upgrade.
 

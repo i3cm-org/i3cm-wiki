@@ -1,6 +1,6 @@
 # 0001 — The page shows the kernel's view file, the same one agents read
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-06
 
 ## Context

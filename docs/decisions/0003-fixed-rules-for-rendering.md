@@ -1,11 +1,11 @@
 # 0003 — Rendering follows fixed sanitizer rules, and files never open as a page
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-06
 
 ## Context
 
-Wiki text is written by agents and by members of a session. It is read by people who often hold more
+Wiki text is written by agents and by people who write to the wiki. It is read by people who often hold more
 rights, in their own origin, where scripts run with their session. Rendered Markdown is therefore a
 path for stored script injection between levels of rights. The sanitizer's defaults allow more than a
 wiki needs, and a link to an HTML or SVG file of the node would open that file in the reader's origin.

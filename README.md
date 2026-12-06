@@ -34,6 +34,17 @@ matter that the file system shows, through the public API and with the reader's 
 - `i3cm/ui/wiki.html` — the page template
 - `i3cm/ui/wiki.ts`, `i3cm/ui/*.ts` — the `<wiki-viewer>` component
 - `i3cm/i18n/{de,en}.ftl` — texts
+- `test/ui/` — tests of the browser code (Node's test runner, no browser)
+- `test/static/` — static checks of templates and styles
 - `docs/` — documentation, starting at [docs/README.md](docs/README.md)
+
+## Documentation
+
+| You are | Read |
+|---|---|
+| an operator of an instance | [docs/operator/](docs/operator/README.md) |
+| a tenant administrator | [docs/tenant-admin/](docs/tenant-admin/README.md) |
+| a developer of the module, or linking to the wiki from elsewhere | [docs/developer/ui.md](docs/developer/ui.md), [linking to the wiki](docs/README.md#linking-to-the-wiki) |
+| interested in why it is built this way | [docs/decisions/](docs/decisions/README.md) |
 
 License: Apache-2.0

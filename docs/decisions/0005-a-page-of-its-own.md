@@ -1,6 +1,6 @@
 # 0005 — A page of its own in the module; the rendering is shared with the frame's index tab
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-06
 
 ## Context
@@ -14,7 +14,10 @@ frame would make a module-neutral tab carry wiki behaviour; building it twice wo
 1. The module has one page `main` on the level `work`, with one component `<wiki-viewer>`.
 2. Rendering, front matter parsing, link resolution and the object view are building blocks of the
    frame (`@i3cm/ui`), used by both the page and the index tab.
-3. The index tab offers "Open in wiki".
+3. The page has stable addresses that others link to: `#p=wiki/main&a=_id&n=o:<uuid>` per object
+   (built with the frame's `pageHref`), and `#p=wiki/main&a=<aspect>&n=<node>` per place in a view.
+4. The index tab offers "Open in wiki" with the first form when the page is available to the reader.
+5. The page is declared with `anyAspect`, so that the frame passes it nodes of any view.
 
 ## Alternatives considered
 
@@ -24,5 +27,6 @@ frame would make a module-neutral tab carry wiki behaviour; building it twice wo
 
 ## Consequences
 
-One rendering for the whole UI. The module waits for the frame's building blocks; it ships no copy of
+One rendering for the whole UI. Modules, the frame, mails and discussions can point to a wiki page
+with an address that survives renaming. The module waits for the frame's building blocks; it ships no copy of
 them.

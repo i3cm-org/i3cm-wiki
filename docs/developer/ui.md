@@ -244,6 +244,9 @@ fallback values), never fixed colour values. The styles of rendered Markdown com
 ## Texts and tests
 
 - All texts are in `i3cm/i18n/{de,en}.ftl`: `wiki-title` and every message above, in both files.
+- Whatever a message points to is a link to exactly that target: "back to the current version",
+  "choose a view", "sign in", the room in the object view when it is readable. A message may also
+  name the usual way there, but never only describes it.
 - Logic without DOM (address, object view input, link paths, error mapping, void answers) is tested
   with Node's test runner in `test/ui/`. Static checks in `test/static/` make sure the template holds
   only the component, there is no fixed colour, no dialog box and no other HTML assignment. Rendering

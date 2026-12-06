@@ -88,14 +88,15 @@ The module does not ship a Markdown library or a sanitizer of its own. The frame
 
 ## Search (planned for 0.12)
 
-The kernel indexes the text and the explicit attributes of every object, per language and with a
-rank, keeps the index up to date in the same transaction as each change, and checks the reader's
+The kernel indexes its objects, not the Markdown files it generates from them: the texts and the
+explicit attributes of every object, with its types and room, per language and with a rank, keeps the index up to date in the same transaction as each change, and checks the reader's
 rights for every hit. The wiki page uses that search endpoint:
 
 - a search field above the page, searching the current view by default and everything on request;
-- words in the text and attribute values from the front matter (for example `status: open`),
-  combinable;
-- hits as a list with name, type and the matching passage, each a link to the node in the page.
+- words in the texts and attribute values (for example `status: open`, the same names the front
+  matter shows), combinable;
+- hits as a list with name, type and the matching passage, each a link to the object shown as a wiki
+  page.
 
 The module builds no index of its own and filters nothing itself; what the reader may not read is
 not found.

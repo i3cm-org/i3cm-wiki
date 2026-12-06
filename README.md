@@ -20,12 +20,13 @@ Due to limitations in my Claude plan, this repo contains only spec and decisions
 
 **This repository** is the `wiki` module of [i3cm](https://github.com/i3cm-org/i3cm-base). Modules bring the business functions, such as tasks, documents and mail. The kernel provides objects, versions, rights and the interfaces for people and agents.
 
-**Fast search over a wiki of Markdown files (planned for 0.12).** A pile of Markdown files with front
-matter is easy for agents to write and hard for anyone to search. i3cm keeps such a wiki as objects
-and indexes it: the words in the text and the attribute values from the front matter, in one index
-per language, with rights checked for every hit. A search finds pages in milliseconds even across
-many thousands of them, by words, by attribute values, or both combined. The kernel builds the index;
-this module offers the search in the wiki page.
+**Fast search over objects that look like a wiki (planned for 0.12).** Inside, i3cm is an object
+model: typed objects with attributes, texts, rooms and versions. Outside, agents and people see it as
+a wiki of Markdown files with front matter. The kernel indexes the objects themselves, not generated
+files: the words in their texts and the values of their attributes, in one index per language, with
+rights checked for every hit. A search finds objects in milliseconds even across many thousands of
+them, by words, by attribute values, or both combined, and the hits are shown as wiki pages. The
+kernel builds the index; this module offers the search in the wiki page.
 
 Its namespace is `wiki:`. It lets people read, in the browser, the wiki that agents keep on i3cm
 objects through the file system. A page shows one node as the kernel presents it to agents: a

@@ -37,8 +37,8 @@ What the page needs from kernel and frame is listed under [Requires](../README.m
 ## Search (planned for 0.12)
 
 A search field above the page sends the query to the kernel's full-text search, limited to the
-current view unless the reader widens it to everything. A query combines words in the text with
-attribute values from the front matter. Hits appear as a list (name, type, matching passage), each a
+current view unless the reader widens it to everything. A query combines words in the texts of objects with
+attribute values (named as in the front matter); the index works on the objects, not on files. Hits appear as a list (name, type, matching passage), each a
 link to its node; the address keeps the query (`&q=`), so a search can be shared. The details follow
 the kernel's search interface; see [architecture](../architecture.md#search-planned-for-012).
 

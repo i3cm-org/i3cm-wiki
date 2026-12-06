@@ -7,10 +7,13 @@ its page on [profiles and rights](https://github.com/i3cm-org/i3cm-base/blob/mai
 
 ## The module in a tenant
 
-Activate the module in the tenant like any optional module. It brings the room `wiki` (below the
-root room, always empty) and the profile `wiki:reader`. It brings no types, no account and no data.
+Activate the module in the tenant like any optional module. It brings the room `wiki` (always
+empty) and the profile `wiki:reader`. It brings no types, no account and no data.
 
 ## Making the page visible
+
+This arrangement is proposed and is confirmed on a running instance with each release; the kernel
+may later offer a simpler form (see [open questions](../README.md#open-questions)).
 
 A module page is shown to people who can see the module. Because `wiki` has no objects of its own,
 it counts as visible to someone only through its room:
@@ -21,7 +24,7 @@ it counts as visible to someone only through its room:
 
 Assign `wiki:reader` to that group once. The page "Wiki" then appears as a button in the header
 for those people. Add new people to that group when you create their accounts; until then they do
-not see the page. To check, sign in as a person of the group and look for the "Wiki" button.
+not see the page. To check, sign in as a person of the group and look for the "Wiki" button. If it does not appear, check the group assignment first.
 
 ## What people see
 

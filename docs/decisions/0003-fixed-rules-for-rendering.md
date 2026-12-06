@@ -19,12 +19,14 @@ wiki needs, and a link to an HTML or SVG file of the node would open that file i
 3. External links open in a new tab with `rel="noopener noreferrer"`.
 4. Files are fetched by script and offered as downloads; previews only for text and Markdown, images
    only as `<img>` from the same origin. A file is never opened as a page.
-5. The kernel serves files with `X-Content-Type-Options: nosniff` and `Content-Security-Policy:
-   sandbox` as a second line of defence.
+5. The kernel is to serve files with `X-Content-Type-Options: nosniff` and
+   `Content-Security-Policy: sandbox` as a second line of defence (approved for the kernel, not yet
+   released).
 6. A corpus of known injections is part of the tests and must not run code.
 
 ## Alternatives considered
 
+- **The browser's own Sanitizer API:** not yet available in all browsers.
 - **The sanitizer's defaults:** they keep `style` and leave more surface than needed.
 - **Opening files as links:** simple, but an HTML or SVG file would run in the reader's origin.
 

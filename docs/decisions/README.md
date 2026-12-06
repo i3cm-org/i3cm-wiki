@@ -17,5 +17,8 @@ New records start from [the template](0000-template.md).
 | [0003](0003-fixed-rules-for-rendering.md) | Rendering follows fixed sanitizer rules, and files never open as a page | accepted |
 | [0004](0004-read-through-the-public-api.md) | The page reads through the public API with the reader's session and decides no rights | accepted |
 | [0005](0005-a-page-of-its-own.md) | A page of its own in the module; the rendering is shared with the frame's index tab | accepted |
-| [0006](0006-visible-through-an-empty-room.md) | The module becomes visible through an empty room and a reader profile | accepted |
+| [0006](0006-visible-through-an-empty-room.md) | The module becomes visible through an empty room and a reader profile | proposed |
 | [0007](0007-versions-attributes-first.md) | Versions are built completely; the page detects what the kernel can serve | accepted |
+| [0008](0008-bounded-link-resolution.md) | Links are resolved in a bounded way: the first 50 in advance, the rest when followed | accepted |
+| [0009](0009-two-browser-settings.md) | The page remembers two settings in the browser, and nothing else | accepted |
+| [0010](0010-bounded-lists-little-caching.md) | Lists are read in bounded batches, and the page caches almost nothing | accepted |

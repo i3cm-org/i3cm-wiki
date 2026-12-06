@@ -16,8 +16,11 @@ frame would make a module-neutral tab carry wiki behaviour; building it twice wo
    frame (`@i3cm/ui`), used by both the page and the index tab.
 3. The page has stable addresses that others link to: `#p=wiki/main&a=_id&n=o:<uuid>` per object
    (built with the frame's `pageHref`), and `#p=wiki/main&a=<aspect>&n=<node>` per place in a view.
-4. The index tab offers "Open in wiki" with the first form when the page is available to the reader.
-5. The page is declared with `anyAspect`, so that the frame passes it nodes of any view.
+4. *(Proposed, depends on the frame.)* The index tab offers "Open in wiki" with the first form when
+   the page is in the reader's page list.
+5. *(Proposed, needs a kernel change that is not accepted yet.)* The page is declared with
+   `anyAspect`, so that the frame passes it nodes of any view. Until then the page reads the address
+   itself.
 
 ## Alternatives considered
 
@@ -28,5 +31,5 @@ frame would make a module-neutral tab carry wiki behaviour; building it twice wo
 ## Consequences
 
 One rendering for the whole UI. Modules, the frame, mails and discussions can point to a wiki page
-with an address that survives renaming. The module waits for the frame's building blocks; it ships no copy of
-them.
+with an address that survives renaming. The module waits for the frame's building blocks; it ships
+no copy of them.

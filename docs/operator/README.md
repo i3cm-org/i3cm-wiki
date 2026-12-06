@@ -37,7 +37,9 @@ roll back, install the earlier package again.
 
 The module runs nothing on the server: no schedules, no generators, no hooks, no account. Its load
 is read requests from browsers, one view file per opened page plus small requests for room names,
-type labels, children and versions.
+type labels, children and versions. Resolving links is bounded: at most 50 links per page are
+checked in advance, walking the path one folder at a time (each folder is requested once per page),
+and a node's children are read in at most 5 requests of 1,000.
 
 ## Configuration
 
@@ -50,5 +52,4 @@ None.
 
 ## Backups
 
-The module stores no data. The room `wiki` is empty; it is part of the tenant like every room and is
-recreated by the module sync if missing.
+The module stores no data. The room `wiki` is empty and holds no data.

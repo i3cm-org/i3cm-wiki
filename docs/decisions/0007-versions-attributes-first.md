@@ -28,6 +28,9 @@ would leave people without any history in the wiki.
 
 ## Consequences
 
+The selection mode of the version list is delivered by the frame; if it is missing, the page shows
+the version list in its current form and cannot set a version itself.
+
 People see what changed in the attributes right away. Links from an older state lead to the current
 target, which the band also says. Frozen states and states that arrive through git can join the same
 list later.

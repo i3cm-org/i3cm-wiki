@@ -25,7 +25,9 @@ What the page needs from kernel and frame is listed under [Requires](../README.m
 - `a` and `n` name the node, as everywhere in the frame. `_id` with `o:<uuid>` reaches any object.
   `v` selects an older version (see [Versions](#versions)).
 - The frame passes `a`, `n` and `v` to the page as its `context` and does not rebuild the page when
-  they change; it sends `context-change` instead, and the page loads the new node.
+  they change; it sends `context-change` instead, and the page loads the new node. For views of
+  other modules the frame does this once the page flag `anyAspect` exists (an
+  [open question](../README.md#open-questions)); until then the page reads the address itself.
 - The page changes the address by assigning `location.hash`: one history entry per step, so
   addresses can be shared and the browser's back button works.
 - An address that is not valid (empty node, a version that is not a number) leads to the choice of
@@ -36,9 +38,8 @@ What the page needs from kernel and frame is listed under [Requires](../README.m
 
 Other parts link here with `<instance>/#p=wiki/main&a=_id&n=o:<uuid>` (per object, survives
 renaming and moving) or with `#p=wiki/main&a=<aspect>&n=<node>` (per place in a view). Code uses
-`pageHref("wiki", "main", { a: "_id", n: "o:" + id })` from `@i3cm/ui`. When `_id` is opened
-and `locate` finds the object in the last view chosen, the page shows it there, with that view's
-breadcrumbs.
+`pageHref("wiki", "main", { a: "_id", n: "o:" + id })` from `@i3cm/ui`. An address with `a=_id`
+shows the object in the view `_id`.
 
 ## Choosing a view
 
@@ -52,7 +53,8 @@ start page, with the other children below.
 
 The browser remembers two conveniences per tenant and account: whether the object view is open, and
 the last view chosen. Nothing else is stored, never names, titles or content. Without browser storage
-the page works the same, only without memory.
+the page works the same, only without memory
+([decision 0009](../decisions/0009-two-browser-settings.md)).
 
 ## Loading a node
 
@@ -68,8 +70,9 @@ the page works the same, only without memory.
 6. Show breadcrumbs from `GET /v1/aspects/{a}/path`.
 
 The view is fetched each time a node is opened. Type descriptions (which hold no object data) are
-kept for the session; the contents of folders walked to resolve links are kept while the page shows
-the same node.
+kept in memory while the page is open and dropped when the reader signs out; the contents of folders
+walked to resolve links are kept only while the page shows the same node
+([decision 0010](../decisions/0010-bounded-lists-little-caching.md)).
 
 ## The view file
 
@@ -146,8 +149,10 @@ looks the same, because the server answers both alike.
 
 Wiki links are recognised as a Markdown extension, so `[[…]]` inside code is left alone.
 
-**Later:** links by name only resolve through the kernel, first within the working context, then
-globally; several matches offer a choice.
+**Later (open question):** links by name only are meant to be resolved by the kernel once it offers
+a resolver; until then they are shown dotted with the hint "reference to a name, not yet
+resolvable". How several matches are handled is not decided. Why links are resolved this way:
+[decision 0008](../decisions/0008-bounded-link-resolution.md).
 
 ### Files
 
@@ -173,7 +178,8 @@ frame's Markdown functions and covered by their tests:
 2. Allowed URL schemes: `https:`, `mailto:`, `#…`, relative paths, and `blob:` for images.
    `javascript:`, `data:` and `vbscript:` are removed.
 3. Files are never opened as a page in the reader's origin. As a second line of defence the kernel
-   serves files with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`.
+   is to serve files with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`
+   (approved, not yet in a kernel release; see [open questions](../README.md#open-questions)).
 4. A corpus of known injections (script tags, event attributes, `javascript:`, `data:` and
    `vbscript:` links, SVG with script, frames, forms, nested raw HTML, entities that decode to
    `javascript:`, `[[…]]` inside code) must not run code or produce a forbidden element.
@@ -231,8 +237,8 @@ The page never stays empty without a message and never uses a dialog box.
 
 ## Colours
 
-Only the frame's colour variables (`--i3cm-*`, with Fluent tokens as fallback), never fixed colour
-values. The styles of rendered Markdown come from the frame; the module styles only its own layout
+Only the frame's colour variables (`--i3cm-*`; until the frame provides them, Fluent tokens with
+fallback values), never fixed colour values. The styles of rendered Markdown come from the frame; the module styles only its own layout
 (band, breadcrumbs, children). Light and dark follow `theme` and the event `i3cm-theme`.
 
 ## Texts and tests
@@ -241,4 +247,5 @@ values. The styles of rendered Markdown come from the frame; the module styles o
 - Logic without DOM (address, object view input, link paths, error mapping, void answers) is tested
   with Node's test runner in `test/ui/`. Static checks in `test/static/` make sure the template holds
   only the component, there is no fixed colour, no dialog box and no other HTML assignment. Rendering
-  and sanitizing are tested where they live, in the frame.
+  and sanitizing are tested where they live, in the frame, and again in the browser tests of the
+  module against a corpus of injections.

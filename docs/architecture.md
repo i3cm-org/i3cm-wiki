@@ -33,14 +33,14 @@ flowchart LR
 
 | File | Content |
 |---|---|
-| `module.ts` | Name `wiki`, `requires: ["base"]`; the room `wiki`; the profile `reader`; the page `main` on the level `work`, allowed to show any view (`anyAspect: true`); the module's first colour in the colour scheme |
+| `module.ts` | Name `wiki`, `requires: ["base"]`; the room `wiki`; the profile `reader`; the page `main` on the level `work` (with `anyAspect: true` once the kernel offers it, see [open questions](README.md#open-questions)); the module's first colour in the colour scheme |
 | `ui/wiki.html` | `<template data-page="wiki">` holding only `<wiki-viewer>`; no code, no inline styles |
 | `ui/wiki.ts` and the files it imports | the component and its logic without DOM (address, object view model, error mapping) |
 | `i18n/{de,en}.ftl` | page title and all messages |
 
-**Why a room and a profile without data.** A module page is shown to the people who can see the
-module. A module with no objects of its own needs a room that people may read so that it counts as
-visible: the room `wiki` stays empty, and the profile `wiki:reader` grants read on it. See
+**Why a room and a profile without data (proposed, see [open questions](README.md#open-questions)).**
+A module page is shown to the people who can see the module. A module with no objects of its own
+needs a room that people may read so that it counts as visible: the room `wiki` stays empty, and the profile `wiki:reader` grants read on it. See
 [decision 0006](decisions/0006-visible-through-an-empty-room.md).
 
 ## What the module reads
@@ -48,6 +48,7 @@ visible: the room `wiki` stays empty, and the profile `wiki:reader` grants read 
 | Purpose | Request |
 |---|---|
 | The views to choose from | `GET /v1/aspects` |
+| The tenant and the account, for the browser settings | `GET /v1/me` |
 | The Markdown view of a node, as the file system shows it, also at a version | `GET /v1/aspects/{a}/index?node=<node>&name=<name>[&at=<version>]` |
 | The node itself, its name and its children | `GET /v1/aspects/{a}/node`, `GET /v1/aspects/{a}/children` |
 | Breadcrumbs | `GET /v1/aspects/{a}/path` |
@@ -76,11 +77,13 @@ The module does not ship a Markdown library or a sanitizer of its own. The frame
   with a `truncated` result.
 - **version list:** `base-version-history` in its selection mode, which reports the chosen version
   (event `version-open`).
-- **page context:** the page receives `a`, `n` and `v` as `context` (for any view, because the page
-  is declared with `anyAspect`) and is told of changes by `context-change`, without being rebuilt.
+- **page context:** the page receives `a`, `n` and `v` as `context` and is told of changes by
+  `context-change`, without being rebuilt. For views of other modules this needs the page flag
+  `anyAspect` (proposed); until then the page reads the address itself.
 - **`pageHref(module, name, { a, n, v })`:** builds a page address, correctly encoded; the stable
   address of an object in the wiki is `pageHref("wiki", "main", { a: "_id", n: "o:" + id })`.
-- **index tab:** offers "Open in wiki" with that address when the page is available to the reader.
+- **index tab (proposed):** offers "Open in wiki" with that address when the page is in the
+  reader's page list. Requested from the frame; not yet agreed.
 - **error bar:** messages instead of dialogs.
 
 ## Later
@@ -91,5 +94,5 @@ The module does not ship a Markdown library or a sanitizer of its own. The frame
   and checks the `_version` it gets back: while the kernel still returns the current state, the page
   shows the attributes of the chosen version and says that the body is current. Once the kernel serves
   older views, the full older state appears with no change to the module.
-- Links by name only (no path) resolve through the kernel once it offers a resolver.
+- Links by name only (no path) resolve through the kernel once it offers a resolver (open question).
 - Frozen states and states that arrive through git appear as further sources in the version list.

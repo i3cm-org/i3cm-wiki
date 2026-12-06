@@ -5,12 +5,14 @@ Agents work on i3cm through a file system: every node of a view appears as a fol
 Markdown file `<name>.md`, whose front matter carries the object's identity, types, room, version
 and attributes. The module shows exactly that file in the browser, for people, read-only.
 
-The frame is the browser interface of the kernel. In one paragraph: a page `main` with one component `<wiki-viewer>` fetches the Markdown view of a
-node from the kernel (`GET /v1/aspects/{a}/index`), turns its front matter into a collapsible
-object view, renders the body as Markdown through the frame's shared renderer, lists the node's
-children, offers a table of contents, and follows wiki links and relative links to the next node.
-It reads through the public API with the reader's own session, so a person sees exactly what they may read. Older versions are
-shown as far as the kernel serves them. The module stores nothing and writes nothing.
+The frame is the browser interface of the kernel (see the [browser UI guide](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md)).
+
+In short: a page `main` with one component `<wiki-viewer>` fetches the Markdown view of a node from
+the kernel (`GET /v1/aspects/{a}/index`), turns its front matter into a collapsible object view,
+renders the body as Markdown through the frame's shared renderer, lists the node's children, offers a
+table of contents, and follows wiki links and relative links to the next node. It reads through the
+public API with the reader's own session, so a person sees exactly what they may read. Older versions
+are shown as far as the kernel serves them. The module stores nothing and writes nothing.
 
 | You want to | Read |
 |---|---|
@@ -29,19 +31,40 @@ The kernel's documentation explains the concepts these pages build on:
 ## State
 
 These pages describe module version 0.1.0. Things that depend on later kernel versions are marked
-**later** where they occur.
+**later** where they occur; things that are not decided yet are listed under
+[Open questions](#open-questions).
+
+Not part of the first version: editing, search, static export, differences between versions,
+comments.
 
 ## Requires
 
-- **Kernel** 0.12 or later: module pages with a name and a level, pages that may show any view
-  (`anyAspect`), and file downloads served with
-  `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`.
+- **Kernel** 0.12 or later: module pages with a name and a level.
 - **Browser frame** that provides, through `@i3cm/ui`: Markdown rendering with fixed sanitizer rules
   and wiki links, the front matter parser, the object view component, paging helpers, the version
-  list with a selection event, `pageHref`, and page addresses with parameters (`context` and
-  `context-change`). See [architecture](architecture.md#what-the-frame-provides).
+  list with a selection event, `pageHref`, the error bar, and page addresses with parameters
+  (`context` and `context-change`). See [architecture](architecture.md#what-the-frame-provides).
 
-The exact kernel and frame versions are given in the release notes of the module.
+The building blocks are agreed with the maintainers of the frame and are being built. The exact
+kernel and frame versions are given in the release notes of the module.
+
+## Open questions
+
+- **Pages for any view (proposed).** The page should receive its address parameters (`a`, `n`, `v`)
+  from the frame for every view, not only for views of its own module. That needs a page flag
+  (`anyAspect`) which the kernel does not offer yet; it has been requested, not accepted. Until then
+  the page reads the parameters from the address itself.
+- **File headers (approved, not yet released).** The kernel is to serve files with
+  `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`. Until a kernel release
+  contains this, the page's own rule (files never open as a page) is the only protection.
+- **How the page becomes visible (proposed).** An empty room and a reader profile, or an explicit
+  form in the kernel for pages without requirements; see
+  [decision 0006](decisions/0006-visible-through-an-empty-room.md).
+- **"Open in wiki" in the index tab (proposed).** Requested from the frame, not yet agreed.
+- **Front matter already parsed (proposed).** The kernel could return the front matter as JSON next
+  to the file; then no parser is left in the browser. Requested, not accepted.
+- **Links by name only.** Meant to be resolved by the kernel once it offers a resolver; how several
+  matches are handled is not decided.
 
 ## Linking to the wiki
 
@@ -53,5 +76,7 @@ stable addresses:
 | per object (preferred) | `<instance>/#p=wiki/main&a=_id&n=o:<uuid>` | as long as the object exists, also after renaming or moving |
 | per place in a view | `<instance>/#p=wiki/main&a=<aspect>&n=<node>` | as long as the node exists |
 
-Code builds the first form with `pageHref("wiki", "main", { a: "_id", n: "o:" + id })` from `@i3cm/ui` instead of assembling it; the frame's index tab offers
-"Open in wiki" only when the page is available to the reader.
+Code builds the first form with `pageHref("wiki", "main", { a: "_id", n: "o:" + id })` from
+`@i3cm/ui` instead of assembling it. If the module is not active in the tenant, the frame shows
+"page not available". A readable path form (`&path=/…`) may be added later; the two forms above
+stay valid.

@@ -86,6 +86,20 @@ The module does not ship a Markdown library or a sanitizer of its own. The frame
   reader's page list. Requested from the frame; not yet agreed.
 - **error bar:** messages instead of dialogs.
 
+## Search (planned for 0.12)
+
+The kernel indexes the text and the explicit attributes of every object, per language and with a
+rank, keeps the index up to date in the same transaction as each change, and checks the reader's
+rights for every hit. The wiki page uses that search endpoint:
+
+- a search field above the page, searching the current view by default and everything on request;
+- words in the text and attribute values from the front matter (for example `status: open`),
+  combinable;
+- hits as a list with name, type and the matching passage, each a link to the node in the page.
+
+The module builds no index of its own and filters nothing itself; what the reader may not read is
+not found.
+
 ## Later
 
 - The body of a wiki page (the main text below the front matter) appears in the view as soon as the

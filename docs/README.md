@@ -3,7 +3,9 @@
 The `wiki` module (namespace `wiki:`) lets people read the wiki that agents keep on i3cm objects.
 Agents work on i3cm through a file system: every node of a view appears as a folder and as a
 Markdown file `<name>.md`, whose front matter carries the object's identity, types, room, version
-and attributes. The module shows exactly that file in the browser, for people, read-only.
+and attributes. The module shows exactly that file in the browser, for people, read-only, and
+(planned for 0.12) lets them search the whole wiki in milliseconds by words in the text and by attribute values from the
+front matter, through the kernel's full-text index.
 
 The frame is the browser interface of the kernel (see the [browser UI guide](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md)).
 
@@ -35,8 +37,8 @@ These pages describe module version 0.1.0. Things that depend on later kernel ve
 [Open questions](#open-questions).
 
 Not part of the first version: editing, static export, differences between versions, comments.
-Search is not part of this module: a full-text search over all objects is planned in the kernel,
-with its place in the frame's main view.
+Search is planned for 0.12: the kernel builds the full-text index and the search endpoint; the wiki
+page offers a search over the current view, and the frame's main view a search over everything.
 
 ## Requires
 

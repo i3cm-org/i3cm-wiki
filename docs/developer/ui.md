@@ -34,6 +34,14 @@ What the page needs from kernel and frame is listed under [Requires](../README.m
   views with the notice "address not valid".
 - A newer step makes the answers to older steps void: only the latest step changes the page.
 
+## Search (planned for 0.12)
+
+A search field above the page sends the query to the kernel's full-text search, limited to the
+current view unless the reader widens it to everything. A query combines words in the text with
+attribute values from the front matter. Hits appear as a list (name, type, matching passage), each a
+link to its node; the address keeps the query (`&q=`), so a search can be shared. The details follow
+the kernel's search interface; see [architecture](../architecture.md#search-planned-for-012).
+
 ## Stable addresses for links
 
 Other parts link here with `<instance>/#p=wiki/main&a=_id&n=o:<uuid>` (per object, survives

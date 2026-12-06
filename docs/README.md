@@ -34,8 +34,9 @@ These pages describe module version 0.1.0. Things that depend on later kernel ve
 **later** where they occur; things that are not decided yet are listed under
 [Open questions](#open-questions).
 
-Not part of the first version: editing, search, static export, differences between versions,
-comments.
+Not part of the first version: editing, static export, differences between versions, comments.
+Search is not part of this module: a full-text search over all objects is planned in the kernel,
+with its place in the frame's main view.
 
 ## Requires
 

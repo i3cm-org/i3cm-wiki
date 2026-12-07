@@ -6,7 +6,7 @@ import * as ui from "@i3cm/ui";
 import { parseAddress, formatAddress, PAGE_KEYS, type Address } from "./address.ts";
 import { parseView, get, frontOf, type FrontMatter } from "./frontmatter.ts";
 import { classify, walk, type Child } from "./links.ts";
-import { describe } from "./errors.ts";
+import { describe, type Shown } from "./errors.ts";
 import { buildModel, typeInfo, showValue, type TypeInfo, type ObjectModel } from "./object-view-model.ts";
 import * as settings from "./settings.ts";
 
@@ -35,7 +35,6 @@ const pageKey = (() => {
 if (typeof window !== "undefined") window.addEventListener("popstate", () => { pending = location.hash; });
 
 const enc = encodeURIComponent;
-const typeCache = new Map<string, Promise<TypeInfo>>();
 
 const CSS = `
 wiki-viewer { display: block; padding: 12px 16px; max-width: 72rem; }
@@ -65,13 +64,24 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   #address: Address | null = null;
   #views: { name: string; displayName?: string; builtin?: boolean }[] | null = null;
   #keys: { open: string; aspect: string } | null = null;
+  /** Type descriptions as the signed-in account sees them; dropped when the context changes. */
+  #typeCache = new Map<string, Promise<TypeInfo>>();
+  #api: unknown = undefined;
   #node: NodeOut | null = null;
   #crumbs: NodeOut[] = [];
   #folders = new Map<string, Promise<NodeOut[]>>();
+  /** Names in paths of nodes met in listings (the fallback name when names collide), by node. */
+  #names = new Map<string, string>();
   #resolved = new WeakMap<Element, Promise<NodeOut | null>>();
   #parts = { style: null as HTMLElement | null, bar: null as HTMLElement | null, alert: null as HTMLElement | null, main: null as HTMLElement | null };
 
   update() {
+    // another api means another sign-in: nothing seen with the old one may show through
+    if (this.#api !== this.api) {
+      this.#api = this.api;
+      this.#keys = null; this.#views = null;
+      this.#typeCache.clear(); this.#folders.clear(); this.#names.clear();
+    }
     if (this.#started) return;
     this.#started = true;
     this.setAttribute("data-module", "wiki");
@@ -169,14 +179,15 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     this.#parts.main!.replaceChildren(el("p", { class: "wiki-muted", role: "status" }, t("wiki-loading")));
     try {
       const q = (more = "") => `?node=${enc(ad.n)}${more}`;
-      const [views, detail, crumbs] = await Promise.all([
+      const known = this.#names.get(`${ad.a}\n${ad.n}`);
+      const [views, entry, crumbs] = await Promise.all([
         this.#listViews().catch(() => []),
-        this.api(`/v1/aspects/${enc(ad.a)}/node${q()}`).then((r) => r.json()),
+        this.api(`/v1/aspects/${enc(ad.a)}/entry${q(known ? `&name=${enc(known)}` : "")}`).then((r) => r.json()),
         this.api(`/v1/aspects/${enc(ad.a)}/path${q()}`).then((r) => r.json()).catch(() => []),
       ]);
       if (seq !== this.#seq) return;
       this.#views = views.length ? views : this.#views;
-      const node: NodeOut = detail?.node ?? detail;
+      const node: NodeOut = entry;
       this.#node = node;
       this.#crumbs = Array.isArray(crumbs) ? crumbs : [];
       this.#renderBar();
@@ -203,6 +214,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
         let after: string | null = null;
         for (let i = 0; i < MAX_PAGES; i++) {
           const page = (await (await this.api(`/v1/aspects/${enc(a)}/children?node=${enc(node)}&limit=${PAGE}${after ? `&after=${enc(after)}` : ""}`)).json()) as NodeOut[];
+          for (const c of page) if (!c.file) this.#names.set(`${a}\n${c.node}`, c.fallbackName ?? c.name ?? "");
           out.push(...page);
           if (page.length < PAGE) return out;
           after = page[page.length - 1].node;
@@ -316,10 +328,10 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   }
 
   #type(name: string): Promise<TypeInfo> {
-    let p = typeCache.get(name);
+    let p = this.#typeCache.get(name);
     if (!p) {
       p = this.api(`/v1/types/${enc(name)}`).then((r) => r.json()).then(typeInfo).catch(() => new Map());
-      typeCache.set(name, p);
+      this.#typeCache.set(name, p);
     }
     return p;
   }
@@ -356,7 +368,6 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       const a = (ev.target as Element).closest?.("a[href^='#link:']");
       if (!a) return;
       ev.preventDefault();
-      if (a.getAttribute("aria-disabled") === "true") return;
       this.#follow(a);
     });
     const src = el("pre", { class: "wiki-source", hidden: true }, source);
@@ -367,7 +378,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   }
 
   #target(a: Element) {
-    try { return decodeURIComponent((a.getAttribute("href") ?? "").slice("#link:".length)); } catch { return ""; }
+    const raw = a.getAttribute("data-link") ?? (a.getAttribute("href") ?? "").slice("#link:".length);
+    try { return decodeURIComponent(raw); } catch { return ""; }
   }
 
   /** Resolves a path link; null when it leads nowhere. Kept per link while the node is shown. */
@@ -400,8 +412,10 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       a.setAttribute("title", t("wiki-name-ref"));
       return;
     }
+    // a link that leads nowhere is no link: without href it can be neither followed nor focused
+    a.setAttribute("data-link", (a.getAttribute("href") ?? "").slice("#link:".length));
+    a.removeAttribute("href");
     a.classList.add("wiki-dead");
-    a.setAttribute("aria-disabled", "true");
     if (!a.querySelector(".wiki-dead-note")) a.append(el("span", { class: "wiki-dead-note" }, ` (${t("wiki-not-found-short")})`));
   }
 
@@ -441,9 +455,10 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   async #download(node: NodeOut) {
     const ad = this.#address!;
     try {
-      const parent = node.node;
-      const r = await this.api(`/v1/aspects/${enc(ad.a)}/file?node=${enc(parent)}&name=${enc(node.name ?? "")}`);
-      const url = URL.createObjectURL(await r.blob());
+      // a file is listed with the node that holds it and its own name
+      const r = await this.api(`/v1/aspects/${enc(ad.a)}/file?node=${enc(node.node)}&name=${enc(node.name ?? "")}`);
+      // never shown by the browser itself: the bytes as a download only
+      const url = URL.createObjectURL(new Blob([await r.blob()], { type: "application/octet-stream" }));
       const link = el("a", { href: url, download: node.name || "file" });
       document.body.append(link);
       link.click();
@@ -476,7 +491,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     this.#bar(s);
     this.#parts.main!.replaceChildren();
   }
-  #bar(s: { key: string; retry: boolean; hint?: string }) {
+  #bar(s: Shown) {
     const t = this.#t;
     this.#parts.alert!.replaceChildren(el("div", { class: "wiki-alert" }, t(s.key),
       s.hint ? el("div", { class: "wiki-muted" }, s.hint) : null,

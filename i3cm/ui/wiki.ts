@@ -200,7 +200,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       if (node.file) return this.#showFile(seq, node);
       // only an object has a page of its own; for the root and folders the kernel would make up a
       // heading, so they show their children (the root its child `_index`)
-      const name = node.name ? `&name=${enc(node.name)}` : "";
+      const own = node.pathName ?? node.name;
+      const name = own ? `&name=${enc(own)}` : "";
       const at = ad.v != null ? `&at=${ad.v}` : "";
       const [md, kids] = await Promise.all([
         node.id ? this.api(`/v1/aspects/${enc(ad.a)}/index${q(name + at)}`).then((r) => r.text()).catch((e) => (e?.status === 404 ? null : Promise.reject(e))) : Promise.resolve(null),
@@ -221,7 +222,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
         let after: string | null = null;
         for (let i = 0; i < MAX_PAGES; i++) {
           const page = (await (await this.api(`/v1/aspects/${enc(a)}/children?node=${enc(node)}&limit=${PAGE}${after ? `&after=${enc(after)}` : ""}`)).json()) as NodeOut[];
-          for (const c of page) if (!c.file) this.#names.set(`${a}\n${c.node}`, c.fallbackName ?? c.name ?? "");
+          for (const c of page) if (!c.file) this.#names.set(`${a}\n${c.node}`, c.pathName ?? c.fallbackName ?? c.name ?? "");
           out.push(...page);
           if (page.length < PAGE) return out;
           after = page[page.length - 1].node;
@@ -409,7 +410,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       const c = classify(this.#target(a));
       if (c.kind !== "path") return Promise.resolve(null);
       const start = c.from === "root" ? "" : (this.#crumbs.length > 1 ? this.#crumbs[this.#crumbs.length - 2].node : "");
-      const self = this.#node && this.#address?.n ? { node: this.#address.n, name: this.#node.name ?? "" } : undefined;
+      const self = this.#node && this.#address?.n ? { node: this.#address.n, name: this.#node.pathName ?? this.#node.name ?? "" } : undefined;
       p = walk(start, c.segments, (n) => this.#children(n), c.from === "parent" ? self : undefined)
         .then((x) => x as NodeOut | null).catch(() => null);
       this.#resolved.set(a, p);
@@ -486,7 +487,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     const ad = this.#address!;
     try {
       // a file is listed with the node that holds it and its own name
-      const r = await this.api(`/v1/aspects/${enc(ad.a)}/file?node=${enc(node.node)}&name=${enc(node.name ?? "")}`);
+      const r = await this.api(`/v1/aspects/${enc(ad.a)}/file?node=${enc(node.node)}&name=${enc(node.pathName ?? node.name ?? "")}`);
       // never shown by the browser itself: the bytes as a download only
       const url = URL.createObjectURL(new Blob([await r.blob()], { type: "application/octet-stream" }));
       const link = el("a", { href: url, download: node.name || "file" });

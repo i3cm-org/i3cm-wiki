@@ -39,11 +39,15 @@ export function classify(target: string): Target {
 }
 
 /** A child as the kernel lists it (the fields the walk needs). */
-export type Child = { node: string; name?: string; fallbackName?: string; displayName?: string; file?: boolean; id?: string; type?: string };
+export type Child = { node: string; name?: string; pathName?: string; fallbackName?: string; displayName?: string; file?: boolean; id?: string; type?: string };
 
-/** Whether a child carries this name in paths (its name, or the fallback name used on collisions). */
+/**
+ * Whether a child carries this name in paths. With `pathName` (the kernel's name in paths, collisions
+ * resolved as in FUSE) only that counts; without it, the name or the fallback name used on collisions.
+ */
 export function named(c: Child, segment: string): boolean {
   const n = (s?: string) => (s ?? "").normalize("NFC");
+  if (c.pathName != null) return n(c.pathName) === segment;
   return n(c.name) === segment || (c.fallbackName != null && n(c.fallbackName) === segment);
 }
 

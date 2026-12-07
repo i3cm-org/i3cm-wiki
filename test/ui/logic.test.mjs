@@ -9,6 +9,12 @@ import { describe } from "../../i3cm/ui/errors.ts";
 import { buildModel, typeInfo, showValue } from "../../i3cm/ui/object-view-model.ts";
 import { keys, readOpen, writeOpen, readAspect, writeAspect } from "../../i3cm/ui/settings.ts";
 
+test("names in paths: pathName of the kernel wins, else name or fallback name", () => {
+  assert.equal(named({ node: "o:1", name: "Plan", pathName: "Plan ~2" }, "Plan ~2"), true);
+  assert.equal(named({ node: "o:1", name: "Plan", pathName: "Plan ~2" }, "Plan"), false);
+  assert.equal(named({ node: "o:1", name: "Plan", fallbackName: "Plan (2026)" }, "Plan (2026)"), true);
+});
+
 test("address: views without a, node and version with a", () => {
   assert.deepEqual(parseAddress("#p=wiki/main"), { ok: true, address: null });
   assert.deepEqual(parseAddress("#p=wiki/main&a=mail%3Ainbox&n=o%3Aabc&v=3"), { ok: true, address: { a: "mail:inbox", n: "o:abc", v: 3, q: "" } });

@@ -12,20 +12,26 @@ empty) and the profile `wiki:reader`. It brings no types, no account and no data
 
 ## Making the page visible
 
-This arrangement is proposed and is confirmed on a running instance with each release; the kernel
-may later offer a simpler form (see [open questions](../README.md#open-questions)).
+**Status: proposed, not yet confirmed on a running instance**
+([decision 0006](../decisions/0006-visible-through-an-empty-room.md)). The steps below describe the
+arrangement the module is built for: pages by level and a module that counts as visible through a
+readable room, both planned for kernel 0.12. Until that is delivered and confirmed, the frame's own
+rule decides who is offered the page; it is described under
+[tool pages](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#tool-pages) in the kernel's browser UI guide (a page is offered when the
+frame loaded the module's template: the module is active and has browser code, or has a view the
+person sees). The kernel may later offer a simpler form (see
+[open questions](../README.md#open-questions)).
 
-A module page is shown to people who can see the module. Because `wiki` has no objects of its own,
-it counts as visible to someone only through its room:
+As proposed: a module page is shown to people who can see the module. Because `wiki` has no objects
+of its own, it counts as visible to someone only through its room:
 
 | Profile | Grants | Give it to |
 |---|---|---|
 | `wiki:reader` | read on the empty room `wiki` | a group that holds everyone who should see the page, usually all people of the tenant |
 
-Assign `wiki:reader` to that group once. The page "Wiki" then appears in the frame's list of pages
-for those people. Add new people to that group when you create their accounts; until then they do
-not see the page. To check, sign in as a person of the group and look for the page "Wiki". If it does not appear,
-check the group assignment first.
+Assign `wiki:reader` to that group once. The page "Wiki" is then to appear as a button in the
+frame's header for those people. Add new people to that group when you create their accounts. To
+check, sign in as a person of the group and look for the page "Wiki".
 
 ## What people see
 

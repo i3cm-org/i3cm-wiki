@@ -2,8 +2,9 @@
 
 This page describes what the wiki page shows and how it behaves: address, loading, object view,
 body, Markdown files, links, children, versions, safety, errors and keyboard use. It describes the
-first increment as it is built, and marks as **planned** what waits for a delivery of the frame or
-the kernel. The frame (the browser interface of the kernel) and the rules for module pages are
+first increment as it is built (not yet released), and marks as **planned** what waits for a
+delivery of the frame or the kernel. "The frame of kernel 0.12" means the frame on the kernel's main
+line, which exports its Markdown renderer to modules; an older frame does not. The frame (the browser interface of the kernel) and the rules for module pages are
 described in the kernel's
 [browser UI guide](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md). What the
 page needs from kernel and frame is listed under [Requires](../README.md#requires); what it does
@@ -17,7 +18,8 @@ itself until the frame delivers more is recorded in
   The template has no `data-name`; with a frame that knows named pages it is the page `wiki/main`,
   with an earlier frame the page `wiki`.
 - `<wiki-viewer>` is the class `WikiViewer extends I3cmElement` in
-  [`i3cm/ui/wiki.ts`](../../i3cm/ui/wiki.ts). It imports only `@i3cm/ui` and files of this module.
+  [`i3cm/ui/wiki.ts`](../../i3cm/ui/wiki.ts). It imports only
+  [`@i3cm/ui`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser) and files of this module.
   The module area carries `data-module="wiki"`.
 - The logic without DOM lives in files of its own:
   [`address.ts`](../../i3cm/ui/address.ts) (reading and writing the address),
@@ -39,21 +41,24 @@ itself until the frame delivers more is recorded in
 - `a` and `n` name the node, as everywhere in the frame. `a` without `n` is the root of the view.
   `_id` with `o:<uuid>` reaches any object. `v` selects an older version and must be a positive
   whole number (see [Versions](#versions)). `q` is reserved for the [search](#search-planned-for-012);
-  the page reads and writes it but does not evaluate it yet.
+  the page reads and writes it but does not evaluate it yet. An address with `q` and without `a`
+  (meant for a search over everything) shows the start today.
 - **Written form.** The page writes values encoded as `encodeURIComponent` does, but leaves `/` and
   `:` as they are: `#p=wiki/main&a=_id&n=o:<uuid>`. That holds for every address it writes,
   including the `href` of its links. It reads both forms, with `/` and `:` encoded or not.
 - **The page keeps its address itself**
   ([decision 0012](../decisions/0012-the-page-keeps-its-own-address.md)). It reads `location.hash`
   when the module file loads, on every `popstate`, on every `hashchange` (a listener on `window` in
-  the capture phase, so that it runs before the frame's) and when the component is built. A frame
-  that shortens the address while it builds the page therefore does not lose it.
+  the capture phase, so that it runs before the frame's) and when the component is built. An
+  address read before the frame rebuilt the page wins over what the frame left in the address bar:
+  if the frame shortened it meanwhile, the page writes it back with `history.replaceState`.
 - **A step** to another node, view or version is one `history.pushState` with the new address,
   followed by loading: one history entry per step and no `hashchange`, so the frame does not rebuild
   the page and removes no parameter. A step to the address already shown writes nothing and loads
   nothing; "Load again" loads without writing the address.
-- `history.replaceState` is used only when the page started without a usable address and chose a
-  view itself; it then writes that view's address.
+- Apart from that, `history.replaceState` is used only when the page started without a usable
+  address and chose a view itself; it then writes that view's address. `replaceState` is never a
+  step.
 - A link elsewhere to an address of this page (same tab, module file already loaded) changes the
   hash; the page sees the change and loads the node named.
 - An address that is not valid (a version that is not a positive whole number, `n` or `v` without
@@ -61,34 +66,39 @@ itself until the frame delivers more is recorded in
   valid; the page opens a view instead."
 - A newer step makes the answers to older steps void: only the latest step changes the page.
 
-**Planned.** Once the frame passes the address to the page as its `context` for every view the
-reader can read, stops rebuilding the page for a change within the same page and sends
-`context-change` instead, the page loads on that event; it listens for it already. Reading the
-address ahead of the frame is then no longer needed
-([decision 0017](../decisions/0017-no-page-flag-for-other-views.md)).
+**With the frame of kernel 0.12** an address opened as a link or typed in stays as given, and every
+change of the hash builds the page anew; the page's context is empty. The page therefore reads the
+address itself, as described.
 
-**Known limit until then.** When an address is opened from outside (new tab, bookmark), a frame that
-rewrites the address before the module file is loaded can drop parameters; which ones depends on the
-frame version. Within the page no parameter is lost.
+**With an older frame** that rewrites the address before the module file is loaded, an address
+opened from outside (new tab, bookmark) can lose parameters. Within the page no parameter is lost.
+
+**Planned in the frame.** A node context for pages, for every view the reader can read, and a
+`context-change` event instead of rebuilding the page. The page listens for that event already;
+reading the address ahead of the frame is then no longer needed
+([decision 0017](../decisions/0017-no-page-flag-for-other-views.md)).
 
 ## Search (planned for 0.12)
 
-A search field above the page sends the query to the kernel's full-text search, limited to the
-current view unless the reader widens it to everything. A query combines words in the texts of
-objects with attribute values (named as in the front matter); the index works on the objects, not on
-files. Hits appear as a list (name, type, matching passage), each a link to its node; the address
-keeps the query (`&q=`), so a search can be shared. The details follow the kernel's search
-interface; see [architecture](../architecture.md#search-planned-for-012). Nothing of this is built
-yet: there is no search field in the page.
+Nothing of this is built yet: there is no search field in the page, and the kernel has no search
+yet. The plan: a search field above the page is to send the query to the kernel's full-text search,
+limited to the current view unless the reader widens it to everything. A query is to combine words
+in the texts of objects with attribute values (named as in the front matter); the index is to work
+on the objects, not on files. Hits are to appear as a list (name, type, matching passage), each a
+link to its node; the address keeps the query (`&q=`), so a search can be shared. The details will
+follow the kernel's search interface; see [architecture](../architecture.md#search-planned-for-012).
 
 ## Stable addresses for links
 
 Other parts link here with `<instance>/#p=wiki/main&a=_id&n=o:<uuid>` (per object, survives renaming
 and moving) or with `#p=wiki/main&a=<aspect>&n=<node>` (per place in a view); see
 [linking to the wiki](../README.md#linking-to-the-wiki). An address with `a=_id` shows the object in
-the view `_id`. [`address.ts`](../../i3cm/ui/address.ts) holds `objectAddress(page, id)` for the
-page's own use; the module exports nothing to other modules. A helper `pageHref` in `@i3cm/ui` is
-planned in the frame.
+the view `_id`. Code of other modules builds the address with the frame's
+[`pageHref`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser):
+`pageHref("wiki", "main", { a: "_id", n: "o:" + id })`. It writes `:` encoded (`o%3A<id>`); the page
+reads both spellings. The page itself uses `objectAddress(page, id)` from
+[`address.ts`](../../i3cm/ui/address.ts), for example for the id in the object view; the module
+exports nothing to other modules.
 
 ## Views and start
 
@@ -133,8 +143,9 @@ children."
 ([decision 0020](../decisions/0020-a-part-that-fails-leaves-the-rest.md)). The entry and the view
 file decide whether the node can be shown at all; see [Errors](#errors). If the breadcrumbs, the
 children or one of the node's Markdown files cannot be loaded, the page shows everything else and,
-in the place of the missing part, "not loaded" with a button "Load again". If the name of the room
-cannot be read, the object view shows the first 8 characters of the room's id instead.
+in the place of the missing part, "not loaded" with a button "Load again". A room the reader may not
+read shows the first 8 characters of its id; if the request for the room's name fails for any other
+reason, "not loaded" stands in its place.
 
 **What is kept in memory** ([decision 0016](../decisions/0016-caches-bound-to-the-sign-in.md)). The
 view file is fetched each time a node is opened. The list of views, type descriptions, the keys for
@@ -188,9 +199,9 @@ The top line holds two controls side by side, never one inside the other:
 |---|---|---|
 | name | the entry's display name | first in the top line; the first 8 characters of the id if there is none |
 | types | `_type` | one chip per type with the type name as text; all types of an object with several |
-| room | `_room`, name from `GET /v1/rooms/{id}/path` (last element) | the room's name. The kernel returns an empty name for a room the reader may not read; then the first 8 characters of the id appear, with no further hint. |
+| room | `_room`, name from `GET /v1/rooms/{id}/path` (last element) | the room's name. The kernel returns an empty name for a room the reader may not read; then the first 8 characters of the id appear, with no further hint; the same for a request answered 403 or 404. Any other failure shows "not loaded". |
 | version | `_version` | the number in the top line; the button "Versions" next to the toggle |
-| id | `_id` | opened: the id with a "Copy" button |
+| id | `_id` | opened: the id as a link to the object's lasting address (the view `_id`, see [stable addresses](#stable-addresses-for-links)), with a "Copy" button |
 | attributes | other keys not starting with `_` | opened: a table name/value, in the order of the type descriptions (first type first), then alphabetically. Values by kind: text, localised number, localised date or time (when the type description marks the attribute as one), yes/no, list separated by commas, nested object indented |
 | system values | keys starting with `_` | opened: a group, collapsed |
 | lines that do not parse | — | opened: the raw line under "Line not readable:", never dropped silently |
@@ -212,13 +223,16 @@ dates as text; the page never stops for it.
 
 ## Body
 
-- **With a frame that exports `renderMarkdown` through `@i3cm/ui`**, the body is rendered by it
-  (`renderMarkdown(body, { wiki: true, t })`), under the frame's rules (see [Safety](#safety)).
-- **Without that export**, the body is shown as plain text in a `<pre>`; links in it cannot be
-  followed, and the reader moves through the children and the breadcrumbs. The page detects the
-  export when it runs, so rendered Markdown appears with no change to the module. Whether a given
-  frame version exports it is stated in the release notes of the module
+- **With the frame of kernel 0.12**, which exports
+  [`renderMarkdown`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser) through `@i3cm/ui`, the body is
+  rendered by it (`renderMarkdown(body, { wiki: true, t })`), under the frame's rules (see
+  [Safety](#safety)), and its links can be followed.
+- **With an older frame without that export**, the body is shown as plain text in a `<pre>`; links
+  in it cannot be followed, and the reader moves through the children and the breadcrumbs. The page
+  detects the export when it runs, so the same module works with both
   ([decision 0011](../decisions/0011-first-increment-with-fallbacks.md)).
+- **If the renderer throws** (for example because no sanitizer is available where it runs), the
+  text is shown as plain text as well. Unchecked HTML never enters the page.
 - A button "Source" shows the whole view file as plain text, exactly as the file system shows it.
 - **Images** appear as their alternative text for now (without one, as the file name from the
   target): the page replaces every `img` in the renderer's result by text before it enters the page.
@@ -244,7 +258,7 @@ Texts of an object are files in its folder. The page shows them below the body
 - **Fetching:** through the frame's `api` from `GET /v1/aspects/{a}/file?node=<holding node>&name=<name>`,
   as text, never as navigation. The file name decides, not the media type of the answer: the text
   always goes through the same renderer and rules as the body (or is shown as plain text, like the
-  body, when the frame exports no renderer).
+  body, when the frame exports no renderer or the renderer throws).
 - **Shown** like the body, with the same rules for links and images. Relative links of such a file
   start at the node that holds it (the file lies in that node's folder), not at the parent folder as
   for the body.
@@ -268,9 +282,10 @@ itself ([`links.ts`](../../i3cm/ui/links.ts)).
 | a path with a leading `/` | node | from the root of the view |
 | `[[/_id/<uuid>]]`, `[text](/_id/<uuid>)` | node | the object in the current view if `POST /v1/aspects/{a}/locate` finds it there, otherwise in the view `_id` |
 | `[[Name]]`, a single name that matches no path | name | not resolvable yet; shown dotted with the hint "Reference to a name, not resolvable yet" |
-| `https://…`, `mailto:` | external | a new tab, with `rel="noopener noreferrer"` (set by the frame's renderer) |
+| `https://…` | external | a new tab, with `rel="noopener noreferrer"` (set by the frame's renderer) |
+| `mailto:` | external | stays a link (frame's renderer) |
 | a path that ends on a file | file | a download, see [Files](#files) |
-| anything else (`javascript:` and the like) | — | the frame's renderer removes the link, its text stays |
+| anything else (`javascript:`, `data:`, `http:`, a plain `#fragment`, addresses of the API and the like) | — | the frame's renderer shows it as text with a note, not as a link |
 
 **Path rules.** Segments are split at `/`; `.` is skipped and `..` goes up one level (above the
 start the link leads nowhere). A `#anchor` is cut off; jumping to it after loading is planned, until
@@ -285,14 +300,15 @@ When an entry carries `pathName`, the kernel's name of a node in paths with coll
 in the file system (for example `Plan ~2`), that is its name in paths and only that counts. Without
 `pathName` a child matches by its `name` or its `fallbackName`. The same order holds wherever the
 page sends a name to the kernel. The page recognises the field when it is there; whether a given
-kernel version delivers it is stated in the kernel's release notes
+kernel version delivers it is stated in the kernel's
+[changelog](https://github.com/i3cm-org/i3cm-base/blob/main/CHANGELOG.md)
 ([decision 0018](../decisions/0018-names-in-paths-from-the-kernel.md)).
 
 ### When links are resolved
 
-- Up to 50 node links are resolved when the node is rendered, and up to 50 further ones each time a
-  Markdown file of the node has been loaded: segment by segment through the children, each folder
-  requested once while the node is shown. The others are resolved when they are followed and look
+- Links are resolved in advance per rendered text: at most the first 50 node links of the body, and
+  at most the first 50 of each Markdown file when it has been loaded. They are resolved segment by
+  segment through the children, each folder requested once while the node is shown. The others are resolved when they are followed and look
   neutral until then. Links to `/_id/<uuid>` are resolved when followed
   ([decision 0008](../decisions/0008-bounded-link-resolution.md)).
 - A resolved node link gets the address of its target as `href`, so "open in a new tab", the middle
@@ -306,7 +322,8 @@ kernel version delivers it is stated in the kernel's release notes
 
 **Planned.** Links by name only are meant to be resolved by the kernel once it offers a resolver
 (an [open question](../README.md#open-questions)); an "external" icon with the text "opens in a new
-tab" needs a hook in the frame's renderer.
+tab" needs a hook in the frame's renderer. Other `#` targets than the renderer's own `#link:`
+(anchors within a text) are not part of this increment.
 
 ### Files
 
@@ -324,37 +341,41 @@ a button, not a link.
 ## Safety
 
 Wiki text is written by agents and people who write to the wiki, and read by people who may hold
-more rights, in their own origin. Two things protect the reader today:
+more rights, in their own origin.
 
-1. **Text is rendered only by the frame's renderer and sanitizer**, or shown as plain text. The
-   module ships no Markdown library and no sanitizer and assigns no HTML of its own; a static test
-   ([`test/static/static.test.mjs`](../../test/static/static.test.mjs)) checks that. The rules the
-   renderer follows are the frame's and are tested there; they are described with the kernel's
-   [browser UI guide](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md).
-2. **Files are never opened as a page** in the reader's origin, see [Files](#files); and no image is
-   fetched for a page, see [Body](#body).
+**What the module does itself, with every frame:**
 
-What the module requires of the renderer
-([decision 0003](../decisions/0003-fixed-rules-for-rendering.md)):
+1. Text enters the page only as the fragment the frame's renderer returns, or as plain text
+   (`textContent`). The module ships no Markdown library and no sanitizer and assigns no HTML of its
+   own; a static test ([`test/static/static.test.mjs`](../../test/static/static.test.mjs)) checks
+   that. With a frame that exports no renderer, and whenever the renderer throws, text stays plain
+   text.
+2. Files are never opened as a page in the reader's origin, see [Files](#files).
+3. No image is fetched for a page: every `img` in the renderer's result is replaced by text, see
+   [Body](#body).
 
-- Allowed elements: `p, br, hr, h1–h6, strong, em, del, code, pre, blockquote, ul, ol, li, table,
-  thead, tbody, tr, th, td, a, img, span`. No `style`, no foreign `class` or `id`, no forms, buttons,
-  frames, embedded objects, SVG or MathML, no event attributes. Raw HTML in the Markdown is shown as
-  text.
-- Allowed link targets: `https:`, `mailto:` and relative paths. `javascript:`, `data:` and
-  `vbscript:` are removed.
-- Wiki links are recognised as a Markdown extension, so `[[…]]` inside code is left alone.
-- A corpus of known injections (script tags, event attributes, `javascript:`, `data:` and
-  `vbscript:` links, SVG with script, frames, forms, nested raw HTML, entities that decode to
-  `javascript:`, `[[…]]` inside code) must not run code or produce a forbidden element.
+**What the frame's renderer does (the frame of kernel 0.12).** The renderer and its fixed sanitizer
+configuration belong to the frame, are tested there and are described in the kernel's
+[browser UI guide](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#layout): HTML only, no `style`, no SVG, MathML, frames, embedded
+objects or form elements, no `data-*` attributes; raw HTML in the Markdown is shown as text;
+`[[…]]` is a link only outside code; every link is classified before it gets an address
+(`https:` in a new tab, `mailto:`, node targets handed to the page as `#link:`, everything else as
+text with a note).
 
-Whether the frame's configuration is a strict list of allowed elements and attributes in exactly
-this form is settled with the maintainers of the frame (an
-[open question](../README.md#open-questions)).
+**What the module requires of a renderer**
+([decision 0003](../decisions/0003-fixed-rules-for-rendering.md)) is stricter in form than what the
+frame delivers: a list of allowed elements (`p, br, hr, h1–h6, strong, em, del, code, pre,
+blockquote, ul, ol, li, table, thead, tbody, tr, th, td, a, img, span`) and attributes. The frame
+works with a profile and a list of forbidden parts. Whether it moves to a strict allow list is an
+[open question](../README.md#open-questions). A corpus of known injections (script tags, event
+attributes, `javascript:`, `data:` and `vbscript:` links, SVG with script, frames, forms, nested raw
+HTML, entities that decode to `javascript:`, `[[…]]` inside code) must not run code or produce a
+forbidden element; the frame's tests cover such cases, and the module has no browser test of its own
+for it yet.
 
 **Planned second line of defence:** the kernel is to serve files with
-`X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox` (approved, not yet in a
-kernel release).
+`X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`. No kernel release contains
+this yet.
 
 ## Children
 
@@ -369,24 +390,28 @@ only repeats what is already there ends the loop. When the list stops at its lim
 "Shortened, further entries not shown."
 ([decision 0010](../decisions/0010-bounded-lists-little-caching.md)).
 
-**Planned:** paging through a helper of the frame, and type icons next to the type name.
+The frame's `fetchAll` is not used here: it is for lists paged by position, and children are paged
+by key.
+
+**Planned:** type icons next to the type name.
 
 ## Versions
 
-- The button "Versions" opens the frame's version list (`base-version-history`) below the top line
-  of the object view, if the frame defines that component. The page hands it `api`, `t`, `lang`, the
-  object's id and the wish to only select (`selectOnly`).
-- **With the frame as it is, the version list works in its own form:** it shows the list, an older
-  state and the comparison itself and reports no selection to the page.
-- **Planned:** in its selection mode the list reports the chosen version (event `version-open`), and
-  the page steps to `&v=<version>`. The page listens for that event already.
-- **An address with `&v=`** works today. The page asks for the view file at that version
+- The button "Versions" opens the frame's version list
+  ([`base-version-history`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#version-history)) below the top line of the object view. The
+  page hands it `api`, `t`, `lang`, the object's id and the wish to only select (`selectOnly`).
+  Without that component in the frame the button does nothing.
+- **With the frame of kernel 0.12**, the list in its selection mode only reports the chosen version
+  (event `version-open`), and the page steps to `&v=<version>`.
+- **With an older frame**, the version list works in its own form: it shows the list, an older state
+  and the comparison itself and reports no selection to the page.
+- **An address with `&v=`** works with every frame. The page asks for the view file at that version
   (`index?…&at=<version>`) and checks the `_version` in the answer
   ([decision 0007](../decisions/0007-versions-attributes-first.md)):
   - if it is the chosen version, the page shows that state completely, front matter and body;
   - if the kernel returned the current state instead, the object view shows the chosen version from
-    `GET /v1/objects/{id}?at=<version>` (id, all types, room and attributes as they were then, as the
-    kernel would write them in the front matter) and the body stays current.
+    `GET /v1/objects/{id}?at=<version>` (id, all types, room, the file name of its content (`_content.filename`)
+    and attributes as they were then, as the kernel would write them in the front matter) and the body stays current.
 - A band at the top says "State of version <n> — links lead to the current target — back to the
   current version", with "body current" in the second case. "Back to the current version" is a link.
 - If the version cannot be read (not found or not visible), the band says "This version is not
@@ -412,6 +437,7 @@ content, until the frame offers one that modules can use.
 | other server error | error bar "Server error." with the server's hint below it, and "Load again" |
 | no connection | error bar "No connection." and "Load again" |
 | breadcrumbs, children or a Markdown file fail | the rest of the page, with "not loaded" and "Load again" in the place of the part |
+| the name of the room fails (other than 403 or 404) | "not loaded" in place of the room's name |
 | a download fails | the page stays; the error bar reports it |
 | front matter line does not parse | the raw line in the object view |
 | list of children shortened | "Shortened, further entries not shown." |
@@ -448,7 +474,8 @@ its object view and error bar.
   files. There is no text in the code.
 - Whatever a message points to is a link or a button to exactly that target: "back to the current
   version" in the band, "Load again" next to a part that failed, "Download" next to a text that is
-  too large. A message may also name the usual way there, but never only describes it.
+  too large. A message may also name the usual way there, but never only describes it. The room and
+  the types in the object view are text, not links.
 - [`test/ui/logic.test.mjs`](../../test/ui/logic.test.mjs) tests the logic without DOM: address,
   view file, link paths and names in paths, error mapping, object view model, settings, older
   versions.

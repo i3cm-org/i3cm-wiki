@@ -2,8 +2,8 @@
 
 The module is browser code and a manifest. It has no types, no views, no operations, no hooks, no
 account and no WebAssembly component. Everything it shows comes from the kernel through the public
-API. It renders with what the browser frame offers through `@i3cm/ui` and, where the frame does not
-offer a part yet, with a small fallback of its own
+API. It renders with what the browser frame offers through
+[`@i3cm/ui`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser) and, where the frame does not offer a part, with a small fallback of its own
 ([decision 0011](decisions/0011-first-increment-with-fallbacks.md)). How modules work in general is
 in the kernel's [architecture](https://github.com/i3cm-org/i3cm-base/blob/main/docs/architecture.md)
 and [module guide](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/modules.md).
@@ -19,14 +19,14 @@ flowchart LR
   subgraph Frame["Browser frame (@i3cm/ui)"]
     B["I3cmElement, el, api, texts"]
     MD["renderMarkdown<br/>(used when exported)"]
-    V["version list"]
+    V["version list<br/>(used when defined)"]
   end
   K["Kernel<br/>views, objects, versions,<br/>rooms, rights"]
   M --> K
   U --> L
   U --> B
   U -.-> MD
-  U --> V
+  U -.-> V
   U -->|public API, reader's session| K
 ```
 
@@ -53,12 +53,14 @@ profile `wiki:reader` grants read on it. See
 
 ## What the module reads
 
+The routes are described in the kernel's [REST API](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md).
+
 | Purpose | Request |
 |---|---|
 | The views to choose from | `GET /v1/aspects` |
 | The tenant and the account, for the browser settings | `GET /v1/me` |
 | A node's entry: name, type, id; for the root, groups, folders and objects | `GET /v1/aspects/{a}/entry?node=<node>[&name=<name>]` |
-| The Markdown view of an object, as the file system shows it, also at a version | `GET /v1/aspects/{a}/index?node=<node>&name=<name>[&at=<version>]` |
+| The Markdown view of an object, as the file system shows it | `GET /v1/aspects/{a}/index?node=<node>&name=<name>[&at=<version>]`. The kernel ignores `at` today and returns the current state; the page sends it for an older version and checks `_version` in the answer ([decision 0007](decisions/0007-versions-attributes-first.md), see [Later](#later)) |
 | The children of a node, 1,000 at a time | `GET /v1/aspects/{a}/children?node=<node>&limit=1000[&after=<node>][&offset=<n>]` |
 | Breadcrumbs | `GET /v1/aspects/{a}/path` |
 | The chain of nodes for an object id | `POST /v1/aspects/{a}/locate` |
@@ -67,7 +69,8 @@ profile `wiki:reader` grants read on it. See
 | The object at an older version | `GET /v1/objects/{id}?at=<version>` |
 | A file: a download, or a Markdown file of the node as text | `GET /v1/aspects/{a}/file?node=<holding node>&name=<name>`, fetched by script, never opened as a page |
 
-The list of versions is requested by the frame's version list, not by the module.
+The list of versions is requested by the frame's
+[version list](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#version-history), not by the module.
 
 All requests go through the frame's `api` with the reader's session. The server decides what the
 reader may see; the module decides nothing about rights
@@ -80,30 +83,45 @@ The module ships no Markdown library and no sanitizer of its own
 ([decision 0002](decisions/0002-render-in-the-browser.md)), and it imports only `@i3cm/ui` and its
 own files.
 
-**Used today:**
+**Always used:**
 
 - `I3cmElement` and `el()` for the component and its DOM; the `api`, the texts (`t`) and the
   language the frame hands to the component.
-- `renderMarkdown(md, { wiki: true, t })`, **if `@i3cm/ui` exports it**: rendering with the frame's
-  sanitizer and wiki links, which hands node targets back to the page as `#link:` addresses. The page
-  looks for the export when it runs. Without it, text is shown as plain text.
-- `base-version-history`, the frame's version list, if the frame defines it.
 
-**Done by the module itself until the frame delivers it** (each a fallback that is replaced then):
+**Used when the frame has it** (the frame of kernel 0.12 has both; an older frame may not):
 
-| Part | Today in the module | Planned in the frame |
+- `renderMarkdown(md, { wiki: true, t })`: rendering with the frame's sanitizer and wiki links,
+  which hands node targets back to the page as `#link:` addresses. The page looks for the export
+  when it runs. Without it, or if it throws, text is shown as plain text.
+- [`base-version-history`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#version-history), the frame's version list, with the property
+  `selectOnly` and the event `version-open`. With them, choosing a version in the list is a step of
+  the page. With an older list that reports nothing, the list shows older states itself.
+
+**In the frame of kernel 0.12, for other modules:** `pageHref(module, name, { a, n, v })` builds an
+address of the page; see [linking to the wiki](README.md#linking-to-the-wiki).
+
+**In the frame of kernel 0.12, not used by the page:**
+
+- `splitFrontMatter` splits off the front matter block; the page needs the lines parsed and the
+  lines that do not parse, so it keeps [`frontmatter.ts`](../i3cm/ui/frontmatter.ts).
+- `fetchAll` and `loadBatches` page through lists by position; the children of a node are paged by
+  key (`after`), so the page keeps its own loop.
+- `pageHref`: the page writes its own addresses, with `/` and `:` unencoded
+  ([decision 0012](decisions/0012-the-page-keeps-its-own-address.md)).
+
+**Done by the module itself** ([decision 0011](decisions/0011-first-increment-with-fallbacks.md)):
+
+| Part | In the module | Planned elsewhere |
 |---|---|---|
-| page address | read from and written to the browser's address by the page ([decision 0012](decisions/0012-the-page-keeps-its-own-address.md)) | the frame passes `a`, `n` and `v` as the page's context for every view the reader can read, and sends `context-change` instead of rebuilding the page |
-| view file | split and parsed in [`frontmatter.ts`](../i3cm/ui/frontmatter.ts) | a parser in the frame, or front matter already parsed by the kernel (requested) |
-| object view | built by the page from [`object-view-model.ts`](../i3cm/ui/object-view-model.ts) | an object view component |
-| paging | a loop in [`wiki.ts`](../i3cm/ui/wiki.ts) | paging helpers with a "truncated" result |
-| error bar | an element of the page | an error bar modules can use |
-| choosing a version | the version list in its current form; versions by address | a selection mode that reports the chosen version (`version-open`) |
-| address for other modules | none; the [two address forms](README.md#linking-to-the-wiki) are stable | `pageHref(module, name, { a, n, v })`, and "Open in wiki" in the frame's index tab |
-| anchors, table of contents | none | heading anchors and a heading list in the renderer |
+| page address | read from and written to the browser's address by the page | the frame is to pass `a`, `n` and `v` as the page's context for every view the reader can read, and send `context-change` instead of rebuilding the page; today the context of a page is empty |
+| view file | split and parsed in [`frontmatter.ts`](../i3cm/ui/frontmatter.ts) | front matter already parsed by the kernel (wished) |
+| object view | built by the page from [`object-view-model.ts`](../i3cm/ui/object-view-model.ts) | an object view component in the frame (wished) |
+| paging of children | a loop in [`wiki.ts`](../i3cm/ui/wiki.ts) | stays |
+| error bar | an element of the page | an error bar modules can use (wished) |
+| anchors, table of contents | none | heading anchors and a heading list in the frame's renderer (wished) |
+| "Open in wiki" in the frame's index tab | none | wished of the frame |
 
-The planned parts are agreed with the maintainers of the frame to different degrees; none of them is
-a fact of a released frame until the module's release notes say so.
+None of the planned parts exists yet.
 
 ## How a node is shown
 
@@ -116,10 +134,11 @@ answers to an older step are dropped. A part that fails leaves the rest
 
 ## Search (planned for 0.12)
 
-The kernel indexes its objects, not the Markdown files it generates from them: the texts and the
-explicit attributes of every object, with its types and room, per language and with a rank, keeps
-the index up to date in the same transaction as each change, and checks the reader's rights for
-every hit. The wiki page is to use that search endpoint:
+Nothing of this exists yet, in the kernel or in the module. The plan: the kernel is to index its
+objects, not the Markdown files it generates from them: the texts and the explicit attributes of
+every object, with its types and room, per language and with a rank. It is to keep the index up to
+date in the same transaction as each change and to check the reader's rights for every hit. The
+wiki page is to use that search endpoint:
 
 - a search field above the page, searching the current view by default and everything on request;
 - words in the texts and attribute values (for example `status: open`, the same names the front
@@ -127,9 +146,9 @@ every hit. The wiki page is to use that search endpoint:
 - hits as a list with name, type and the matching passage, each a link to the object shown as a wiki
   page.
 
-The module builds no index of its own and filters nothing itself; what the reader may not read is
-not found. Nothing of the search is built in the module yet; the page address already carries the
-query (`&q=`).
+The module will build no index of its own and filter nothing itself; what the reader may not read
+will not be found. The page address already carries the query (`&q=`), which the page does not
+evaluate yet.
 
 ## Later
 

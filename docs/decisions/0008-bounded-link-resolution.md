@@ -1,8 +1,8 @@
-# 0008 — Links are resolved in a bounded way: the first 50 in advance, the rest when followed
+# 0008 — Links are resolved in a bounded way: the first 50 per rendered text in advance, the rest when followed
 
 - Status: accepted
 - Date: 2026-12-06
-- Amended by: [0015](0015-dead-links-lose-their-href.md) (how a dead link is shown), [0018](0018-names-in-paths-from-the-kernel.md) (which name is compared)
+- Amended by: [0015](0015-dead-links-lose-their-href.md) (how a dead link is shown), [0018](0018-names-in-paths-from-the-kernel.md) (which name is compared), [0013](0013-markdown-files-below-the-body.md) (the bound holds per rendered text)
 
 ## Context
 
@@ -12,10 +12,12 @@ not stay unnoticed until someone clicks it.
 
 ## Decision
 
-1. Of the node links of a page, at most the first 50 are resolved while the page is rendered, folder
-   by folder, each folder requested once per page. The others look neutral and are resolved when
-   followed.
-2. A link that leads nowhere is shown struck through with a warning icon and the text "not found";
+1. Links are resolved in advance per rendered text (the body, and each Markdown file of the node,
+   see [0013](0013-markdown-files-below-the-body.md)): at most the first 50 node links of a text are
+   resolved when it is rendered, folder by folder, each folder requested once per opened node. The
+   others look neutral and are resolved when followed.
+2. A link that leads nowhere is shown struck through with the text "not found" (how exactly, and
+   without an icon, is settled in [0015](0015-dead-links-lose-their-href.md));
    one found out on the click is changed in the same way. A target the reader may not read looks the
    same, because the server answers both alike.
 3. A link by name only is not shown as dead but dotted, with the hint that it cannot be resolved yet.

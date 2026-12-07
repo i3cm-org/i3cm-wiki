@@ -15,7 +15,8 @@ would leave the page.
 ## Decision
 
 1. A node link that cannot be resolved is no link any more: the page removes its `href`, keeps the
-   target in `data-link`, strikes the text through and appends the visible text "(not found)".
+   target in `data-link`, strikes the text through and appends the visible text "(not found)". There is no warning icon;
+   the words carry the meaning.
 2. Without `href` it does nothing on a click and is not in the tab order.
 3. A link that turns out dead on the click is changed the same way, and the error bar says "Target
    not found."

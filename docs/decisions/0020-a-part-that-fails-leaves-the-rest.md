@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-07
+- Amends: [0010](0010-bounded-lists-little-caching.md), [0013](0013-markdown-files-below-the-body.md) (what a failed list or file shows)
 
 ## Context
 
@@ -17,8 +18,10 @@ a slow or failing side request would hide content that was read successfully.
 2. If the breadcrumbs, the children or a Markdown file fail, the page shows everything else and, in
    the place of the missing part, "not loaded" with a button "Load again". For a Markdown file the
    button fetches only that file.
-3. If the name of a room cannot be read, the first 8 characters of its id appear; if a type
-   description cannot be read, the attributes appear alphabetically.
+3. A room the reader may not read (an empty name, or an answer 403 or 404) shows the first 8
+   characters of its id, with no further hint. If the request for the room's name fails for any
+   other reason, "not loaded" stands in its place. If a type description cannot be read, the
+   attributes appear alphabetically.
 4. A failed download leaves the page as it is and reports in the error bar.
 5. An answer that arrives after the reader has moved on is dropped.
 

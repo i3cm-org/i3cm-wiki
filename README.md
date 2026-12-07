@@ -20,27 +20,29 @@ Due to limitations in my Claude plan, this repo contains only spec and decisions
 
 **This repository** is the `wiki` module of [i3cm](https://github.com/i3cm-org/i3cm-base). Modules bring the business functions, such as tasks, documents and mail. The kernel provides objects, versions, rights and the interfaces for people and agents.
 
-**Fast search over objects that look like a wiki (planned for 0.12).** Inside, i3cm is an object
-model: typed objects with attributes, texts, rooms and versions. Outside, agents and people see it as
-a wiki of Markdown files with front matter. The kernel indexes the objects themselves, not generated
-files: the words in their texts and the values of their attributes, in one index per language, with
-rights checked for every hit. A search finds objects in milliseconds even across many thousands of
-them, by words, by attribute values, or both combined, and the hits are shown as wiki pages. The
-kernel builds the index; this module offers the search in the wiki page.
-
-Its namespace is `wiki:`. It lets people read, in the browser, the wiki that agents keep on i3cm
-objects through the file system. A page shows one node as the kernel presents it to agents: a
-collapsible view of the object at the top (types, attributes, room, version), the Markdown below
+The module's namespace is `wiki:`. It lets people read, in the browser, the wiki that agents keep
+on i3cm objects through the file system. A page shows one node as the kernel presents it to agents:
+a collapsible view of the object at the top (types, attributes, room, version), the Markdown below
 (the body of the kernel's view file and the Markdown files of the node), the node's children, and
 links that lead on to the next object. Pages are read-only.
 
 The module brings no types and no storage of its own. It reads the same Markdown view with front
 matter that the file system shows, through the public API and with the reader's own rights.
 
-**State.** The first increment is built: it runs on the browser frame as it is and carries small
-fallbacks for parts the frame does not deliver yet. Text is rendered as Markdown when the frame
-exports its renderer and is shown as plain text until then. What is built and what is planned is
-listed in [docs/README.md](docs/README.md#state).
+**State.** The first increment is built and not yet released. With the browser frame of kernel 0.12,
+which exports its Markdown renderer to modules, text is rendered and links can be followed; with an
+older frame the same module shows text as plain text. For parts the frame does not offer to this
+page, the module carries small fallbacks of its own. What is built and what is planned is listed in
+[docs/README.md](docs/README.md#state).
+
+**Planned for 0.12: fast search over objects that look like a wiki.** Inside, i3cm is an object
+model: typed objects with attributes, texts, rooms and versions. Outside, agents and people see it as
+a wiki of Markdown files with front matter. The kernel is to index the objects themselves, not
+generated files: the words in their texts and the values of their attributes, in one index per
+language, with rights checked for every hit. The goal is a search that stays fast across many
+thousands of objects, by words, by attribute values, or both combined, with the hits shown as wiki
+pages. The kernel is to build the index; this module is to offer the search in the wiki page.
+Neither exists yet.
 
 ## Layout
 
@@ -66,4 +68,4 @@ listed in [docs/README.md](docs/README.md#state).
 | a developer of the module, or linking to the wiki from elsewhere | [docs/developer/ui.md](docs/developer/ui.md), [linking to the wiki](docs/README.md#linking-to-the-wiki) |
 | interested in why it is built this way | [docs/decisions/](docs/decisions/README.md) |
 
-License: Apache-2.0
+License: [Apache-2.0](LICENSE)

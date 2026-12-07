@@ -20,17 +20,18 @@ the address by assigning `location.hash` would be rebuilt on every step and coul
    the page under (`wiki/main` with named pages, `wiki` before).
 2. **Reading.** The address comes from `location.hash`, read when the module file loads, on every
    `popstate`, on every `hashchange` (a listener on `window` in the capture phase, so it runs before
-   the frame's) and when the component is built. It thus survives a frame that shortens the address
-   while it builds the page.
+   the frame's) and when the component is built. An address read before the frame rebuilt the page
+   wins: if the frame shortened the address meanwhile, the page writes the one it read back with
+   `history.replaceState`.
 3. **A step** to another node, view or version is one `history.pushState` with the new address,
    then loading. That gives one history entry and no `hashchange`, so the frame neither rebuilds the
    page nor removes parameters. A step to the address already shown writes no entry and does not
    load; "Load again" loads without writing.
-4. `history.replaceState` writes only when the page started without a usable address and chose a view
-   itself. An address that came from outside is left as it is.
+4. Apart from point 2, `history.replaceState` writes only when the page started without a usable
+   address and chose a view itself. An address that came from outside is left as it is.
 5. **Written form.** Values are encoded as `encodeURIComponent` does, except that `/` and `:` stay
-   as they are: `#p=wiki/main&a=_id&n=o:<uuid>`. This is the form the frame writes. Both forms are
-   read; the decoded values count.
+   as they are: `#p=wiki/main&a=_id&n=o:<uuid>`. Both forms are read; the decoded values count,
+   so an address built with the frame's `pageHref`, which encodes `:`, leads to the same node.
 6. A link to an address of the page, clicked while the page is open, changes the hash; the page sees
    it first and loads the node named.
 7. The component listens for the frame's `context-change` from the start. Once the frame passes the
@@ -42,14 +43,14 @@ the address by assigning `location.hash` would be rebuilt on every step and coul
 - **Assign `location.hash` for every step:** the frame rebuilds the page each time and may drop
   parameters.
 - **Keep the place only in memory:** no shareable address, no back button.
-- **Encode `/` and `:`:** valid, but addresses become hard to read and differ from the ones the frame
-  writes, so the same node would have two spellings in links.
+- **Encode `/` and `:`:** valid, and read by the page, but addresses become hard to read.
 
 ## Consequences
 
 Steps within the page are fast and lose nothing. The stable addresses of
-[0005](0005-a-page-of-its-own.md) keep their meaning, in either spelling. Opened from outside (new
-tab, bookmark), an address can still lose parameters if the frame rewrites it before the module file
-is loaded; that ends when the frame passes address parameters through
-([0017](0017-no-page-flag-for-other-views.md)). The page depends on running its `hashchange`
-listener before the frame's.
+[0005](0005-a-page-of-its-own.md) keep their meaning, in either spelling. The frame of kernel 0.12
+leaves an address opened as a link or typed in as given and builds the page anew on every change of
+the hash; with an older frame that rewrites the address before the module file is loaded, an address
+opened from outside can still lose parameters. The page depends on running its `hashchange` listener
+before the frame's. Reading ahead of the frame ends when the frame passes a node context to pages
+([0017](0017-no-page-flag-for-other-views.md)).

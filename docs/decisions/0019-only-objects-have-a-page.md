@@ -8,9 +8,10 @@
 
 [0001](0001-show-the-kernels-view-file.md) shows the kernel's view file for a node. Not every node
 has one worth showing: for the root of a view, a group or a folder the kernel answers with nothing
-but a generated heading. The route that describes a single node answers only for objects and files
-and rejects the root and folders, so a page that started with it could not open the root of a view
-at all.
+but a generated heading. The route that describes a single node (`GET /v1/aspects/{a}/node`, see
+the kernel's [REST API](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md))
+answers only for objects and groups and rejects the root and folders, so a page that started with it
+could not open the root of a view at all.
 
 ## Decision
 
@@ -30,7 +31,7 @@ at all.
 
 - **Ask for the view file of every node:** folders would show a made-up heading as if it were
   content.
-- **Describe nodes through the route for single nodes:** fails for the root and folders.
+- **Describe nodes through `GET /v1/aspects/{a}/node`:** fails for the root and folders.
 - **`_index` in every folder:** a convention the file system does not have; kept to the start of a
   view.
 

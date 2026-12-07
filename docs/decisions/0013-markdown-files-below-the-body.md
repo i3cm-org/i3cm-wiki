@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-07
+- Amends: [0001](0001-show-the-kernels-view-file.md) (a second source of text), [0008](0008-bounded-link-resolution.md) (links are resolved in advance per rendered text), [0010](0010-bounded-lists-little-caching.md) (one more request per node)
 
 ## Context
 
@@ -23,7 +24,8 @@ only the view file would show little text, and readers would have to download ea
    body ([0003](0003-fixed-rules-for-rendering.md)), or is shown as plain text when the frame
    exports no renderer ([0011](0011-first-increment-with-fallbacks.md)).
 4. Relative links of such a file start at the node that holds it, because the file lies in that
-   node's folder; links of the body start at the parent folder.
+   node's folder; links of the body start at the parent folder. Each file counts as a rendered text
+   of its own for the links resolved in advance (at most 50 each).
 5. A text of more than 1 MiB is not shown; "too large to show here" and a download stand in its
    place. The limit is provisional and is set after measuring.
 6. A file that cannot be loaded shows "not loaded" with "Load again", which fetches only that file

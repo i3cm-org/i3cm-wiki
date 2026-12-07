@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-06
-- Amended by: [0011](0011-first-increment-with-fallbacks.md) (the version list in the frame's current form)
+- Amended by: [0011](0011-first-increment-with-fallbacks.md) (the version list with and without a selection mode)
 
 ## Context
 
@@ -35,3 +35,8 @@ the version list in its current form and cannot set a version itself.
 People see what changed in the attributes right away. Links from an older state lead to the current
 target, which the band also says. Frozen states and states that arrive through git can join the same
 list later.
+
+**State of delivery (added 2026-12-07).** The frame of kernel 0.12 delivers the selection mode
+(`selectOnly`, event `version-open`). The kernel does not serve the view file at an older version
+yet (it ignores `at`), so point 4 applies. The older state shown carries id, all types, room, the
+file name of the content and the attributes of that version.

@@ -8,9 +8,9 @@
 
 [0003](0003-fixed-rules-for-rendering.md) allows images only as `<img>` from the same origin. An
 image in wiki text names a file of the node, which is reachable only through the API with the
-reader's session. The frame's renderer turns `![x](picture.png)` into an `<img>` whose address
-points at the frame's own origin; the browser would ask the frame for a file that is not there, and
-would send that request for whatever path the text names.
+reader's session. The frame's renderer keeps an image with a relative path as an `<img>` whose
+address points at the frame's own origin (any other image it replaces by its alternative text); the
+browser would ask the frame for a file that is not there.
 
 ## Decision
 

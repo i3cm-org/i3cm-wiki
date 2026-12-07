@@ -2,16 +2,18 @@
 
 - Status: accepted
 - Date: 2026-12-07
-- Amends: [0002](0002-render-in-the-browser.md), [0005](0005-a-page-of-its-own.md)
+- Amends: [0001](0001-show-the-kernels-view-file.md) (the module parses the view file), [0002](0002-render-in-the-browser.md), [0005](0005-a-page-of-its-own.md), [0007](0007-versions-attributes-first.md) (the version list in the frame's form)
 
 ## Context
 
 [0002](0002-render-in-the-browser.md) and [0005](0005-a-page-of-its-own.md) build the page from
 building blocks of the frame: the Markdown renderer, an object view component, paging helpers, an
-error bar, the page address passed to the page, and a version list that reports a selection. Most of
-these are agreed but not delivered. A module may import only `@i3cm/ui` and its own files (the
-kernel's module check rejects anything else), so it cannot reach into the frame for a part that is
-there but not exported. Waiting for every delivery would leave people without any wiki page.
+error bar, the page address passed to the page, and a version list that reports a selection. When
+the page was built, the frame exported none of these to modules. A module may import only `@i3cm/ui`
+and its own files (the kernel's module check rejects anything else, see
+[imports](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser)), so it cannot reach into the frame for a part
+that is there but not exported. Waiting for every delivery would have left people without any wiki
+page.
 
 ## Decision
 
@@ -21,7 +23,8 @@ there but not exported. Waiting for every delivery would leave people without an
 2. **Body.** If `@i3cm/ui` exports `renderMarkdown`, the body is rendered by it. If not, the body is
    shown as plain text in a `<pre>`, and links in it cannot be followed. The page detects the export
    when it runs ([`wiki.ts`](../../i3cm/ui/wiki.ts)); rendered Markdown appears with no change to the
-   module. The module never ships a Markdown library, a sanitizer or a copy of the frame's renderer.
+   module. If the renderer throws (for example because it has no sanitizer where it runs), the text
+   is shown as plain text too: unchecked HTML never enters the page. The module never ships a Markdown library, a sanitizer or a copy of the frame's renderer.
 3. **Address.** The page keeps its address itself; see
    [0012](0012-the-page-keeps-its-own-address.md).
 4. **View file.** The module splits and parses the view file itself
@@ -40,6 +43,22 @@ there but not exported. Waiting for every delivery would leave people without an
 9. Search, the standard view per type, the table of contents and heading anchors have no fallback:
    without the deliveries they need, they are not there.
 
+## State of the fallbacks
+
+The frame of kernel 0.12 exports `renderMarkdown`, `splitFrontMatter`, `pageHref`, `fetchAll` and
+`loadBatches` to modules, and its version list reports a chosen version (`version-open`, with
+`selectOnly`). With that frame:
+
+| Fallback | State |
+|---|---|
+| body as plain text (point 2) | **replaced at run time**: the body is rendered and links can be followed. The fallback stays in the code for an older frame and for a renderer that throws |
+| version list in its own form (point 8) | **replaced at run time**: the list only reports the choice, and the page steps to the version |
+| no helper for other modules that link here | **replaced**: `pageHref` of the frame |
+| own parser for the view file (point 4) | **stays**: `splitFrontMatter` only splits off the block; the page needs each line parsed and the lines that do not parse |
+| own paging of children (point 5) | **stays**, no longer as a fallback: `fetchAll` pages by position, children are paged by key |
+| own address (point 3) | **stays** until the frame passes a node context to pages ([0017](0017-no-page-flag-for-other-views.md)) |
+| own object view (point 6), own error bar (point 7) | **stay** until the frame offers them to modules |
+
 ## Alternatives considered
 
 - **Wait for the frame:** no page at all for an unknown time, and nothing to test the logic against.
@@ -50,8 +69,9 @@ there but not exported. Waiting for every delivery would leave people without an
 
 ## Consequences
 
-The page works today: object view, children, breadcrumbs, files, Markdown files of a node, and
-versions by address. Until the renderer is exported, text is plain text, which is safe but bare.
-The module carries code that will be removed again (paging, object view, error bar, reading the
-address ahead of the frame); each piece is small and marked as a fallback. What is delivered and
-what is not is listed under [Requires](../README.md#requires).
+The page works with an older frame and gets better with a newer one, without a change to the
+module: object view, children, breadcrumbs, files, Markdown files of a node and versions by address
+always; rendered text, links and the choice of a version with the frame of kernel 0.12. The module
+carries code that may be removed again (object view, error bar, reading the address ahead of the
+frame); each piece is small. What is delivered and what is not is listed under
+[Requires](../README.md#requires) and [State](../README.md#state).

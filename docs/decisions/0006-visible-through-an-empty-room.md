@@ -5,7 +5,7 @@
 
 ## Context
 
-A module page is offered to the people who can see the module. The published rule of the kernel
+A module page is offered to the people who can see the module. The [published rule of the kernel](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#tool-pages)
 counts a module as visible when it has at least one view in the tenant; a rule that also counts
 readable rooms is planned for kernel 0.12. Whether a read right on an empty module room is enough
 has still to be shown on a running instance. The `wiki` module has no types, views or objects of its own,

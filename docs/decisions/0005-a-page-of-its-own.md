@@ -13,10 +13,12 @@ frame would make a module-neutral tab carry wiki behaviour; building it twice wo
 ## Decision
 
 1. The module has one page `main` on the level `work`, with one component `<wiki-viewer>`.
+   *(The entry by name and level in the manifest is planned: it needs kernel 0.12. Today the page
+   exists through its template.)*
 2. Rendering, front matter parsing, link resolution and the object view are building blocks of the
    frame (`@i3cm/ui`), used by both the page and the index tab.
 3. The page has stable addresses that others link to: `#p=wiki/main&a=_id&n=o:<uuid>` per object
-   (to be built with the frame's `pageHref` once the frame offers it), and `#p=wiki/main&a=<aspect>&n=<node>` per place in a view.
+   (built with the frame's `pageHref`, which the frame of kernel 0.12 offers), and `#p=wiki/main&a=<aspect>&n=<node>` per place in a view.
 4. *(Proposed, depends on the frame.)* The index tab offers "Open in wiki" with the first form when
    the page is in the reader's page list.
 5. *(Withdrawn, superseded by [0017](0017-no-page-flag-for-other-views.md).)* This point proposed

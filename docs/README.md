@@ -37,9 +37,16 @@ These pages describe module version 0.1.0. Things that depend on later kernel ve
 [Open questions](#open-questions).
 
 Not part of the first version: editing, static export, differences between versions, comments.
-Search is planned for 0.12: the kernel builds the full-text index over its objects and the search
-endpoint; the wiki
-page offers a search over the current view, and the frame's main view a search over everything.
+
+**Planned for 0.12, with the kernel:**
+
+- **Standard view per type.** The kernel describes, per type, how an object is shown: icon, label, a
+  short description and its most important views. The top line of the object view is built from it,
+  one line per type that has one; opened, it shows the description and links to those views. Until
+  then the top line shows name, types, room and version.
+- **Search.** The kernel builds the full-text index over its objects and the search endpoint; the
+  wiki page offers a search over the current view, and the frame's main view a search over
+  everything.
 
 ## Requires
 
@@ -67,10 +74,6 @@ kernel and frame versions are given in the release notes of the module.
 - **"Open in wiki" in the index tab (proposed).** Requested from the frame, not yet agreed.
 - **Front matter already parsed (proposed).** The kernel could return the front matter as JSON next
   to the file; then no parser is left in the browser. Requested, not accepted.
-- **A standard view per type (proposed).** The kernel is to describe, per type, how an object is
-  shown in a list: icon, label, a short description and its most important views. The top line of
-  the object view will then be built from it, one line per type that has one, with the description
-  and links to those views when opened. Until then the top line shows name, types, room and version.
 - **Links by name only.** Meant to be resolved by the kernel once it offers a resolver; how several
   matches are handled is not decided.
 

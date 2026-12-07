@@ -123,7 +123,7 @@ types, room, version); the reader opens it for the rest:
 | system | other keys starting with `_` | a group, collapsed |
 | lines that do not parse | — | the raw line with the notice "line not readable", never dropped silently |
 
-Once the kernel offers a standard view per type (an [open question](../README.md#open-questions)),
+Once the kernel offers a standard view per type (planned for 0.12, see [State](../README.md#state)),
 the top line is built from it: one line per type that has one, with that type's icon and label; opened,
 it shows the description and links to the type's most important views, then the attributes.
 

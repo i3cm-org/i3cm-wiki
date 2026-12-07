@@ -28,7 +28,11 @@ test("address: a version that is not a positive number, or a node without a view
 test("address: formatted round trip and the lasting address of an object", () => {
   const h = formatAddress("wiki/main", { a: "dms:files", n: "g:a/b c", v: 7 });
   assert.deepEqual(parseAddress(h), { ok: true, address: { a: "dms:files", n: "g:a/b c", v: 7, q: "" } });
-  assert.equal(objectAddress("wiki/main", "6F1C0000-0000-4000-8000-000000000001"), "#p=wiki%2Fmain&a=_id&n=o%3A6f1c0000-0000-4000-8000-000000000001");
+  assert.equal(objectAddress("wiki/main", "6F1C0000-0000-4000-8000-000000000001"), "#p=wiki/main&a=_id&n=o:6f1c0000-0000-4000-8000-000000000001");
+  // written as the frame writes it, read in both forms
+  assert.equal(formatAddress("wiki", { a: "a b&c", n: "f:x/y", v: null, q: "" }), "#p=wiki&a=a%20b%26c&n=f:x/y");
+  for (const h of ["#p=wiki/main&a=mail:inbox&n=o:1", "#p=wiki%2Fmain&a=mail%3Ainbox&n=o%3A1"])
+    assert.deepEqual(parseAddress(h), { ok: true, address: { a: "mail:inbox", n: "o:1", v: null, q: "" } }, h);
   assert.equal(formatAddress("wiki", null), "#p=wiki");
 });
 
@@ -93,7 +97,7 @@ test("object view: type order first, then alphabetical; system keys apart; room 
   assert.equal(m.version, 42);
   assert.deepEqual(m.types, ["mail:Message"]);
   assert.deepEqual(m.attributes.map((r) => r.key), ["subject", "sent", "alpha", "zeta"]);
-  assert.equal(m.attributes[0].label, "Subject");
+  assert.equal(m.attributes[0].label, "subject", "the kernel describes no labels");
   assert.equal(m.attributes[1].kind, "date");
   assert.deepEqual(m.system.map((r) => r.key), ["_id", "_type", "_room", "_version"]);
   assert.equal(buildModel(front, { displayName: "Offer" }, [], "Sales").roomLabel, "Sales");

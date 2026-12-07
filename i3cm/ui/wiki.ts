@@ -12,7 +12,7 @@ import * as settings from "./settings.ts";
 
 type Api = (path: string, init?: RequestInit) => Promise<Response>;
 type T = (key: string, args?: Record<string, unknown>) => string;
-type NodeOut = Child & { displayName?: string; count?: number };
+type NodeOut = Child & { displayName?: string; count?: number; size?: number };
 
 const { I3cmElement, el } = ui as unknown as {
   I3cmElement: typeof HTMLElement;
@@ -33,9 +33,16 @@ const pageKey = (() => {
   const p = typeof location !== "undefined" ? new URLSearchParams(location.hash.slice(1)).get("p") : null;
   return p && PAGE_KEYS.includes(p) ? p : PAGE_KEYS[1];
 })();
-if (typeof window !== "undefined") window.addEventListener("popstate", () => { pending = ours(location.hash) ? location.hash : null; });
+if (typeof window !== "undefined") {
+  const keep = () => { pending = ours(location.hash) ? location.hash : null; };
+  window.addEventListener("popstate", keep);
+  window.addEventListener("hashchange", keep, true);
+}
 
 const enc = encodeURIComponent;
+const decodeSafe = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
+/** Markdown files larger than this are offered for download instead of being shown. */
+export const TEXT_LIMIT = 1024 * 1024;
 
 const CSS = `
 wiki-viewer { display: block; padding: 12px 16px; max-width: 72rem; }
@@ -97,6 +104,15 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     this.replaceChildren(this.#parts.style, this.#parts.bar, this.#parts.alert, this.#parts.main);
     // a frame that passes the address to the page tells about changes without rebuilding it
     this.addEventListener("context-change", () => this.#fromHash(location.hash));
+    // a link to an address of this page changes the hash; read it before the frame does
+    const onHash = () => {
+      if (!this.isConnected) return window.removeEventListener("hashchange", onHash, true);
+      if (!ours(location.hash)) return;
+      const p = parseAddress(location.hash);
+      if (p.ok && p.address && this.#address && formatAddress(pageKey, p.address) === formatAddress(pageKey, this.#address)) return;
+      this.#fromHash(location.hash);
+    };
+    window.addEventListener("hashchange", onHash, true);
     const hash = new URLSearchParams(location.hash.slice(1)).has("a") ? location.hash : (pending ?? location.hash);
     pending = null;
     this.#fromHash(hash);
@@ -223,8 +239,12 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
         let next = "";
         for (let i = 0; i < MAX_PAGES; i++) {
           const page = (await (await this.api(`/v1/aspects/${enc(a)}/children?node=${enc(node)}&limit=${PAGE}${next}`)).json()) as NodeOut[];
-          for (const c of page) if (!c.file) this.#names.set(`${a}\n${c.node}`, c.pathName ?? c.fallbackName ?? c.name ?? "");
-          out.push(...page);
+          const seen = new Set(out.map((c) => `${c.node}\n${c.file ? (c.pathName ?? c.name) : ""}`));
+          const fresh = page.filter((c) => !seen.has(`${c.node}\n${c.file ? (c.pathName ?? c.name) : ""}`));
+          for (const c of fresh) if (!c.file) this.#names.set(`${a}\n${c.node}`, c.pathName ?? c.fallbackName ?? c.name ?? "");
+          out.push(...fresh);
+          // a page that only repeats what is there leads nowhere
+          if (page.length && !fresh.length) { out.truncated = true; return out; }
           if (page.length < PAGE) return out;
           // files carry the node that holds them, so after a file the kernel cannot go on by node
           const last = page[page.length - 1];
@@ -254,9 +274,9 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     // the start page of a view: its root, or the child `_index` rendered in its place
     let view = md != null ? parseView(md) : null;
     if (!view && !ad.n) {
-      const idx = kids.find((k) => k.name === "_index" && !k.file);
+      const idx = kids.find((k) => (k.pathName ?? k.name) === "_index" && !k.file);
       if (idx) {
-        const text = await this.api(`/v1/aspects/${enc(ad.a)}/index?node=${enc(idx.node)}&name=${enc(idx.name ?? "_index")}`).then((r) => r.text()).catch(() => null);
+        const text = await this.api(`/v1/aspects/${enc(ad.a)}/index?node=${enc(idx.node)}&name=${enc(idx.pathName ?? idx.name ?? "_index")}`).then((r) => r.text()).catch(() => null);
         if (seq !== this.#seq) return;
         view = text != null ? parseView(text) : null;
       }
@@ -390,7 +410,10 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     if (renderMarkdown) {
       content.append(renderMarkdown(md, { wiki: true, t }));
       // images in pages come later; until then an image is its text, and nothing is fetched for it
-      for (const img of [...content.querySelectorAll("img")]) img.replaceWith(document.createTextNode(img.getAttribute("alt") ?? ""));
+      for (const img of [...content.querySelectorAll("img")]) {
+        const alt = img.getAttribute("alt") || decodeSafe((img.getAttribute("src") ?? "").split(/[?#]/)[0].split("/").pop() ?? "");
+        img.replaceWith(document.createTextNode(alt));
+      }
     }
     else content.append(el("pre", { class: "wiki-source" }, md));
     content.addEventListener("click", (ev) => {
@@ -426,8 +449,11 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     if (!p) {
       const c = classify(this.#target(a));
       if (c.kind !== "path") return Promise.resolve(null);
-      const start = c.from === "root" ? "" : (this.#crumbs.length > 1 ? this.#crumbs[this.#crumbs.length - 2].node : "");
-      const self = this.#node && this.#address?.n ? { node: this.#address.n, name: this.#node.pathName ?? this.#node.name ?? "" } : undefined;
+      // a link in a Markdown file of the node starts at the node that holds the file
+      const inFile = !!(a as Element).closest?.(".wiki-text");
+      const parent = this.#crumbs.length > 1 ? this.#crumbs[this.#crumbs.length - 2].node : "";
+      const start = c.from === "root" ? "" : inFile ? (this.#address?.n ?? "") : parent;
+      const self = !inFile && this.#node && this.#address?.n ? { node: this.#address.n, name: this.#node.pathName ?? this.#node.name ?? "" } : undefined;
       p = walk(start, c.segments, (n) => this.#children(n), c.from === "parent" ? self : undefined)
         .then((x) => x as NodeOut | null).catch(() => null);
       this.#resolved.set(a, p);
@@ -499,8 +525,13 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     const seq = this.#seq;
     const fill = (host: HTMLElement, k: NodeOut) => {
       host.replaceChildren(el("p", { class: "wiki-muted", role: "status" }, this.#t("wiki-loading")));
+      if ((k.size ?? 0) > TEXT_LIMIT) { host.replaceChildren(this.#tooLarge(k)); return; }
       this.#fileText(k).then(
-        (text) => { if (seq === this.#seq) { host.replaceChildren(this.#markdown(text)); this.#resolveAhead(seq); } },
+        (text) => {
+          if (seq !== this.#seq) return;
+          if (new Blob([text]).size > TEXT_LIMIT) return host.replaceChildren(this.#tooLarge(k));
+          host.replaceChildren(this.#markdown(text)); this.#resolveAhead(seq);
+        },
         () => { if (seq === this.#seq) host.replaceChildren(this.#notLoadedText(host, k, fill)); });
     };
     const parts = md.map((k, i) => {
@@ -513,6 +544,11 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       return d;
     });
     return el("div", { class: "wiki-texts" }, parts);
+  }
+  #tooLarge(k: NodeOut) {
+    const t = this.#t;
+    return el("p", { class: "wiki-muted" }, t("wiki-too-large"), " ",
+      el("button", { type: "button", onclick: () => this.#download(k) }, t("wiki-download")));
   }
   #notLoadedText(host: HTMLElement, k: NodeOut, fill: (h: HTMLElement, k: NodeOut) => void) {
     const t = this.#t;
@@ -533,7 +569,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       const r = await this.api(`/v1/aspects/${enc(ad.a)}/file?node=${enc(node.node)}&name=${enc(node.pathName ?? node.name ?? "")}`);
       // never shown by the browser itself: the bytes as a download only
       const url = URL.createObjectURL(new Blob([await r.blob()], { type: "application/octet-stream" }));
-      const link = el("a", { href: url, download: node.name || "file" });
+      const link = el("a", { href: url, download: node.pathName || node.name || "file" });
       document.body.append(link);
       link.click();
       link.remove();
@@ -550,7 +586,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     const t = this.#t, a = this.#address!.a;
     return el("section", { class: "wiki-children", "aria-label": t("wiki-children") },
       el("h3", {}, t("wiki-children")),
-      el("ul", {}, kids.filter((k) => k.name !== "_index" || this.#address!.n).map((k) => el("li", {},
+      el("ul", {}, kids.filter((k) => (k.pathName ?? k.name) !== "_index" || this.#address!.n).map((k) => el("li", {},
         k.file
           ? el("button", { type: "button", onclick: () => this.#download(k) }, k.displayName || k.name || "")
           : this.#link(k.displayName || k.name || "", { a, n: k.node, v: null, q: "" }),

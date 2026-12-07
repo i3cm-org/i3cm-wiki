@@ -23,16 +23,22 @@ export function parseAddress(hash: string): Parsed {
   return { ok: true, address: { a, n: h.get("n") ?? "", v, q: h.get("q") ?? "" } };
 }
 
-/** The hash of an address on the page `page` (the key the frame shows the page under). */
+/** A value as the frame writes it in addresses: encoded, but `/` and `:` left as they are. */
+const put = (s: string) => encodeURIComponent(s).replace(/%2F/gi, "/").replace(/%3A/gi, ":");
+
+/**
+ * The hash of an address on the page `page` (the key the frame shows the page under). Read back by
+ * parseAddress, which takes `/` and `:` encoded or not.
+ */
 export function formatAddress(page: string, ad: Partial<Address> | null): string {
-  const p = new URLSearchParams({ p: page });
+  const out = [`p=${put(page)}`];
   if (ad?.a) {
-    p.set("a", ad.a);
-    if (ad.n) p.set("n", ad.n);
-    if (ad.v != null) p.set("v", String(ad.v));
-    if (ad.q) p.set("q", ad.q);
+    out.push(`a=${put(ad.a)}`);
+    if (ad.n) out.push(`n=${put(ad.n)}`);
+    if (ad.v != null) out.push(`v=${ad.v}`);
+    if (ad.q) out.push(`q=${put(ad.q)}`);
   }
-  return `#${p.toString()}`;
+  return `#${out.join("&")}`;
 }
 
 /** The lasting address of an object: the view `_id`, node `o:<uuid>` in lower case. */

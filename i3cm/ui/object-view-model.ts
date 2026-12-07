@@ -31,8 +31,9 @@ export function typeInfo(desc: unknown): TypeInfo {
   if (Array.isArray(attrs)) {
     for (const a of attrs) {
       if (!a || typeof a !== "object" || typeof (a as { name?: unknown }).name !== "string") continue;
-      const x = a as { name: string; label?: unknown; vt?: unknown; valueType?: unknown; kind?: unknown };
-      out.set(x.name, { label: typeof x.label === "string" ? x.label : undefined, kind: kindOf(x.vt ?? x.valueType ?? x.kind) });
+      // the kernel describes no labels: the attribute name is the label
+      const x = a as { name: string; vt?: unknown; valueType?: unknown; kind?: unknown };
+      out.set(x.name, { kind: kindOf(x.vt ?? x.valueType ?? x.kind) });
     }
   } else if (attrs && typeof attrs === "object") {
     for (const [name, k] of Object.entries(attrs as Record<string, unknown>)) out.set(name, { kind: kindOf(k) });

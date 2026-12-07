@@ -34,3 +34,4 @@ wiki-error-server = Serverfehler.
 wiki-error-offline = Keine Verbindung.
 wiki-reload = Erneut laden
 wiki-part-failed = nicht geladen
+wiki-too-large = zu groß für die Anzeige

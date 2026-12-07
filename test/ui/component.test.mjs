@@ -178,3 +178,41 @@ test("another sign-in drops what was seen: types are fetched again", { skip }, a
   for (let i = 0; i < 10; i++) await settle();
   assert.equal(second.calls.filter((c) => c.path.startsWith("/v1/types/")).length, 1, "the new sign-in asks itself");
 });
+
+test("Markdown files: a folded one loads when opened, a failed one offers to load again, a large one is not shown", { skip }, async () => {
+  let fail = true;
+  const { v, api } = await open("#p=wiki&a=docs&n=o%3A8", {
+    "GET /v1/aspects/docs/entry?node=o%3A8": { body: { node: "o:8", file: false, displayName: "S", name: "S", id: "8" } },
+    "GET /v1/aspects/docs/path?node=o%3A8": { body: [] },
+    "GET /v1/aspects/docs/children?node=o%3A8&limit=1000": { body: [
+      { node: "o:8", file: true, displayName: "a.md", name: "a.md" },
+      { node: "o:8", file: true, displayName: "b.md", name: "b.md" },
+      { node: "o:8", file: true, displayName: "big.md", name: "big.md", size: 2 * 1024 * 1024 }] },
+    "GET /v1/aspects/docs/index?node=o%3A8&name=S": { body: "Body" },
+    "GET /v1/aspects/docs/file?node=o%3A8&name=a.md": () => (fail ? { status: 500, body: { error_id: "x" } } : { body: "First text" }),
+    "GET /v1/aspects/docs/file?node=o%3A8&name=b.md": { body: "Second text" },
+  });
+  // the first failed: "not loaded" with a button that tries again
+  assert.match(text(v), /wiki-part-failed|not loaded/);
+  fail = false;
+  const first = walk(v).find((e) => e.getAttribute?.("class") === "wiki-text" && text(e).includes("a.md"));
+  const again = walk(first).find((e) => e.localName === "button");
+  again.onclick?.({}) ?? again.listeners.click?.forEach((f) => f({}));
+  for (let i = 0; i < 5; i++) await settle();
+  assert.match(text(v), /First text/);
+  // the second loads only when opened
+  const files = () => api.calls.filter((c) => c.path.includes("/file?")).map((c) => c.path);
+  assert.ok(!files().some((p) => p.endsWith("b.md")));
+  const d = walk(v).find((e) => e.localName === "details" && text(e).includes("b.md"));
+  d.open = true;
+  d.dispatchEvent({ type: "toggle" });
+  for (let i = 0; i < 5; i++) await settle();
+  assert.match(text(v), /Second text/);
+  // the large one is never fetched; opening it offers the download
+  const big = walk(v).find((e) => e.localName === "details" && text(e).includes("big.md"));
+  big.open = true;
+  big.dispatchEvent({ type: "toggle" });
+  for (let i = 0; i < 5; i++) await settle();
+  assert.ok(!files().some((p) => p.endsWith("big.md")));
+  assert.match(text(big), /wiki-too-large|too large/);
+});

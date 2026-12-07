@@ -2,7 +2,11 @@
 
 - Status: accepted
 - Date: 2026-12-07
-- Amends: [0001](0001-show-the-kernels-view-file.md) (a second source of text), [0008](0008-bounded-link-resolution.md) (links are resolved in advance per rendered text), [0010](0010-bounded-lists-little-caching.md) (one more request per node)
+- Amends: [0001](0001-show-the-kernels-view-file.md) (a second source of text),
+  [0003](0003-fixed-rules-for-rendering.md) (Markdown files are shown through the same rules),
+  [0008](0008-bounded-link-resolution.md) (links are resolved in advance per rendered text),
+  [0010](0010-bounded-lists-little-caching.md) (one more request per node)
+- Amended by: [0020](0020-a-part-that-fails-leaves-the-rest.md) (what a failed file shows)
 
 ## Context
 

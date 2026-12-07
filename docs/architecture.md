@@ -3,7 +3,8 @@
 The module is browser code and a manifest. It has no types, no views, no operations, no hooks, no
 account and no WebAssembly component. Everything it shows comes from the kernel through the public
 API. It renders with what the browser frame offers through
-[`@i3cm/ui`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser) and, where the frame does not offer a part, with a small fallback of its own
+[`@i3cm/ui`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser)
+and, where the frame does not offer a part, with a small fallback of its own
 ([decision 0011](decisions/0011-first-increment-with-fallbacks.md)). How modules work in general is
 in the kernel's [architecture](https://github.com/i3cm-org/i3cm-base/blob/main/docs/architecture.md)
 and [module guide](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/modules.md).
@@ -45,32 +46,36 @@ for everyday work), once the kernel reads pages by name and level, and the modul
 the colour scheme. The page is declared without a flag for views of other modules
 ([decision 0017](decisions/0017-no-page-flag-for-other-views.md)).
 
-**Why a room and a profile without data (proposed, see [open questions](README.md#open-questions)).**
-A module page is shown to the people who can see the module. A module with no objects of its own
-needs a room that people may read so that it counts as visible: the room `wiki` stays empty, and the
-profile `wiki:reader` grants read on it. See
+**Why a room and a profile without data (proposed, see [open
+questions](README.md#open-questions)).**
+The profile `wiki:reader` is meant to decide who is offered the page; the room `wiki` stays empty
+and exists only so that the profile has something to grant. Today the frame offers the page to
+everyone in a tenant where the module is active; the rule by profile is planned in the kernel. See
 [decision 0006](decisions/0006-visible-through-an-empty-room.md).
 
 ## What the module reads
 
-The routes are described in the kernel's [REST API](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md).
+The routes are described in the kernel's [REST
+API](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md).
 
-| Purpose | Request |
-|---|---|
-| The views to choose from | `GET /v1/aspects` |
-| The tenant and the account, for the browser settings | `GET /v1/me` |
-| A node's entry: name, type, id; for the root, groups, folders and objects | `GET /v1/aspects/{a}/entry?node=<node>[&name=<name>]` |
-| The Markdown view of an object, as the file system shows it | `GET /v1/aspects/{a}/index?node=<node>&name=<name>[&at=<version>]`. The kernel ignores `at` today and returns the current state; the page sends it for an older version and checks `_version` in the answer ([decision 0007](decisions/0007-versions-attributes-first.md), see [Later](#later)) |
-| The children of a node, 1,000 at a time | `GET /v1/aspects/{a}/children?node=<node>&limit=1000[&after=<node>][&offset=<n>]` |
-| Breadcrumbs | `GET /v1/aspects/{a}/path` |
-| The chain of nodes for an object id | `POST /v1/aspects/{a}/locate` |
-| The name of a room | `GET /v1/rooms/{id}/path` |
-| Order and kind of attributes | `GET /v1/types/{t}` |
-| The object at an older version | `GET /v1/objects/{id}?at=<version>` |
-| A file: a download, or a Markdown file of the node as text | `GET /v1/aspects/{a}/file?node=<holding node>&name=<name>`, fetched by script, never opened as a page |
+| Purpose | Request | Described under |
+|---|---|---|
+| The views to choose from | `GET /v1/aspects` | [Endpoints](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#endpoints) |
+| The tenant and the account, for the browser settings | `GET /v1/me` | [Endpoints](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#endpoints) |
+| A node's entry: name, type, id; for the root, groups, folders and objects | `GET /v1/aspects/{a}/entry?node=<node>[&name=<name>]` | [Functions of a node](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#functions-of-a-node) |
+| The Markdown view of an object, as the file system shows it | `GET /v1/aspects/{a}/index?node=<node>&name=<name>[&at=<version>]`. The kernel ignores `at` today and returns the current state; the page sends it for an older version and checks `_version` in the answer ([decision 0007](decisions/0007-versions-attributes-first.md), see [Later](#later)) | [Functions of a node](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#functions-of-a-node) |
+| The children of a node, 1,000 at a time | `GET /v1/aspects/{a}/children?node=<node>&limit=1000[&after=<node>][&offset=<n>]` | [Functions of a node](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#functions-of-a-node) |
+| Breadcrumbs | `GET /v1/aspects/{a}/path` | [Functions of a node](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#functions-of-a-node) |
+| The chain of nodes for an object id | `POST /v1/aspects/{a}/locate` | [Locating objects](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#locating-objects) |
+| The name of a room | `GET /v1/rooms/{id}/path` | [Rooms and placements](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#rooms-and-placements) |
+| Order and kind of attributes | `GET /v1/types/{t}` | [Endpoints](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#endpoints) |
+| The object at an older version | `GET /v1/objects/{id}?at=<version>` | [Versions and conflicts](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#versions-and-conflicts) |
+| A file: a download, or a Markdown file of the node as text | `GET /v1/aspects/{a}/file?node=<holding node>&name=<name>`, fetched by script, never opened as a page | [Functions of a node](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#functions-of-a-node) |
 
 The list of versions is requested by the frame's
-[version list](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#version-history), not by the module.
+[version
+list](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#version-history), not by
+the module.
 
 All requests go through the frame's `api` with the reader's session. The server decides what the
 reader may see; the module decides nothing about rights
@@ -93,7 +98,9 @@ own files.
 - `renderMarkdown(md, { wiki: true, t })`: rendering with the frame's sanitizer and wiki links,
   which hands node targets back to the page as `#link:` addresses. The page looks for the export
   when it runs. Without it, or if it throws, text is shown as plain text.
-- [`base-version-history`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#version-history), the frame's version list, with the property
+-
+  [`base-version-history`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#version-history),
+  the frame's version list, with the property
   `selectOnly` and the event `version-open`. With them, choosing a version in the list is a step of
   the page. With an older list that reports nothing, the list shows older states itself.
 
@@ -111,9 +118,9 @@ address of the page; see [linking to the wiki](README.md#linking-to-the-wiki).
 
 **Done by the module itself** ([decision 0011](decisions/0011-first-increment-with-fallbacks.md)):
 
-| Part | In the module | Planned elsewhere |
+| Part | In the module | Planned or wished elsewhere |
 |---|---|---|
-| page address | read from and written to the browser's address by the page | the frame is to pass `a`, `n` and `v` as the page's context for every view the reader can read, and send `context-change` instead of rebuilding the page; today the context of a page is empty |
+| page address | read from and written to the browser's address by the page | the frame is to pass `a`, `n` and `v` as the page's context for every view the reader can read, and send `context-change` instead of rebuilding the page. A node context for pages is planned in the frame, the rest is wished; today the `context` of a page is `null` |
 | view file | split and parsed in [`frontmatter.ts`](../i3cm/ui/frontmatter.ts) | front matter already parsed by the kernel (wished) |
 | object view | built by the page from [`object-view-model.ts`](../i3cm/ui/object-view-model.ts) | an object view component in the frame (wished) |
 | paging of children | a loop in [`wiki.ts`](../i3cm/ui/wiki.ts) | stays |
@@ -121,7 +128,7 @@ address of the page; see [linking to the wiki](README.md#linking-to-the-wiki).
 | anchors, table of contents | none | heading anchors and a heading list in the frame's renderer (wished) |
 | "Open in wiki" in the frame's index tab | none | wished of the frame |
 
-None of the planned parts exists yet.
+None of these parts exists yet.
 
 ## How a node is shown
 

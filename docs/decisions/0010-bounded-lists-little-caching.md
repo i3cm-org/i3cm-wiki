@@ -2,7 +2,8 @@
 
 - Status: accepted
 - Date: 2026-12-06
-- Amended by: [0016](0016-caches-bound-to-the-sign-in.md) (what is kept, and for how long), [0013](0013-markdown-files-below-the-body.md), [0020](0020-a-part-that-fails-leaves-the-rest.md)
+- Amended by: [0016](0016-caches-bound-to-the-sign-in.md) (what is kept, and for how long),
+  [0013](0013-markdown-files-below-the-body.md), [0020](0020-a-part-that-fails-leaves-the-rest.md)
 
 ## Context
 

@@ -8,7 +8,8 @@
 
 A wiki page must be shareable by its address, and the browser's back button must lead to the node
 shown before. [0005](0005-a-page-of-its-own.md) expected the frame to pass the address parameters
-(`a`, `n`, `v`) to the page and to tell it about changes. The frame as it is rebuilds a page when the
+(`a`, `n`, `v`) to the page and to tell it about changes. The frame as it is rebuilds a page when
+the
 hash changes and, depending on its version, removes parameters it does not know. A page that changed
 the address by assigning `location.hash` would be rebuilt on every step and could lose where it was.
 

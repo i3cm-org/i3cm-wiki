@@ -3,18 +3,21 @@
 This page covers what an operator of an i3cm instance needs to know about the `wiki` module.
 Everything that applies to every module (installing packages, trusted keys, module sync, backups) is
 described once in the kernel's
-[operator guide](https://github.com/i3cm-org/i3cm-base/blob/main/docs/operator/README.md) and only referred to
-here. Making the page visible inside a tenant is described in
+[operator guide](https://github.com/i3cm-org/i3cm-base/blob/main/docs/operator/README.md) and only
+referred to
+here. Who sees the page inside a tenant is described in
 [../tenant-admin/](../tenant-admin/README.md).
 
 ## Package and versions
 
 **No release has been published yet.** There is no tag and no package of the module so far; this
-section describes how releases will be delivered by the [release pipeline](../../.github/workflows/ci.yml).
+section describes how releases will be delivered by the [release
+pipeline](../../.github/workflows/ci.yml).
 What is built is listed under [State](../README.md#state).
 
 - **Optional module.** `wiki` is not mandatory. Install it on the instance
-  ([installing modules](https://github.com/i3cm-org/i3cm-base/blob/main/docs/operator/tenants-and-modules.md#installing-modules)),
+  ([installing
+  modules](https://github.com/i3cm-org/i3cm-base/blob/main/docs/operator/tenants-and-modules.md#installing-modules)),
   then activate it in the tenants that want it.
 - **Package.** A release will be a package `wiki-<version>.tar.gz` with its signature
   `wiki-<version>.tar.gz.sig`. It holds the manifest, the page template, the browser code and the
@@ -35,9 +38,9 @@ i3cm-server module install wiki@<version> --registry <url or file>
 
 The package is in force after the next start of the main containers. The kernel's module sync then
 creates the room `wiki` and the profile `wiki:reader` in every tenant where the module is active.
-Who then sees the page is described, with its open points, in
-[tenant administration](../tenant-admin/README.md#making-the-page-visible). To
-roll back, install the earlier package again.
+Today the frame offers the page to every person of a tenant in which the module is active; a rule by
+profile is planned. Both are described under
+[who sees the page](../tenant-admin/README.md#who-sees-the-page).
 
 ## Load and behaviour
 
@@ -64,7 +67,8 @@ The bounds ([decision 0010](../decisions/0010-bounded-lists-little-caching.md),
 
 - a node's children are read in at most 5 requests of 1,000;
 - links are checked in advance only where text is rendered as Markdown, at most 50 per rendered
-  text (the body, each Markdown file), walking the path one folder at a time (each folder is requested once per opened node);
+  text (the body, each Markdown file), walking the path one folder at a time (each folder is
+  requested once per opened node);
 - nothing is fetched for images.
 
 The page keeps nothing across sign-ins
@@ -78,6 +82,9 @@ None.
 
 - Requests of the page appear in the API log like any other browser requests.
 - Downloads go through the API with the reader's session, never by direct navigation to a file.
+  On the kernel's main line (unreleased 0.12) the kernel also serves files with `nosniff` and a
+  `sandbox` content security policy ([kernel decision
+  0020](https://github.com/i3cm-org/i3cm-base/blob/main/docs/decisions/0020-stored-content-is-never-run-as-a-page.md)).
 - With an older frame that checks views by module or reads a node ahead, the frame may show a notice
   of its own above the wiki page for views of other modules or for folders. That is a limit of such
   frame versions, not a fault of the instance.

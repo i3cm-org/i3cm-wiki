@@ -2,7 +2,10 @@
 
 - Status: accepted
 - Date: 2026-12-07
-- Amends: [0001](0001-show-the-kernels-view-file.md) (the module parses the view file), [0002](0002-render-in-the-browser.md), [0005](0005-a-page-of-its-own.md), [0007](0007-versions-attributes-first.md) (the version list in the frame's form)
+- Amends: [0001](0001-show-the-kernels-view-file.md) (the module parses the view file),
+  [0002](0002-render-in-the-browser.md), [0003](0003-fixed-rules-for-rendering.md) (text stays plain
+  text where the renderer is missing or throws), [0005](0005-a-page-of-its-own.md),
+  [0007](0007-versions-attributes-first.md) (the version list in the frame's form)
 
 ## Context
 
@@ -11,7 +14,8 @@ building blocks of the frame: the Markdown renderer, an object view component, p
 error bar, the page address passed to the page, and a version list that reports a selection. When
 the page was built, the frame exported none of these to modules. A module may import only `@i3cm/ui`
 and its own files (the kernel's module check rejects anything else, see
-[imports](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser)), so it cannot reach into the frame for a part
+[imports](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser)),
+so it cannot reach into the frame for a part
 that is there but not exported. Waiting for every delivery would have left people without any wiki
 page.
 
@@ -22,9 +26,11 @@ page.
    delivers the part.
 2. **Body.** If `@i3cm/ui` exports `renderMarkdown`, the body is rendered by it. If not, the body is
    shown as plain text in a `<pre>`, and links in it cannot be followed. The page detects the export
-   when it runs ([`wiki.ts`](../../i3cm/ui/wiki.ts)); rendered Markdown appears with no change to the
+   when it runs ([`wiki.ts`](../../i3cm/ui/wiki.ts)); rendered Markdown appears with no change to
+   the
    module. If the renderer throws (for example because it has no sanitizer where it runs), the text
-   is shown as plain text too: unchecked HTML never enters the page. The module never ships a Markdown library, a sanitizer or a copy of the frame's renderer.
+   is shown as plain text too: unchecked HTML never enters the page. The module never ships a
+   Markdown library, a sanitizer or a copy of the frame's renderer.
 3. **Address.** The page keeps its address itself; see
    [0012](0012-the-page-keeps-its-own-address.md).
 4. **View file.** The module splits and parses the view file itself

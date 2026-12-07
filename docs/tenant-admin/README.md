@@ -2,36 +2,41 @@
 
 This page covers setting up the `wiki` module in a tenant. Groups, profile assignments and rights in
 general are described in the kernel's
-[tenant administration guide](https://github.com/i3cm-org/i3cm-base/blob/main/docs/tenant-admin/README.md) and
-its page on [profiles and rights](https://github.com/i3cm-org/i3cm-base/blob/main/docs/tenant-admin/profiles-and-rights.md).
+[tenant administration
+guide](https://github.com/i3cm-org/i3cm-base/blob/main/docs/tenant-admin/README.md) and
+its page on [profiles and
+rights](https://github.com/i3cm-org/i3cm-base/blob/main/docs/tenant-admin/profiles-and-rights.md).
 
 ## The module in a tenant
 
 Activate the module in the tenant like any optional module. It brings the room `wiki` (always
 empty) and the profile `wiki:reader`. It brings no types, no account and no data.
 
-## Making the page visible
+## Who sees the page
 
-**Status: proposed, not yet confirmed on a running instance**
-([decision 0006](../decisions/0006-visible-through-an-empty-room.md)). The steps below describe the
-arrangement the module is built for: pages by level and a module that counts as visible through a
-readable room, both planned for kernel 0.12. Until that is delivered and confirmed, the frame's own
-rule decides who is offered the page; it is described under
-[tool pages](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#tool-pages) in the kernel's browser UI guide (a page is offered when the
-frame loaded the module's template: the module is active and has browser code, or has a view the
-person sees). The kernel may later offer a simpler form (see
-[open questions](../README.md#open-questions)).
+**Today: everyone in the tenant.** Once the module is active in a tenant, the frame offers the page
+"Wiki" as a button in its header to every person of that tenant
+([tool pages](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#tool-pages) in
+the kernel's browser UI guide). The room `wiki` and the
+profile `wiki:reader` are not checked for this; assigning or withholding the profile changes nothing
+yet. If the page must not be offered to everyone, do not activate the module in that tenant.
 
-As proposed: a module page is shown to people who can see the module. Because `wiki` has no objects
-of its own, it counts as visible to someone only through its room:
+This does not open any data: the page reads with the person's own session, and the server checks
+every request (see [What people see](#what-people-see)). A person without rights on any view sees
+the page with nothing in it.
+
+**Planned: people who hold `wiki:reader`**
+([decision 0006](../decisions/0006-visible-through-an-empty-room.md), status proposed). With an
+upcoming step of the kernel the module is to declare its page with the profile it requires, and the
+kernel is to list the page only for people who hold `wiki:reader`, in any room. To be ready for it:
 
 | Profile | Grants | Give it to |
 |---|---|---|
 | `wiki:reader` | read on the empty room `wiki` | a group that holds everyone who should see the page, usually all people of the tenant |
 
-Assign `wiki:reader` to that group once. The page "Wiki" is then to appear as a button in the
-frame's header for those people. Add new people to that group when you create their accounts. To
-check, sign in as a person of the group and look for the page "Wiki".
+Assign `wiki:reader` to that group once, and add new people to the group when you create their
+accounts. Until the step is delivered this has no visible effect; afterwards people outside the
+group will no longer be offered the page.
 
 ## What people see
 

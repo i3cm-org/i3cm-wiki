@@ -2,7 +2,9 @@
 
 - Status: accepted
 - Date: 2026-12-06
-- Amended by: [0015](0015-dead-links-lose-their-href.md) (how a dead link is shown), [0018](0018-names-in-paths-from-the-kernel.md) (which name is compared), [0013](0013-markdown-files-below-the-body.md) (the bound holds per rendered text)
+- Amended by: [0015](0015-dead-links-lose-their-href.md) (how a dead link is shown),
+  [0018](0018-names-in-paths-from-the-kernel.md) (which name is compared),
+  [0013](0013-markdown-files-below-the-body.md) (the bound holds per rendered text)
 
 ## Context
 
@@ -20,7 +22,8 @@ not stay unnoticed until someone clicks it.
    without an icon, is settled in [0015](0015-dead-links-lose-their-href.md));
    one found out on the click is changed in the same way. A target the reader may not read looks the
    same, because the server answers both alike.
-3. A link by name only is not shown as dead but dotted, with the hint that it cannot be resolved yet.
+3. A link by name only is not shown as dead but dotted, with the hint that it cannot be resolved
+   yet.
 4. A link to `/_id/<uuid>` is shown in the current view if the object is found there, otherwise in
    the view `_id`.
 

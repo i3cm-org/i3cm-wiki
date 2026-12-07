@@ -2,7 +2,8 @@
 
 - Status: accepted
 - Date: 2026-12-07
-- Amends: [0010](0010-bounded-lists-little-caching.md), [0013](0013-markdown-files-below-the-body.md) (what a failed list or file shows)
+- Amends: [0010](0010-bounded-lists-little-caching.md),
+  [0013](0013-markdown-files-below-the-body.md) (what a failed list or file shows)
 
 ## Context
 

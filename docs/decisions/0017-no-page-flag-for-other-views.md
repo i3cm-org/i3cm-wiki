@@ -10,15 +10,17 @@ The wiki page shows nodes of any view, not only of views its own module brings (
 [0005](0005-a-page-of-its-own.md), point 5, proposed a page flag `anyAspect` in the kernel, so that
 the frame would pass the page nodes of any view. The frame can decide this itself: its plan is that
 a page receives its context for every view whose node the reader can read, whichever module the view
-belongs to (see [addressing a page](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser): "a node context for
+belongs to (see [addressing a
+page](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser):
+"a node context for
 pages is planned"). A flag in the kernel is then not needed.
 
 ## Decision
 
 1. The page is declared without `anyAspect`. The request for that flag is withdrawn.
 2. The module relies on the frame's rule: context for every view whose node the reader can read.
-   The rule is planned in the frame and **not yet delivered**: today the context of a page is
-   empty.
+   The rule is planned in the frame and **not yet delivered**: today the `context` of a page is
+   `null`.
 3. Until it is delivered, the page reads `a`, `n` and `v` from the address itself
    ([0012](0012-the-page-keeps-its-own-address.md)).
 4. After it is delivered, the address stays the source for the version and the query, and for the

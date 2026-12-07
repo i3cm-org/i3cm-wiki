@@ -7,7 +7,8 @@ and attributes. The module shows exactly that file in the browser, for people, r
 Markdown files of the node below it. A search by words and attribute values, through a full-text
 index the kernel is to build over the objects behind the wiki, is planned for 0.12.
 
-[The frame](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md) is the browser interface of the kernel.
+[The frame](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md) is the browser
+interface of the kernel.
 
 In short: a page with one component `<wiki-viewer>` asks the kernel for a node of a view. For an
 object it fetches the Markdown view (`GET /v1/aspects/{a}/index`), turns its front matter into a
@@ -46,8 +47,10 @@ How to read the words below:
 - **Built** — in the code of this repository, today.
 - **With the frame of kernel 0.12** — built in the module and working with the frame on the kernel's
   main line; an older frame lacks the part, and the module falls back.
-- **Planned in the frame / in the kernel** — a delivery of someone else that does not exist yet. The
-  module cannot make it happen.
+- **Planned in the frame / in the kernel** — a delivery of someone else that their own documentation
+  names as planned and that does not exist yet.
+- **Wished of the frame / of the kernel** — something this module would use, asked for but not in
+  their plans as published.
 - **Planned in the module** — work in this repository that is not done yet.
 
 Things that are not decided yet are listed under [Open questions](#open-questions).
@@ -75,10 +78,13 @@ Things that are not decided yet are listed under [Open questions](#open-question
 - choosing a version in the frame's version list;
 - `pageHref` for other modules that link to the wiki.
 
-**Planned in the frame:** heading anchors and a table of contents; an object view component and an
-error bar for modules, in place of the module's own; the address passed to the page as context for
-every view the reader can read; "Open in wiki" in the index tab. The fallbacks the module carries
-until then are recorded in [decision 0011](decisions/0011-first-increment-with-fallbacks.md).
+**Planned in the frame:** a node context for pages (today the `context` of a page is `null`).
+
+**Wished of the frame:** that context for every view the reader can read, with an event instead of
+rebuilding the page; heading anchors and a table of contents; an object view component and an error
+bar for modules, in place of the module's own; "Open in wiki" in the index tab. The fallbacks the
+module carries until then are recorded in
+[decision 0011](decisions/0011-first-increment-with-fallbacks.md).
 
 **Planned in the module:** images shown as images (today as their alternative text,
 [decision 0014](decisions/0014-images-as-alternative-text.md)); a preview for plain text files; a
@@ -97,8 +103,17 @@ manifest entry for the page by name and level, once the kernel reads it.
   collisions resolved as in the file system. The page prefers it when it is there and falls back to
   the names the lists carry today
   ([decision 0018](decisions/0018-names-in-paths-from-the-kernel.md)).
-- **Pages by name and level**, and a module that counts as visible through a readable room
-  ([decision 0006](decisions/0006-visible-through-an-empty-room.md)).
+- **Pages by name and level, shown by profile.** The module is to declare its page in the manifest
+  with the profile it requires (`wiki:reader`), and the kernel is to list the page only for people
+  who hold that profile. Today every person of a tenant in which the module is active is offered the
+  page ([decision 0006](decisions/0006-visible-through-an-empty-room.md),
+  [tenant administration](tenant-admin/README.md#who-sees-the-page)).
+
+**Delivered on the kernel's main line (unreleased 0.12):** files served with `nosniff` and a
+`sandbox` content security policy, as a second line of defence behind the page's own rule
+([kernel decision
+0020](https://github.com/i3cm-org/i3cm-base/blob/main/docs/decisions/0020-stored-content-is-never-run-as-a-page.md),
+[changelog](https://github.com/i3cm-org/i3cm-base/blob/main/CHANGELOG.md)).
 
 Not part of version 0.1: editing, static export, differences between versions, comments.
 
@@ -107,12 +122,15 @@ Not part of version 0.1: editing, static export, differences between versions, c
 - **Kernel.** The module is meant for kernel 0.12. It reads the routes listed under
   [what the module reads](architecture.md#what-the-module-reads), which the kernel's
   [REST API](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md) describes.
-- **Browser frame.** Through [`@i3cm/ui`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser) the module
+- **Browser frame.** Through
+  [`@i3cm/ui`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser)
+  the module
   needs the base class for components (`I3cmElement`), `el()` and the `api`, texts and language the
   frame hands to a component. Nothing else is required to run.
 - **Used when the frame has it** (the frame of kernel 0.12 has all three): the Markdown renderer
   `renderMarkdown`, the version list
-  [`base-version-history`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#version-history) with its event `version-open`, and, for other
+[`base-version-history`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#version-history)
+  with its event `version-open`, and, for other
   modules, `pageHref`. With a frame that lacks the renderer, text is plain text; without the event,
   the version list works in its own form.
 
@@ -121,11 +139,10 @@ frame versions it was tested with.
 
 ## Open questions
 
-- **A node context for pages (planned in the frame, not delivered).** The frame is to pass the page
-  its address (`a`, `n`, `v`) as context for every view whose node the reader can read, and to tell
-  it of changes instead of rebuilding it. Until then the page reads the address itself. An earlier
-  wish for a page flag in the kernel is withdrawn
-  ([decision 0017](decisions/0017-no-page-flag-for-other-views.md)).
+- **A node context for pages (planned in the frame, not delivered).** Wished beyond that: the
+  context for every view whose node the reader can read, and an event on changes instead of
+  rebuilding the page. Until then the page reads the address itself. An earlier wish for a page flag
+  in the kernel is withdrawn ([decision 0017](decisions/0017-no-page-flag-for-other-views.md)).
 - **Further building blocks of the frame (wished, not delivered).** An object view component, an
   error bar for modules, heading anchors; see
   [architecture](architecture.md#what-the-frame-provides).
@@ -133,12 +150,9 @@ frame versions it was tested with.
   elements and attributes ([decision 0003](decisions/0003-fixed-rules-for-rendering.md)); the
   frame's configuration works with a profile and a list of forbidden parts. Whether it changes is
   open.
-- **File headers (wished of the kernel, not delivered).** The kernel is to serve files with
-  `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`. Until a kernel release
-  contains this, the page's own rule (files never open as a page) is the only protection.
-- **How the page becomes visible (proposed, not confirmed on a running instance).** An empty room
-  and a reader profile, or an explicit form in the kernel for pages without requirements; see
-  [decision 0006](decisions/0006-visible-through-an-empty-room.md).
+- **Who sees the page (planned in the kernel, not delivered).** Today everyone in a tenant where
+  the module is active. Planned: only people who hold `wiki:reader`. Whether the room `wiki` is then
+  still needed is open; see [decision 0006](decisions/0006-visible-through-an-empty-room.md).
 - **"Open in wiki" in the index tab (wished of the frame).**
 - **Front matter already parsed (wished of the kernel).** The kernel could return the front matter
   as JSON next to the file; then no parser is left in the browser.
@@ -167,7 +181,8 @@ The page writes addresses with `/` and `:` unencoded, as shown, and reads the en
 ([decision 0012](decisions/0012-the-page-keeps-its-own-address.md)). Use lower case for the uuid.
 
 Code builds the first form with the frame's
-[`pageHref`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser) from `@i3cm/ui` (the frame of kernel 0.12)
+[`pageHref`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser)
+from `@i3cm/ui` (the frame of kernel 0.12)
 instead of assembling it: `pageHref("wiki", "main", { a: "_id", n: "o:" + id })`. It encodes `:`;
 the page reads that. The module exports no helper of its own. If the module is not active in the
 tenant, the frame shows that the page is not available. With an older frame that rewrites the

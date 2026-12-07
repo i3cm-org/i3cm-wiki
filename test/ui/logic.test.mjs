@@ -120,9 +120,17 @@ test("settings: two keys per tenant and account, guarded, unknown views dropped"
   assert.equal(readAspect(k.aspect, ["x"], broken), null);
 });
 
-test("version: the object at a version becomes the front matter, system values of the current kept", async () => {
-  const { frontOf } = await import("../../i3cm/ui/frontmatter.ts");
-  const cur = parseFrontMatter('_id: "x"\n_type: ["t:A"]\n_version: 9\nsubject: "new"');
-  const f = frontOf({ id: "x", parts: [{ type: "t:A", attributes: { subject: "old", n: 1 } }] }, cur, 4);
-  assert.deepEqual(f.entries, [["_id", "x"], ["_type", ["t:A"]], ["_version", 4], ["subject", "old"], ["n", 1]]);
+test("version: the object at a version becomes the front matter as the kernel would write it", async () => {
+  const { frontOf, needsOlder } = await import("../../i3cm/ui/frontmatter.ts");
+  const cur = parseFrontMatter('_id: "x"\n_type: ["t:A"]\n_room: "r-now"\n_version: 9\nsubject: "new"');
+  const obj = { id: "x", room: "r-then", _version: 4,
+    types: [{ type: "t:Old", implied: false }, { type: "base:Thing", implied: true }],
+    parts: [{ type: "t:Old", attributes: { subject: "old", n: 1, gone: null } }, { type: "base:Thing", attributes: { n: 2 } }] };
+  const f = frontOf(obj, cur, 4);
+  assert.deepEqual(f.entries, [["_id", "x"], ["_type", ["t:Old"]], ["_room", "r-then"], ["_version", 4], ["subject", "old"], ["n", 2]]);
+  // which answer counts: the served text, if it already is the version asked for
+  assert.equal(needsOlder(parseFrontMatter("_version: 4"), 4), false);
+  assert.equal(needsOlder(parseFrontMatter("_version: 9"), 4), true);
+  assert.equal(needsOlder(parseFrontMatter("_version: 9"), null), false);
+  assert.equal(needsOlder(null, 4), false);
 });

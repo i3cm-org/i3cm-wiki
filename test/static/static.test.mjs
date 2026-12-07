@@ -26,7 +26,7 @@ test("no other HTML assignment, no dialog boxes, imports only @i3cm/ui and own f
 test("colours only as fallbacks of the frame's variables", () => {
   for (const [f, src] of ui) {
     const bare = src.replace(/var\(--[A-Za-z0-9-]+,\s*#[0-9a-f]{3,8}\)/gi, "");
-    assert.doesNotMatch(bare, /#[0-9a-f]{6}\b|rgb\(/i, f);
+    assert.doesNotMatch(bare, /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i, f);
   }
 });
 

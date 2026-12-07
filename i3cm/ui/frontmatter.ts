@@ -38,9 +38,24 @@ export function get(front: FrontMatter | null, key: string): unknown {
 }
 
 /** The front matter of an older version, from the object at that version (attributes of its parts). */
-export function frontOf(obj: { id?: string; parts?: { type?: string; attributes?: Record<string, unknown> }[] } | null, current: FrontMatter, version: number): FrontMatter {
-  const sys = current.entries.filter(([k]) => k.startsWith("_") && k !== "_version");
-  const attrs: [string, unknown][] = [];
-  for (const p of obj?.parts ?? []) for (const [k, v] of Object.entries(p.attributes ?? {})) if (!attrs.some(([x]) => x === k)) attrs.push([k, v]);
-  return { entries: [...sys, ["_version", version], ...attrs], bad: [] };
+type ObjectAt = {
+  id?: string; room?: string; _version?: number;
+  types?: { type?: string; implied?: boolean }[];
+  parts?: { type?: string; attributes?: Record<string, unknown> }[];
+} | null;
+export function frontOf(obj: ObjectAt, current: FrontMatter, version: number): FrontMatter {
+  // types, room and version as they were; other system values (the id) from the current state
+  const types = Array.isArray(obj?.types) ? obj!.types.filter((t) => !t.implied && typeof t.type === "string").map((t) => t.type as string) : null;
+  const sys = current.entries.filter(([k]) => k.startsWith("_") && k !== "_version" && !(k === "_type" && types) && !(k === "_room" && obj?.room));
+  if (types) sys.push(["_type", types]);
+  if (obj?.room) sys.push(["_room", obj.room]);
+  // as in the kernel's front matter: values that are null are left out, a later part wins
+  const attrs = new Map<string, unknown>();
+  for (const p of obj?.parts ?? []) for (const [k, v] of Object.entries(p.attributes ?? {})) if (v != null) attrs.set(k, v);
+  return { entries: [...sys, ["_version", typeof obj?._version === "number" ? obj._version : version], ...attrs], bad: [] };
+}
+
+/** Whether the text served for version `v` is the current state, so the older one must be fetched. */
+export function needsOlder(front: FrontMatter | null, v: number | null): boolean {
+  return v != null && !!front && get(front, "_version") !== v;
 }

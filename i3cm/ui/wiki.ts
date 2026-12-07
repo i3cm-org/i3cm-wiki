@@ -4,7 +4,7 @@
 // lead on. It reads with the reader's session and writes nothing.
 import * as ui from "@i3cm/ui";
 import { parseAddress, formatAddress, PAGE_KEYS, type Address } from "./address.ts";
-import { parseView, get, frontOf, type FrontMatter } from "./frontmatter.ts";
+import { parseView, get, frontOf, needsOlder, type FrontMatter } from "./frontmatter.ts";
 import { classify, walk, type Child } from "./links.ts";
 import { describe, type Shown } from "./errors.ts";
 import { buildModel, typeInfo, showValue, type TypeInfo, type ObjectModel } from "./object-view-model.ts";
@@ -45,7 +45,8 @@ wiki-viewer { display: block; padding: 12px 16px; max-width: 72rem; }
 .wiki-alert { border-left: 4px solid var(--colorPaletteRedBorderActive, #c50f1f); padding: 6px 10px; margin: 8px 0; background: var(--colorNeutralBackground3, #f3f3f3); }
 .wiki-band { border-left: 4px solid var(--colorBrandStroke1, #0f6cbd); padding: 6px 10px; margin: 8px 0; background: var(--colorNeutralBackground3, #f3f3f3); }
 .wiki-object { border: 1px solid var(--colorNeutralStroke2, #e0e0e0); border-radius: 4px; margin: 8px 0; }
-.wiki-object > button { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; width: 100%; text-align: left; padding: 6px 10px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.wiki-object-head { display: flex; align-items: center; gap: 8px; padding-right: 10px; }
+.wiki-object-head > button:first-child { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; width: 100%; text-align: left; padding: 6px 10px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
 .wiki-object-title { font-weight: var(--fontWeightSemibold, 600); }
 .wiki-chip { padding: 0 6px; border-radius: 8px; background: var(--colorNeutralBackground3, #f0f0f0); font-size: smaller; }
 .wiki-object-body { padding: 4px 10px 10px; }
@@ -113,6 +114,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
 
   /** A step to another address: one entry in the history, without the frame rebuilding the page. */
   go(ad: Address) {
+    if (this.#address && formatAddress(pageKey, ad) === formatAddress(pageKey, this.#address)) return;
     history.pushState(null, "", formatAddress(pageKey, ad));
     this.#address = ad;
     this.#load();
@@ -197,7 +199,6 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       this.#crumbsFailed = crumbs === null;
       this.#renderBar();
       if (notice) this.#bar({ key: notice, where: "bar", retry: false });
-      if (node.file) return this.#showFile(seq, node);
       // only an object has a page of its own; for the root and folders the kernel would make up a
       // heading, so they show their children (the root its child `_index`)
       const own = node.pathName ?? node.name;
@@ -219,13 +220,15 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       const a = this.#address!.a;
       p = (async () => {
         const out: NodeOut[] & { truncated?: boolean } = [];
-        let after: string | null = null;
+        let next = "";
         for (let i = 0; i < MAX_PAGES; i++) {
-          const page = (await (await this.api(`/v1/aspects/${enc(a)}/children?node=${enc(node)}&limit=${PAGE}${after ? `&after=${enc(after)}` : ""}`)).json()) as NodeOut[];
+          const page = (await (await this.api(`/v1/aspects/${enc(a)}/children?node=${enc(node)}&limit=${PAGE}${next}`)).json()) as NodeOut[];
           for (const c of page) if (!c.file) this.#names.set(`${a}\n${c.node}`, c.pathName ?? c.fallbackName ?? c.name ?? "");
           out.push(...page);
           if (page.length < PAGE) return out;
-          after = page[page.length - 1].node;
+          // files carry the node that holds them, so after a file the kernel cannot go on by node
+          const last = page[page.length - 1];
+          next = last.file ? `&offset=${out.length}` : `&after=${enc(last.node)}`;
         }
         out.truncated = true;
         return out;
@@ -235,7 +238,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     return p;
   }
 
-  /** W-42: a part that failed, with a way to try again. */
+  /** A part that failed, with a way to try again. */
   #notLoaded() {
     const t = this.#t;
     return el("span", { class: "wiki-muted" }, t("wiki-part-failed"), " ",
@@ -261,8 +264,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     // a version: the whole older state if the kernel served it, else its attributes with the body current
     let front = view?.front ?? null, bodyCurrent = false;
     if (ad.v != null && front) {
-      const served = get(front, "_version");
-      if (served !== ad.v) {
+      if (needsOlder(front, ad.v)) {
         bodyCurrent = true;
         try {
           const id = String(get(front, "_id") ?? "");
@@ -327,7 +329,10 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     m.roomLabel ? el("span", { class: "wiki-muted" }, `${t("wiki-room")}: ${m.roomLabel}`) : null,
     m.version != null ? el("span", { class: "wiki-muted" }, `${t("wiki-version")} ${m.version}`) : null,
     el("span", { class: "wiki-muted" }, t("wiki-object-view")));
-    return el("section", { class: "wiki-object", "aria-label": t("wiki-object-view") }, toggle, body);
+    const versions = m.id && m.version != null
+      ? el("button", { type: "button", class: "wiki-versions-button", onclick: () => this.#versions(m.id!) }, t("wiki-versions")) : null;
+    return el("section", { class: "wiki-object", "aria-label": t("wiki-object-view") },
+      el("div", { class: "wiki-object-head" }, toggle, versions), el("div", { class: "wiki-versions" }), body);
   }
 
   #objectDetails(m: ObjectModel) {
@@ -337,8 +342,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       el("td", {}, r.kind === "object" ? el("pre", {}, showValue(r, lang, yesNo)) : showValue(r, lang, yesNo))));
     const parts: Node[] = [];
     if (m.id) parts.push(el("p", {}, `${t("wiki-id")}: `, el("code", {}, m.id), " ",
-      el("button", { type: "button", onclick: () => navigator.clipboard?.writeText(m.id!).catch(() => {}) }, t("wiki-copy")), " ",
-      m.version != null ? el("button", { type: "button", onclick: () => this.#versions(m.id!) }, t("wiki-versions")) : null));
+      el("button", { type: "button", onclick: () => navigator.clipboard?.writeText(m.id!).catch(() => {}) }, t("wiki-copy"))));
     if (rows.length) parts.push(el("table", {}, el("tbody", {}, rows)));
     if (m.bad.length) parts.push(el("div", {}, el("p", { class: "wiki-muted" }, t("wiki-line-unreadable")), el("pre", {}, m.bad.join("\n"))));
     if (m.system.length) parts.push(el("details", {}, el("summary", {}, t("wiki-system")),
@@ -365,7 +369,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
 
   /** The versions of the object, from the frame's version list; a chosen version sets `v`. */
   #versions(id: string) {
-    const host = this.querySelector(".wiki-object-body");
+    const host = this.querySelector(".wiki-versions");
     if (!host || !customElements.get("base-version-history")) return;
     host.querySelector("base-version-history")?.remove();
     const h = document.createElement("base-version-history") as HTMLElement & Record<string, unknown>;
@@ -383,7 +387,11 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   #markdown(md: string) {
     const t = this.#t;
     const content = el("div", { class: "md wiki-body" });
-    if (renderMarkdown) content.append(renderMarkdown(md, { wiki: true, t }));
+    if (renderMarkdown) {
+      content.append(renderMarkdown(md, { wiki: true, t }));
+      // images in pages come later; until then an image is its text, and nothing is fetched for it
+      for (const img of [...content.querySelectorAll("img")]) img.replaceWith(document.createTextNode(img.getAttribute("alt") ?? ""));
+    }
     else content.append(el("pre", { class: "wiki-source" }, md));
     content.addEventListener("click", (ev) => {
       const a = (ev.target as Element).closest?.("a[href^='#link:'], a[data-link][href]");
@@ -436,7 +444,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   #mark(a: Element, hit: NodeOut | null) {
     const t = this.#t;
     if (hit) {
-      // W-63: the address of the target, for a new tab, the middle button and copying
+      // the address of the target, for a new tab, the middle button and copying
       if (!hit.file) {
         a.setAttribute("data-link", (a.getAttribute("href") ?? "").slice("#link:".length));
         a.setAttribute("href", formatAddress(pageKey, { a: this.#address!.a, n: hit.node, v: null, q: "" }));
@@ -482,8 +490,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   }
 
   /**
-   * W-60a: Markdown files of the node, rendered below its body: the first open, any further ones
-   * folded and fetched when opened. They are fetched like every file (W-68), only as text.
+   * Markdown files of the node, rendered below its body: the first open, any further ones folded
+   * and fetched when opened. They are fetched like every other file, only as text.
    */
   #texts(kids: NodeOut[]) {
     const md = kids.filter((k) => k.file && /\.md$/i.test(k.pathName ?? k.name ?? ""));
@@ -517,15 +525,6 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   }
 
   // ---- files ---------------------------------------------------------------------------------
-  #showFile(seq: number, node: NodeOut) {
-    const t = this.#t;
-    if (seq !== this.#seq) return;
-    const heading = el("h2", { tabindex: "-1" }, node.displayName || node.name || "");
-    this.#parts.main!.replaceChildren(heading,
-      el("p", {}, el("button", { type: "button", onclick: () => this.#download(node) }, t("wiki-download"))));
-    heading.focus();
-  }
-
   /** A file is fetched by script and offered as a download, never opened as a page. */
   async #download(node: NodeOut) {
     const ad = this.#address!;

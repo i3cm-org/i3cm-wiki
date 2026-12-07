@@ -118,7 +118,7 @@ test("an invalid node in the address opens the view's start with a notice", { sk
   assert.doesNotMatch(location.hash, /bogus/);
 });
 
-test("W-60a: the node's Markdown file is shown rendered below its body", { skip }, async () => {
+test("the node's Markdown file is shown rendered below its body", { skip }, async () => {
   const { v, api } = await open("#p=wiki&a=docs&n=o%3A5", {
     "GET /v1/aspects/docs/entry?node=o%3A5": { body: { node: "o:5", file: false, displayName: "Spec", name: "Spec", id: "5" } },
     "GET /v1/aspects/docs/path?node=o%3A5": { body: [] },
@@ -133,4 +133,48 @@ test("W-60a: the node's Markdown file is shown rendered below its body", { skip 
   const files = api.calls.filter((c) => c.path.includes("/file?")).map((c) => c.path);
   assert.deepEqual(files, ["/v1/aspects/docs/file?node=o%3A5&name=spec.md"], "further texts load when opened");
   assert.ok(walk(v).some((e) => e.localName === "details" && text(e).includes("notes.md")));
+});
+
+test("a file is offered as a download of type application/octet-stream", { skip }, async () => {
+  const blobs = [];
+  const orig = URL.createObjectURL;
+  URL.createObjectURL = (b) => { blobs.push(b); return "blob:x"; };
+  globalThis.document.body ??= { append() {} };
+  HTMLElement.prototype.click ??= function () {};
+  HTMLElement.prototype.remove ??= function () {};
+  try {
+    const { v } = await open("#p=wiki&a=docs&n=o%3A6", {
+      "GET /v1/aspects/docs/entry?node=o%3A6": { body: { node: "o:6", file: false, displayName: "F", name: "F", id: "6" } },
+      "GET /v1/aspects/docs/path?node=o%3A6": { body: [] },
+      "GET /v1/aspects/docs/children?node=o%3A6&limit=1000": { body: [{ node: "o:6", file: true, displayName: "x.html", name: "x.html" }] },
+      "GET /v1/aspects/docs/index?node=o%3A6&name=F": { body: "Text" },
+      "GET /v1/aspects/docs/file?node=o%3A6&name=x.html": { body: "<script>alert(1)</script>", headers: { "content-type": "text/html" } },
+    });
+    const btn = walk(v).find((e) => e.localName === "button" && text(e) === "x.html");
+    // the fake api has no blob(): give the answer one, as fetch would
+    const r0 = v.api;
+    v.api = async (p, i) => { const r = await r0(p, i); r.blob ??= async () => new Blob([await r.text()], { type: "text/html" }); return r; };
+    btn.onclick?.({}) ?? btn.listeners.click?.forEach((f) => f({}));
+    for (let i = 0; i < 5; i++) await settle();
+    assert.equal(blobs.length, 1);
+    assert.equal(blobs[0].type, "application/octet-stream");
+  } finally { URL.createObjectURL = orig; }
+});
+
+test("another sign-in drops what was seen: types are fetched again", { skip }, async () => {
+  const md = '---\n_id: "7"\n_type: ["docs:Page"]\n---\nB';
+  const routes = {
+    "GET /v1/aspects/docs/entry?node=o%3A7": { body: { node: "o:7", file: false, displayName: "P", name: "P", id: "7" } },
+    "GET /v1/aspects/docs/path?node=o%3A7": { body: [] },
+    "GET /v1/aspects/docs/children?node=o%3A7&limit=1000": { body: [] },
+    "GET /v1/aspects/docs/index?node=o%3A7&name=P": { body: md },
+    "GET /v1/types/docs%3APage": { body: { type: { attributes: [] } } },
+  };
+  const { v, api } = await open("#p=wiki&a=docs&n=o%3A7", routes);
+  assert.equal(api.calls.filter((c) => c.path.startsWith("/v1/types/")).length, 1);
+  const second = fakeApi({ "GET /v1/me": { body: { id: "other", _tenant: { id: "t1" } } }, "GET /v1/aspects": { body: [{ name: "docs" }] }, ...routes });
+  v.api = second;
+  v.dispatchEvent({ type: "context-change" });
+  for (let i = 0; i < 10; i++) await settle();
+  assert.equal(second.calls.filter((c) => c.path.startsWith("/v1/types/")).length, 1, "the new sign-in asks itself");
 });

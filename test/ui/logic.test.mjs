@@ -70,6 +70,9 @@ test("errors: never forbidden, never silent", () => {
   assert.deepEqual(describe({ status: 404 }), { key: "wiki-not-found", where: "inline", retry: false });
   assert.deepEqual(describe({ status: 404 }, "version"), { key: "wiki-version-not-visible", where: "band", retry: false });
   assert.equal(describe({ status: 401 }).key, "wiki-error-signed-out");
+  assert.equal(describe({ status: 401 }).where, "none", "the frame's api handles 401");
+  assert.equal(describe({ status: 400, error_id: "aspect.bad_node" }).where, "address");
+  assert.equal(describe({ status: 400, error_id: "other" }).key, "wiki-error-server");
   assert.deepEqual(describe({ status: 429 }), { key: "wiki-error-busy", where: "bar", retry: true });
   assert.deepEqual(describe({ status: 500, hint: "db down" }), { key: "wiki-error-server", where: "bar", retry: true, hint: "db down" });
   assert.deepEqual(describe(new TypeError("Failed to fetch")), { key: "wiki-error-offline", where: "bar", retry: true });

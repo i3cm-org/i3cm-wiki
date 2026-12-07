@@ -94,3 +94,26 @@ test("a failed download leaves the page in place and reports in the bar", { skip
   assert.match(text(v), /Text/, "the page stays");
   assert.match(text(v), /wiki-target-not-found|not found/i);
 });
+
+test("failed breadcrumbs and children leave the rest of the page, with a way to load again", { skip }, async () => {
+  const { v } = await open("#p=wiki&a=docs&n=o%3A4", {
+    "GET /v1/aspects/docs/entry?node=o%3A4": { body: { node: "o:4", file: false, displayName: "Note", name: "Note", id: "4" } },
+    "GET /v1/aspects/docs/path?node=o%3A4": { status: 500, body: { error_id: "x" } },
+    "GET /v1/aspects/docs/children?node=o%3A4&limit=1000": { status: 500, body: { error_id: "x" } },
+    "GET /v1/aspects/docs/index?node=o%3A4&name=Note": { body: "Still here" },
+  });
+  assert.match(text(v), /Still here/);
+  assert.equal((text(v).match(/wiki-part-failed|not loaded/g) ?? []).length, 2);
+});
+
+test("an invalid node in the address opens the view's start with a notice", { skip }, async () => {
+  const { v } = await open("#p=wiki&a=docs&n=bogus", {
+    "GET /v1/aspects/docs/entry?node=bogus": { status: 400, body: { error_id: "aspect.bad_node" } },
+    "GET /v1/aspects/docs/entry?node=": { body: { node: "", file: false, displayName: "Docs", name: "docs" } },
+    "GET /v1/aspects/docs/path?node=": { body: [] },
+    "GET /v1/aspects/docs/children?node=&limit=1000": { body: [] },
+  });
+  assert.match(text(v), /wiki-address-invalid|address/i);
+  assert.match(location.hash, /a=docs/);
+  assert.doesNotMatch(location.hash, /bogus/);
+});

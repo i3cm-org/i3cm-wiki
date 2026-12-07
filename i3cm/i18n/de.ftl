@@ -33,3 +33,4 @@ wiki-error-busy = Zu viele Anfragen, bitte gleich erneut versuchen.
 wiki-error-server = Serverfehler.
 wiki-error-offline = Keine Verbindung.
 wiki-reload = Erneut laden
+wiki-part-failed = nicht geladen

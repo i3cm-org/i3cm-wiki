@@ -70,19 +70,22 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   #api: unknown = undefined;
   #node: NodeOut | null = null;
   #crumbs: NodeOut[] = [];
+  #crumbsFailed = false;
   #folders = new Map<string, Promise<NodeOut[]>>();
   /** Names in paths of nodes met in listings (the fallback name when names collide), by node. */
   #names = new Map<string, string>();
   #resolved = new WeakMap<Element, Promise<NodeOut | null>>();
   #parts = { style: null as HTMLElement | null, bar: null as HTMLElement | null, alert: null as HTMLElement | null, main: null as HTMLElement | null };
 
+  /** Drops everything seen with the current sign-in. */
+  #forget() {
+    this.#keys = null; this.#views = null;
+    this.#typeCache.clear(); this.#folders.clear(); this.#names.clear();
+  }
+
   update() {
     // another api means another sign-in: nothing seen with the old one may show through
-    if (this.#api !== this.api) {
-      this.#api = this.api;
-      this.#keys = null; this.#views = null;
-      this.#typeCache.clear(); this.#folders.clear(); this.#names.clear();
-    }
+    if (this.#api !== this.api) { this.#api = this.api; this.#forget(); }
     if (this.#started) return;
     this.#started = true;
     this.setAttribute("data-module", "wiki");
@@ -160,7 +163,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
           ? el("span", { "aria-current": "page" }, c.displayName || c.name || "")
           : this.#link(c.displayName || c.name || "", { a: this.#address!.a, n: c.node, v: null, q: "" }));
       })));
-    this.#parts.bar!.replaceChildren(el("label", {}, t("wiki-view"), " ", select), crumbs);
+    this.#parts.bar!.replaceChildren(el("label", {}, t("wiki-view"), " ", select), this.#crumbsFailed ? this.#notLoaded() : crumbs);
   }
 
   #link(text: string, ad: Address) {
@@ -184,13 +187,14 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       const [views, entry, crumbs] = await Promise.all([
         this.#listViews().catch(() => []),
         this.api(`/v1/aspects/${enc(ad.a)}/entry${q(known ? `&name=${enc(known)}` : "")}`).then((r) => r.json()),
-        this.api(`/v1/aspects/${enc(ad.a)}/path${q()}`).then((r) => r.json()).catch(() => []),
+        this.api(`/v1/aspects/${enc(ad.a)}/path${q()}`).then((r) => r.json()).catch(() => null),
       ]);
       if (seq !== this.#seq || !this.isConnected) return;
       this.#views = views.length ? views : this.#views;
       const node: NodeOut = entry;
       this.#node = node;
       this.#crumbs = Array.isArray(crumbs) ? crumbs : [];
+      this.#crumbsFailed = crumbs === null;
       this.#renderBar();
       if (notice) this.#bar({ key: notice, where: "bar", retry: false });
       if (node.file) return this.#showFile(seq, node);
@@ -200,7 +204,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       const at = ad.v != null ? `&at=${ad.v}` : "";
       const [md, kids] = await Promise.all([
         node.id ? this.api(`/v1/aspects/${enc(ad.a)}/index${q(name + at)}`).then((r) => r.text()).catch((e) => (e?.status === 404 ? null : Promise.reject(e))) : Promise.resolve(null),
-        this.#children(ad.n),
+        this.#children(ad.n).catch(() => { this.#folders.delete(ad.n); return null; }),
       ]);
       if (seq !== this.#seq) return;
       await this.#show(seq, md, kids);
@@ -230,7 +234,15 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     return p;
   }
 
-  async #show(seq: number, md: string | null, kids: NodeOut[] & { truncated?: boolean }) {
+  /** W-42: a part that failed, with a way to try again. */
+  #notLoaded() {
+    const t = this.#t;
+    return el("span", { class: "wiki-muted" }, t("wiki-part-failed"), " ",
+      el("button", { type: "button", onclick: () => this.#load() }, t("wiki-reload")));
+  }
+
+  async #show(seq: number, md: string | null, kidsOrNull: (NodeOut[] & { truncated?: boolean }) | null) {
+    const kids = kidsOrNull ?? [];
     const t = this.#t, ad = this.#address!, node = this.#node!;
     const out: Node[] = [];
     const heading = el("h2", { tabindex: "-1" }, node.displayName || node.name || ad.a);
@@ -271,7 +283,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     if (seq !== this.#seq) return;
     if (view) out.push(this.#body(view.body, view.source));
     if (kids.length) out.push(this.#childList(kids));
-    if (!view && !kids.length) out.push(el("p", { class: "wiki-muted" }, t("wiki-empty")));
+    if (!kidsOrNull) out.push(el("p", {}, this.#notLoaded()));
+    else if (!view && !kids.length) out.push(el("p", { class: "wiki-muted" }, t("wiki-empty")));
     if (!this.isConnected) return;
     this.#parts.main!.replaceChildren(...out);
     heading.focus();
@@ -357,7 +370,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       const v = Number((ev as CustomEvent).detail?.version);
       if (Number.isInteger(v) && v > 0) this.go({ ...this.#address!, v });
     });
-    Object.assign(h, { api: this.api, t: this.#t, selectOnly: true });
+    Object.assign(h, { api: this.api, t: this.#t, lang: this.lang, selectOnly: true });
     host.append(h);
     h.objectId = id;
   }
@@ -369,8 +382,11 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     if (renderMarkdown) content.append(renderMarkdown(md, { wiki: true, t }));
     else content.append(el("pre", { class: "wiki-source" }, md));
     content.addEventListener("click", (ev) => {
-      const a = (ev.target as Element).closest?.("a[href^='#link:']");
+      const a = (ev.target as Element).closest?.("a[href^='#link:'], a[data-link][href]");
       if (!a) return;
+      const m = ev as MouseEvent;
+      // a resolved link opened in a new tab or copied keeps its own address
+      if (a.hasAttribute("data-link") && (m.ctrlKey || m.metaKey || m.shiftKey || m.button !== 0)) return;
       ev.preventDefault();
       this.#follow(a);
     });
@@ -409,7 +425,14 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
 
   #mark(a: Element, hit: NodeOut | null) {
     const t = this.#t;
-    if (hit) return;
+    if (hit) {
+      // W-63: the address of the target, for a new tab, the middle button and copying
+      if (!hit.file) {
+        a.setAttribute("data-link", (a.getAttribute("href") ?? "").slice("#link:".length));
+        a.setAttribute("href", formatAddress(pageKey, { a: this.#address!.a, n: hit.node, v: null, q: "" }));
+      }
+      return;
+    }
     const c = classify(this.#target(a));
     if (c.kind === "path" && c.bare) {
       a.classList.add("wiki-name-ref");
@@ -419,8 +442,6 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     // a link that leads nowhere is no link: without href it can be neither followed nor focused
     a.setAttribute("data-link", (a.getAttribute("href") ?? "").slice("#link:".length));
     a.removeAttribute("href");
-    a.setAttribute("role", "link");
-    a.setAttribute("aria-disabled", "true");
     a.classList.add("wiki-dead");
     if (!a.querySelector(".wiki-dead-note")) a.append(el("span", { class: "wiki-dead-note" }, ` (${t("wiki-not-found-short")})`));
   }
@@ -475,7 +496,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (e) {
       const s = describe(e);
-      this.#bar(s.where === "inline" ? { key: "wiki-target-not-found", where: "bar", retry: false } : s);
+      if (s.where === "none") return this.#forget();
+      this.#bar(s.where === "bar" ? s : { key: "wiki-target-not-found", where: "bar", retry: false });
     }
   }
 
@@ -495,6 +517,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   // ---- errors ----------------------------------------------------------------------------------------
   #fail(e: unknown) {
     const s = describe(e);
+    if (s.where === "none") { this.#forget(); return; }
+    if (s.where === "address") { this.#start(s.key); return; }
     if (s.where === "inline") {
       this.#renderBar();
       this.#parts.main!.replaceChildren(el("p", { role: "status" }, this.#t(s.key)));

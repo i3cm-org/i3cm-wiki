@@ -139,11 +139,11 @@ test("settings: two keys per tenant and account, guarded, unknown views dropped"
 test("version: the object at a version becomes the front matter as the kernel would write it", async () => {
   const { frontOf, needsOlder } = await import("../../i3cm/ui/frontmatter.ts");
   const cur = parseFrontMatter('_id: "x"\n_type: ["t:A"]\n_room: "r-now"\n_version: 9\nsubject: "new"');
-  const obj = { id: "x", room: "r-then", _version: 4,
+  const obj = { id: "x", room: "r-then", _version: 4, content: { filename: "old.pdf" },
     types: [{ type: "t:Old", implied: false }, { type: "base:Thing", implied: true }],
     parts: [{ type: "t:Old", attributes: { subject: "old", n: 1, gone: null } }, { type: "base:Thing", attributes: { n: 2 } }] };
   const f = frontOf(obj, cur, 4);
-  assert.deepEqual(f.entries, [["_id", "x"], ["_type", ["t:Old", "base:Thing"]], ["_room", "r-then"], ["_version", 4], ["subject", "old"], ["n", 2]]);
+  assert.deepEqual(f.entries, [["_id", "x"], ["_type", ["t:Old", "base:Thing"]], ["_room", "r-then"], ["_content.filename", "old.pdf"], ["_version", 4], ["subject", "old"], ["n", 2]]);
   // which answer counts: the served text, if it already is the version asked for
   assert.equal(needsOlder(parseFrontMatter("_version: 4"), 4), false);
   assert.equal(needsOlder(parseFrontMatter("_version: 9"), 4), true);

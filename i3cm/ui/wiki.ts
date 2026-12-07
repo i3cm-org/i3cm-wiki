@@ -3,7 +3,7 @@
 // to agents: the object view from the front matter, the rendered body, the children, and links that
 // lead on. It reads with the reader's session and writes nothing.
 import * as ui from "@i3cm/ui";
-import { parseAddress, formatAddress, PAGE_KEYS, type Address } from "./address.ts";
+import { parseAddress, formatAddress, objectAddress, PAGE_KEYS, type Address } from "./address.ts";
 import { parseView, get, frontOf, needsOlder, type FrontMatter } from "./frontmatter.ts";
 import { classify, walk, type Child } from "./links.ts";
 import { describe, type Shown } from "./errors.ts";
@@ -40,6 +40,8 @@ if (typeof window !== "undefined") {
 }
 
 const enc = encodeURIComponent;
+/** The name of a node or file in paths: the kernel's pathName, else the fallback name, else the name. */
+const pathOf = (c: { pathName?: string; fallbackName?: string; name?: string }) => c.pathName ?? c.fallbackName ?? c.name;
 const decodeSafe = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 /** Markdown files larger than this are offered for download instead of being shown. */
 export const TEXT_LIMIT = 1024 * 1024;
@@ -113,8 +115,11 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       this.#fromHash(location.hash);
     };
     window.addEventListener("hashchange", onHash, true);
-    const hash = new URLSearchParams(location.hash.slice(1)).has("a") ? location.hash : (pending ?? location.hash);
+    // the address read before the frame rebuilt the page wins; the frame may have shortened it
+    const early = pending && new URLSearchParams(pending.slice(1)).has("a") ? pending : null;
+    const hash = early ?? location.hash;
     pending = null;
+    if (early && early !== location.hash) history.replaceState(null, "", early);
     this.#fromHash(hash);
   }
 
@@ -217,7 +222,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       if (notice) this.#bar({ key: notice, where: "bar", retry: false });
       // only an object has a page of its own; for the root and folders the kernel would make up a
       // heading, so they show their children (the root its child `_index`)
-      const own = node.pathName ?? node.name;
+      const own = pathOf(node);
       const name = own ? `&name=${enc(own)}` : "";
       const at = ad.v != null ? `&at=${ad.v}` : "";
       const [md, kids] = await Promise.all([
@@ -239,9 +244,9 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
         let next = "";
         for (let i = 0; i < MAX_PAGES; i++) {
           const page = (await (await this.api(`/v1/aspects/${enc(a)}/children?node=${enc(node)}&limit=${PAGE}${next}`)).json()) as NodeOut[];
-          const seen = new Set(out.map((c) => `${c.node}\n${c.file ? (c.pathName ?? c.name) : ""}`));
-          const fresh = page.filter((c) => !seen.has(`${c.node}\n${c.file ? (c.pathName ?? c.name) : ""}`));
-          for (const c of fresh) if (!c.file) this.#names.set(`${a}\n${c.node}`, c.pathName ?? c.fallbackName ?? c.name ?? "");
+          const seen = new Set(out.map((c) => `${c.node}\n${c.file ? pathOf(c) : ""}`));
+          const fresh = page.filter((c) => !seen.has(`${c.node}\n${c.file ? pathOf(c) : ""}`));
+          for (const c of fresh) if (!c.file) this.#names.set(`${a}\n${c.node}`, pathOf(c) ?? "");
           out.push(...fresh);
           // a page that only repeats what is there leads nowhere
           if (page.length && !fresh.length) { out.truncated = true; return out; }
@@ -274,9 +279,9 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     // the start page of a view: its root, or the child `_index` rendered in its place
     let view = md != null ? parseView(md) : null;
     if (!view && !ad.n) {
-      const idx = kids.find((k) => (k.pathName ?? k.name) === "_index" && !k.file);
+      const idx = kids.find((k) => pathOf(k) === "_index" && !k.file);
       if (idx) {
-        const text = await this.api(`/v1/aspects/${enc(ad.a)}/index?node=${enc(idx.node)}&name=${enc(idx.pathName ?? idx.name ?? "_index")}`).then((r) => r.text()).catch(() => null);
+        const text = await this.api(`/v1/aspects/${enc(ad.a)}/index?node=${enc(idx.node)}&name=${enc(pathOf(idx) ?? "_index")}`).then((r) => r.text()).catch(() => null);
         if (seq !== this.#seq) return;
         view = text != null ? parseView(text) : null;
       }
@@ -333,7 +338,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       Promise.all(list.map((ty) => this.#type(ty))),
       typeof room === "string" ? this.#roomName(room) : Promise.resolve(null),
     ]);
-    const m = buildModel(front, node, infos, roomName);
+    const m = buildModel(front, node, infos, roomName === false ? null : roomName);
+    if (roomName === false) m.roomLabel = t("wiki-part-failed");
     const keys = await this.#me();
     const open = settings.readOpen(keys.open);
     const id = `wiki-object-${seq}`;
@@ -364,7 +370,11 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     const rows = m.attributes.map((r) => el("tr", {}, el("th", { scope: "row" }, r.label),
       el("td", {}, r.kind === "object" ? el("pre", {}, showValue(r, lang, yesNo)) : showValue(r, lang, yesNo))));
     const parts: Node[] = [];
-    if (m.id) parts.push(el("p", {}, `${t("wiki-id")}: `, el("code", {}, m.id), " ",
+    if (m.id) parts.push(el("p", {}, `${t("wiki-id")}: `,
+      el("a", { href: objectAddress(pageKey, m.id), onclick: (ev: MouseEvent) => {
+        if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
+        ev.preventDefault(); this.go({ a: "_id", n: `o:${m.id!.toLowerCase()}`, v: null, q: "" });
+      } }, el("code", {}, m.id)), " ",
       el("button", { type: "button", onclick: () => navigator.clipboard?.writeText(m.id!).catch(() => {}) }, t("wiki-copy"))));
     if (rows.length) parts.push(el("table", {}, el("tbody", {}, rows)));
     if (m.bad.length) parts.push(el("div", {}, el("p", { class: "wiki-muted" }, t("wiki-line-unreadable")), el("pre", {}, m.bad.join("\n"))));
@@ -382,12 +392,16 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     }
     return p;
   }
-  async #roomName(id: string): Promise<string | null> {
+  /** The room's name; null when it has none or may not be read (the short id stands then), false when it failed. */
+  async #roomName(id: string): Promise<string | null | false> {
     try {
       const path = await (await this.api(`/v1/rooms/${enc(id)}/path`)).json();
       const last = Array.isArray(path) ? path[path.length - 1] : null;
       return typeof last === "string" ? last : (last?.name ?? last?.displayName ?? null);
-    } catch { return null; }
+    } catch (e) {
+      const status = (e as { status?: number } | null)?.status;
+      return status === 403 || status === 404 ? null : false;
+    }
   }
 
   /** The versions of the object, from the frame's version list; a chosen version sets `v`. */
@@ -456,7 +470,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       const inFile = !!(a as Element).closest?.(".wiki-text");
       const parent = this.#crumbs.length > 1 ? this.#crumbs[this.#crumbs.length - 2].node : "";
       const start = c.from === "root" ? "" : inFile ? (this.#address?.n ?? "") : parent;
-      const self = !inFile && this.#node && this.#address?.n ? { node: this.#address.n, name: this.#node.pathName ?? this.#node.name ?? "" } : undefined;
+      const self = !inFile && this.#node && this.#address?.n ? { node: this.#address.n, name: pathOf(this.#node) ?? "" } : undefined;
       p = walk(start, c.segments, (n) => this.#children(n), c.from === "parent" ? self : undefined, c.md)
         .then((x) => x as NodeOut | null).catch(() => null);
       this.#resolved.set(a, p);
@@ -464,8 +478,11 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     return p;
   }
 
-  #resolveAhead(seq: number) {
-    const links = [...this.querySelectorAll(".wiki-body a[href^='#link:']")]
+  /** Resolves up to AHEAD path links of one rendered text in advance (the body, or one Markdown file). */
+  #resolveAhead(seq: number, text?: Element) {
+    const scope = text ?? this.querySelector(".wiki-body");
+    if (!scope) return;
+    const links = [...scope.querySelectorAll("a[href^='#link:']")]
       .filter((a) => classify(this.#target(a)).kind === "path").slice(0, AHEAD);
     for (const a of links) this.#resolve(a).then((hit) => { if (seq === this.#seq) this.#mark(a, hit); });
   }
@@ -523,7 +540,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
    * and fetched when opened. They are fetched like every other file, only as text.
    */
   #texts(kids: NodeOut[]) {
-    const md = kids.filter((k) => k.file && /\.md$/i.test(k.pathName ?? k.name ?? ""));
+    const md = kids.filter((k) => k.file && /\.md$/i.test(pathOf(k) ?? ""));
     if (!md.length) return null;
     const seq = this.#seq;
     const fill = (host: HTMLElement, k: NodeOut) => {
@@ -533,7 +550,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
         (text) => {
           if (seq !== this.#seq) return;
           if (new Blob([text]).size > TEXT_LIMIT) return host.replaceChildren(this.#tooLarge(k));
-          host.replaceChildren(this.#markdown(text)); this.#resolveAhead(seq);
+          const shown = this.#markdown(text);
+          host.replaceChildren(shown); this.#resolveAhead(seq, shown);
         },
         () => { if (seq === this.#seq) host.replaceChildren(this.#notLoadedText(host, k, fill)); });
     };
@@ -559,7 +577,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       el("button", { type: "button", onclick: () => fill(host, k) }, t("wiki-reload")));
   }
   async #fileText(k: NodeOut): Promise<string> {
-    const r = await this.api(`/v1/aspects/${enc(this.#address!.a)}/file?node=${enc(k.node)}&name=${enc(k.pathName ?? k.name ?? "")}`);
+    const r = await this.api(`/v1/aspects/${enc(this.#address!.a)}/file?node=${enc(k.node)}&name=${enc(pathOf(k) ?? "")}`);
     return r.text();
   }
 
@@ -569,10 +587,10 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     const ad = this.#address!;
     try {
       // a file is listed with the node that holds it and its own name
-      const r = await this.api(`/v1/aspects/${enc(ad.a)}/file?node=${enc(node.node)}&name=${enc(node.pathName ?? node.name ?? "")}`);
+      const r = await this.api(`/v1/aspects/${enc(ad.a)}/file?node=${enc(node.node)}&name=${enc(pathOf(node) ?? "")}`);
       // never shown by the browser itself: the bytes as a download only
       const url = URL.createObjectURL(new Blob([await r.blob()], { type: "application/octet-stream" }));
-      const link = el("a", { href: url, download: node.pathName || node.name || "file" });
+      const link = el("a", { href: url, download: pathOf(node) || "file" });
       document.body.append(link);
       link.click();
       link.remove();
@@ -589,7 +607,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     const t = this.#t, a = this.#address!.a;
     return el("section", { class: "wiki-children", "aria-label": t("wiki-children") },
       el("h3", {}, t("wiki-children")),
-      el("ul", {}, kids.filter((k) => (k.pathName ?? k.name) !== "_index" || this.#address!.n).map((k) => el("li", {},
+      el("ul", {}, kids.filter((k) => pathOf(k) !== "_index" || this.#address!.n).map((k) => el("li", {},
         k.file
           ? el("button", { type: "button", onclick: () => this.#download(k) }, k.displayName || k.name || "")
           : this.#link(k.displayName || k.name || "", { a, n: k.node, v: null, q: "" }),

@@ -39,7 +39,7 @@ test("every text key used exists in both languages", () => {
   for (const k of used) assert.ok(en.has(k), `missing text ${k}`);
 });
 
-test("the repository carries no internal references: no requirement numbers, no decision records of other repositories, no hosts", () => {
+test("the repository carries no internal references: no requirement numbers, no decision records of other repositories, no private hosts", () => {
   const top = path.resolve(import.meta.dirname, "../..");
   const self = path.resolve(import.meta.filename);
   const files = [];
@@ -53,7 +53,8 @@ test("the repository carries no internal references: no requirement numbers, no 
     }
   };
   walkDir(top);
-  const bad = /\b(?:W|A|K|L|M|SB|SW|S4)-[0-9]{2,3}[a-z]?\b|\b(?:DEC|SPEC|IDEA)-[0-9]{3}\b|docspell|schlingensiepen\.home|\/opt\/i3cm-test/;
+  // requirement numbers, decision records of other repositories, private host names, paths of test machines
+  const bad = /\b(?:W|A|K|L|M|SB|SW|S4)-[0-9]{2,3}[a-z]?\b|\b(?:DEC|SPEC|IDEA)-[0-9]{3}\b|\.home\b|\/opt\//;
   for (const f of files) {
     const lines = fs.readFileSync(f, "utf8").split("\n");
     lines.forEach((l, i) => assert.doesNotMatch(l, bad, `${path.relative(top, f)}:${i + 1}`));

@@ -39,7 +39,7 @@ export function get(front: FrontMatter | null, key: string): unknown {
 
 /** The front matter of an older version, from the object at that version (attributes of its parts). */
 type ObjectAt = {
-  id?: string; room?: string; _version?: number;
+  id?: string; room?: string; _version?: number; content?: { filename?: unknown } | null;
   types?: { type?: string; implied?: boolean }[];
   parts?: { type?: string; attributes?: Record<string, unknown> }[];
 } | null;
@@ -47,12 +47,14 @@ export function frontOf(obj: ObjectAt, current: FrontMatter, version: number): F
   // id, types, room and version as they were, written as the kernel writes them (all types, the
   // implied ones too); other system values from the current state
   const types = Array.isArray(obj?.types) ? obj!.types.filter((t) => typeof t.type === "string").map((t) => t.type as string) : null;
-  const own = new Set(["_version", ...(obj?.id ? ["_id"] : []), ...(types ? ["_type"] : []), ...(obj?.room ? ["_room"] : [])]);
+  const filename = obj?.content && typeof obj.content.filename === "string" ? obj.content.filename : null;
+  const own = new Set(["_version", ...(obj?.id ? ["_id"] : []), ...(types ? ["_type"] : []), ...(obj?.room ? ["_room"] : []), ...(obj ? ["_content.filename"] : [])]);
   const sys: [string, unknown][] = [];
   if (obj?.id) sys.push(["_id", obj.id]);
   if (types) sys.push(["_type", types]);
   if (obj?.room) sys.push(["_room", obj.room]);
   sys.push(...current.entries.filter(([k]) => k.startsWith("_") && !own.has(k)));
+  if (filename) sys.push(["_content.filename", filename]);
   // as in the kernel's front matter: values that are null are left out, a later part wins
   const attrs = new Map<string, unknown>();
   for (const p of obj?.parts ?? []) for (const [k, v] of Object.entries(p.attributes ?? {})) if (v != null) attrs.set(k, v);

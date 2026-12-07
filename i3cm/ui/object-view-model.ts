@@ -24,7 +24,10 @@ export type ObjectModel = {
  */
 export function typeInfo(desc: unknown): TypeInfo {
   const out: TypeInfo = new Map();
-  const attrs = (desc as { attributes?: unknown } | null)?.attributes;
+  // GET /v1/types/{t} answers {type: {attributes: [...]}, references}; a bare description is read too
+  const d = desc as { type?: unknown; attributes?: unknown } | null;
+  const inner = d && typeof d.type === "object" && d.type ? (d.type as { attributes?: unknown }) : d;
+  const attrs = inner?.attributes;
   if (Array.isArray(attrs)) {
     for (const a of attrs) {
       if (!a || typeof a !== "object" || typeof (a as { name?: unknown }).name !== "string") continue;

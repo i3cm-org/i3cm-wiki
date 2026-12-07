@@ -1,6 +1,6 @@
 // Component test of <wiki-viewer> with the frame's minimal DOM and fake api (no browser):
 //   I3CM_FRAME_UI=<frame>/ui node --experimental-strip-types --import ./test/ui/frame-hook.mjs --test test/ui/*.test.mjs
-// Skipped without I3CM_FRAME_UI. Rendering, links and focus are checked in the browser tests.
+// Skipped without I3CM_FRAME_UI. Rendering of Markdown, focus and keyboard are checked in the browser.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -8,13 +8,89 @@ import { pathToFileURL } from "node:url";
 
 const ui = process.env.I3CM_FRAME_UI;
 const skip = ui ? false : "set I3CM_FRAME_UI to the frame's ui/ directory";
-const { installDom } = ui ? await import(pathToFileURL(path.join(ui, "lib", "testing.js")).href) : {};
+const { installDom, fakeApi, settle } = ui ? await import(pathToFileURL(path.join(ui, "lib", "testing.js")).href) : {};
 installDom?.();
+if (ui) {
+  // what the minimal DOM leaves out and the viewer touches
+  const P = HTMLElement.prototype;
+  P.focus ??= function () {};
+  P.removeAttribute ??= function (k) { this.attributes.delete(k); };
+  P.hasAttribute ??= function (k) { return this.attributes.has(k); };
+  globalThis.location = { hash: "" };
+  globalThis.history = { pushState: (_s, _t, h) => { location.hash = h; }, replaceState: (_s, _t, h) => { location.hash = h; } };
+  globalThis.window = { addEventListener() {} };
+  globalThis.localStorage = { getItem: () => null, setItem() {} };
+}
+
+// the minimal DOM keeps textContent from the moment of append: read the tree itself
+const text = (e) => (e.localName === "style" ? "" : (e.children ?? []).map((k) => (typeof k === "object" ? text(k) : String(k))).join("") || (e.children?.length ? "" : e.textContent ?? ""));
+const walk = (e, out = []) => { for (const k of e.children ?? []) if (typeof k === "object") { out.push(k); walk(k, out); } return out; };
+
+async function open(hash, routes) {
+  const { translator } = await import("@i3cm/ui");
+  const { WikiViewer } = await import("../../i3cm/ui/wiki.ts");
+  if (!customElements.get("wiki-viewer")) customElements.define("wiki-viewer", WikiViewer);
+  location.hash = hash;
+  const api = fakeApi({
+    "GET /v1/me": { body: { id: "acc", _tenant: { id: "t1" } } },
+    "GET /v1/aspects": { body: [{ name: "docs", displayName: "Docs" }, { name: "_id", builtin: true }] },
+    ...routes,
+  });
+  const v = document.connect(document.createElement("wiki-viewer"));
+  Object.assign(v, { api, context: null, lang: "en", theme: "light", t: translator({}, "en") });
+  for (let i = 0; i < 10; i++) await settle();
+  return { v, api };
+}
 
 test("the module loads against the frame and defines <wiki-viewer>", { skip }, async () => {
-  globalThis.location ??= { hash: "#p=wiki&a=docs&n=o%3A1" };
-  globalThis.window ??= { addEventListener() {} };
   const mod = await import("../../i3cm/ui/wiki.ts");
   assert.equal(typeof mod.WikiViewer, "function");
-  assert.ok(customElements.get("wiki-viewer"));
+});
+
+test("the root of a view is read as an entry; its child _index is the start page", { skip }, async () => {
+  const { v, api } = await open("#p=wiki&a=docs", {
+    "GET /v1/aspects/docs/entry?node=": { body: { node: "", file: false, displayName: "Docs", name: "docs" } },
+    "GET /v1/aspects/docs/path?node=": { body: [] },
+    "GET /v1/aspects/docs/children?node=&limit=1000": { body: [
+      { node: "o:1", file: false, displayName: "Start", name: "_index", id: "1" },
+      { node: "o:2", file: false, displayName: "Plan", name: "Plan", id: "2" }] },
+    "GET /v1/aspects/docs/index?node=o%3A1&name=_index": { body: "Welcome to the docs." },
+  });
+  const paths = api.calls.map((c) => c.path);
+  assert.ok(!paths.some((p) => p.includes("/node?")), "no /node for the root");
+  assert.ok(!paths.some((p) => p.startsWith("/v1/aspects/docs/index?node=&")), "no made-up index of the root");
+  assert.match(text(v), /Welcome to the docs\./);
+  const links = walk(v).filter((e) => e.localName === "a").map((a) => text(a));
+  assert.ok(links.includes("Plan"));
+  assert.ok(!links.includes("Start"), "_index is not listed at the root");
+});
+
+test("an object shows its object view with attributes in the order of its type", { skip }, async () => {
+  const md = '---\n_id: "2"\n_type: ["docs:Page"]\n_version: 4\nzeta: 1\ntitle: "Plan"\n---\nBody text';
+  const { v } = await open("#p=wiki&a=docs&n=o%3A2", {
+    "GET /v1/aspects/docs/entry?node=o%3A2": { body: { node: "o:2", file: false, displayName: "Plan", name: "Plan", id: "2", type: "docs:Page" } },
+    "GET /v1/aspects/docs/path?node=o%3A2": { body: [{ node: "o:2", displayName: "Plan", name: "Plan" }] },
+    "GET /v1/aspects/docs/children?node=o%3A2&limit=1000": { body: [] },
+    "GET /v1/aspects/docs/index?node=o%3A2&name=Plan": { body: md },
+    "GET /v1/types/docs%3APage": { body: { type: { name: "docs:Page", attributes: [{ name: "title", vt: { kind: "string" } }] }, references: [] } },
+  });
+  const ths = walk(v).filter((e) => e.localName === "th").map((e) => text(e));
+  assert.deepEqual(ths.slice(0, 2), ["title", "zeta"]);
+  assert.match(text(v), /Body text/);
+});
+
+test("a failed download leaves the page in place and reports in the bar", { skip }, async () => {
+  const { v, api } = await open("#p=wiki&a=docs&n=o%3A3", {
+    "GET /v1/aspects/docs/entry?node=o%3A3": { body: { node: "o:3", file: false, displayName: "Folder", name: "Folder", id: "3" } },
+    "GET /v1/aspects/docs/path?node=o%3A3": { body: [] },
+    "GET /v1/aspects/docs/children?node=o%3A3&limit=1000": { body: [{ node: "o:3", file: true, displayName: "a.pdf", name: "a.pdf" }] },
+    "GET /v1/aspects/docs/index?node=o%3A3&name=Folder": { body: "Text" },
+  });
+  const btn = walk(v).find((e) => e.localName === "button" && text(e) === "a.pdf");
+  assert.ok(btn);
+  btn.listeners.click?.forEach((f) => f({})) ?? btn.onclick?.({});
+  for (let i = 0; i < 5; i++) await settle();
+  assert.ok(api.calls.some((c) => c.path === "/v1/aspects/docs/file?node=o%3A3&name=a.pdf"));
+  assert.match(text(v), /Text/, "the page stays");
+  assert.match(text(v), /wiki-target-not-found|not found/i);
 });

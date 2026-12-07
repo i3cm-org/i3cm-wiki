@@ -77,7 +77,7 @@ test("errors: never forbidden, never silent", () => {
 
 test("object view: type order first, then alphabetical; system keys apart; room fallback", () => {
   const front = parseFrontMatter('_id: "6f1c0000-0000"\n_type: ["mail:Message"]\n_room: "0b9e1111-2222"\n_version: 42\nzeta: 1\nsubject: "Offer"\nalpha: true\nsent: "2026-12-01T10:00:00Z"');
-  const ti = typeInfo({ attributes: [{ name: "subject", label: "Subject" }, { name: "sent", vt: "datetime" }] });
+  const ti = typeInfo({ type: { name: "mail:Message", attributes: [{ name: "subject", label: "Subject", vt: { kind: "string" } }, { name: "sent", vt: { kind: "date" } }] }, references: [] });
   const m = buildModel(front, { displayName: "" }, [ti], "");
   assert.equal(m.title, "6f1c0000");
   assert.equal(m.roomLabel, "0b9e1111");

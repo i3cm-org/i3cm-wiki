@@ -27,12 +27,13 @@ export const PAGE = 1000, MAX_PAGES = 5, AHEAD = 50;
 // The frame may rebuild the page (and drop `a`, `n`, `v` from the address) when the hash changes:
 // the address is read when this file loads and on every step through the history, before the frame
 // reacts. With a frame that passes the address to the page, location.hash keeps it anyway.
-let pending: string | null = typeof location !== "undefined" ? location.hash : null;
+const ours = (hash: string) => PAGE_KEYS.includes(new URLSearchParams(hash.slice(1)).get("p") ?? "");
+let pending: string | null = typeof location !== "undefined" && ours(location.hash) ? location.hash : null;
 const pageKey = (() => {
   const p = typeof location !== "undefined" ? new URLSearchParams(location.hash.slice(1)).get("p") : null;
   return p && PAGE_KEYS.includes(p) ? p : PAGE_KEYS[1];
 })();
-if (typeof window !== "undefined") window.addEventListener("popstate", () => { pending = location.hash; });
+if (typeof window !== "undefined") window.addEventListener("popstate", () => { pending = ours(location.hash) ? location.hash : null; });
 
 const enc = encodeURIComponent;
 
@@ -185,7 +186,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
         this.api(`/v1/aspects/${enc(ad.a)}/entry${q(known ? `&name=${enc(known)}` : "")}`).then((r) => r.json()),
         this.api(`/v1/aspects/${enc(ad.a)}/path${q()}`).then((r) => r.json()).catch(() => []),
       ]);
-      if (seq !== this.#seq) return;
+      if (seq !== this.#seq || !this.isConnected) return;
       this.#views = views.length ? views : this.#views;
       const node: NodeOut = entry;
       this.#node = node;
@@ -193,10 +194,12 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       this.#renderBar();
       if (notice) this.#bar({ key: notice, where: "bar", retry: false });
       if (node.file) return this.#showFile(seq, node);
+      // only an object has a page of its own; for the root and folders the kernel would make up a
+      // heading, so they show their children (the root its child `_index`)
       const name = node.name ? `&name=${enc(node.name)}` : "";
       const at = ad.v != null ? `&at=${ad.v}` : "";
       const [md, kids] = await Promise.all([
-        ad.n || name ? this.api(`/v1/aspects/${enc(ad.a)}/index${q(name + at)}`).then((r) => r.text()).catch((e) => (e?.status === 404 ? null : Promise.reject(e))) : Promise.resolve(null),
+        node.id ? this.api(`/v1/aspects/${enc(ad.a)}/index${q(name + at)}`).then((r) => r.text()).catch((e) => (e?.status === 404 ? null : Promise.reject(e))) : Promise.resolve(null),
         this.#children(ad.n),
       ]);
       if (seq !== this.#seq) return;
@@ -269,8 +272,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     if (view) out.push(this.#body(view.body, view.source));
     if (kids.length) out.push(this.#childList(kids));
     if (!view && !kids.length) out.push(el("p", { class: "wiki-muted" }, t("wiki-empty")));
+    if (!this.isConnected) return;
     this.#parts.main!.replaceChildren(...out);
-    history.replaceState(null, "", formatAddress(pageKey, ad));
     heading.focus();
     this.#resolveAhead(seq);
   }
@@ -330,7 +333,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   #type(name: string): Promise<TypeInfo> {
     let p = this.#typeCache.get(name);
     if (!p) {
-      p = this.api(`/v1/types/${enc(name)}`).then((r) => r.json()).then(typeInfo).catch(() => new Map());
+      p = this.api(`/v1/types/${enc(name)}`).then((r) => r.json()).then(typeInfo)
+        .catch(() => { this.#typeCache.delete(name); return new Map() as TypeInfo; });
       this.#typeCache.set(name, p);
     }
     return p;
@@ -415,23 +419,28 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     // a link that leads nowhere is no link: without href it can be neither followed nor focused
     a.setAttribute("data-link", (a.getAttribute("href") ?? "").slice("#link:".length));
     a.removeAttribute("href");
+    a.setAttribute("role", "link");
+    a.setAttribute("aria-disabled", "true");
     a.classList.add("wiki-dead");
     if (!a.querySelector(".wiki-dead-note")) a.append(el("span", { class: "wiki-dead-note" }, ` (${t("wiki-not-found-short")})`));
   }
 
   async #follow(a: Element) {
-    const ad = this.#address!;
+    const ad = this.#address!, seq = this.#seq;
     const c = classify(this.#target(a));
     if (c.kind === "dead") return this.#mark(a, null);
     if (c.kind === "id") {
       try {
         const r = await (await this.api(`/v1/aspects/${enc(ad.a)}/locate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [c.id] }) })).json();
+        if (seq !== this.#seq) return;
         const chain = r?.[c.id];
         if (Array.isArray(chain) && chain.length) return this.go({ a: ad.a, n: chain[chain.length - 1].node, v: null, q: "" });
       } catch { /* the view `_id` below */ }
+      if (seq !== this.#seq) return;
       return this.go({ a: "_id", n: `o:${c.id}`, v: null, q: "" });
     }
     const hit = await this.#resolve(a);
+    if (seq !== this.#seq) return;
     if (!hit) {
       this.#mark(a, null);
       if (!c.bare) this.#bar({ key: "wiki-target-not-found", where: "bar", retry: false });
@@ -464,7 +473,10 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } catch (e) { this.#fail(e); }
+    } catch (e) {
+      const s = describe(e);
+      this.#bar(s.where === "inline" ? { key: "wiki-target-not-found", where: "bar", retry: false } : s);
+    }
   }
 
   // ---- children ------------------------------------------------------------------------------------

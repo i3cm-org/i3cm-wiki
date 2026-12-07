@@ -1,7 +1,8 @@
 # CI of the wiki module (i3cm/ declarative part and browser code; no WebAssembly component), from the
 # shared template of i3cm-org/.github. The Rust steps are replaced by the module's tests: logic and
 # static checks with Node's test runner, the component against the kernel's frame (ui/ of the kernel
-# checkout). typecat checks the module against the kernel.
+# checkout). typecat checks the module against the kernel. On a tag v<x.y.z> the module is packed
+# without a component (the tag gives its version), then signed and published.
 name: ci
 
 on:
@@ -15,7 +16,7 @@ permissions:
 
 jobs:
   ci:
-    uses: i3cm-org/.github/.github/workflows/push.yml@3ae8c1e0497b80fb71f0676142b24f26a1e5ed42
+    uses: i3cm-org/.github/.github/workflows/push.yml@a26ffd1db36159b408a6b12a986597d967e07a8e
     with:
       kind: module
       public: false
@@ -24,9 +25,27 @@ jobs:
       fmt: false
       clippy: false
       typecat: true
-      kernel-ref: main
+      kernel-ref: main                   # until the kernel tag v0.12.0 exists
+      module-wasm: none
       build-command: "true"
       test-command: >-
         I3CM_FRAME_UI="$GITHUB_WORKSPACE/.i3cm-kernel/ui"
         node --experimental-strip-types --import ./test/ui/frame-hook.mjs
         --test test/ui/*.test.mjs test/static/*.test.mjs
+
+  release:
+    needs: ci
+    if: github.ref_type == 'tag' && github.event_name == 'push'
+    uses: i3cm-org/.github/.github/workflows/release.yml@a26ffd1db36159b408a6b12a986597d967e07a8e
+    permissions:
+      contents: write
+      packages: write
+    with:
+      kind: module
+      package-name: wiki
+      package-sha256: ${{ needs.ci.outputs.package-sha256 }}
+      package-artifact: ${{ needs.ci.outputs.package-artifact }}
+      tuf-entry: false
+    secrets:
+      I3CM_SIGNING_KEY: ${{ secrets.I3CM_SIGNING_KEY }}
+      I3CM_REGISTRY_TOKEN: ${{ secrets.I3CM_REGISTRY_TOKEN }}

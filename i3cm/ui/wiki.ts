@@ -1,0 +1,487 @@
+// Entry of the module's browser code: the frame imports modules/wiki/wiki.js and shows the page
+// template, which holds <wiki-viewer>. The viewer shows one node of a view as the kernel presents it
+// to agents: the object view from the front matter, the rendered body, the children, and links that
+// lead on. It reads with the reader's session and writes nothing.
+import * as ui from "@i3cm/ui";
+import { parseAddress, formatAddress, PAGE_KEYS, type Address } from "./address.ts";
+import { parseView, get, frontOf, type FrontMatter } from "./frontmatter.ts";
+import { classify, walk, type Child } from "./links.ts";
+import { describe } from "./errors.ts";
+import { buildModel, typeInfo, showValue, type TypeInfo, type ObjectModel } from "./object-view-model.ts";
+import * as settings from "./settings.ts";
+
+type Api = (path: string, init?: RequestInit) => Promise<Response>;
+type T = (key: string, args?: Record<string, unknown>) => string;
+type NodeOut = Child & { displayName?: string; count?: number };
+
+const { I3cmElement, el } = ui as unknown as {
+  I3cmElement: typeof HTMLElement;
+  el: (tag: string, attrs?: Record<string, unknown> | null, ...kids: unknown[]) => HTMLElement;
+};
+/** The frame's Markdown renderer, once @i3cm/ui exports it; until then the body is shown as text. */
+const renderMarkdown = (ui as Record<string, unknown>).renderMarkdown as ((md: string, o: object) => DocumentFragment) | undefined;
+
+/** Children: 1,000 per request, at most 5 requests. Links resolved in advance: the first 50. */
+export const PAGE = 1000, MAX_PAGES = 5, AHEAD = 50;
+
+// The frame may rebuild the page (and drop `a`, `n`, `v` from the address) when the hash changes:
+// the address is read when this file loads and on every step through the history, before the frame
+// reacts. With a frame that passes the address to the page, location.hash keeps it anyway.
+let pending: string | null = typeof location !== "undefined" ? location.hash : null;
+const pageKey = (() => {
+  const p = typeof location !== "undefined" ? new URLSearchParams(location.hash.slice(1)).get("p") : null;
+  return p && PAGE_KEYS.includes(p) ? p : PAGE_KEYS[1];
+})();
+if (typeof window !== "undefined") window.addEventListener("popstate", () => { pending = location.hash; });
+
+const enc = encodeURIComponent;
+const typeCache = new Map<string, Promise<TypeInfo>>();
+
+const CSS = `
+wiki-viewer { display: block; padding: 12px 16px; max-width: 72rem; }
+.wiki-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.wiki-crumbs ol { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.wiki-crumbs li + li::before { content: "›"; margin-right: 4px; color: var(--colorNeutralForeground3, #707070); }
+.wiki-alert { border-left: 4px solid var(--colorPaletteRedBorderActive, #c50f1f); padding: 6px 10px; margin: 8px 0; background: var(--colorNeutralBackground3, #f3f3f3); }
+.wiki-band { border-left: 4px solid var(--colorBrandStroke1, #0f6cbd); padding: 6px 10px; margin: 8px 0; background: var(--colorNeutralBackground3, #f3f3f3); }
+.wiki-object { border: 1px solid var(--colorNeutralStroke2, #e0e0e0); border-radius: 4px; margin: 8px 0; }
+.wiki-object > button { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; width: 100%; text-align: left; padding: 6px 10px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.wiki-object-title { font-weight: var(--fontWeightSemibold, 600); }
+.wiki-chip { padding: 0 6px; border-radius: 8px; background: var(--colorNeutralBackground3, #f0f0f0); font-size: smaller; }
+.wiki-object-body { padding: 4px 10px 10px; }
+.wiki-object table { border-collapse: collapse; }
+.wiki-object th, .wiki-object td { text-align: left; vertical-align: top; padding: 2px 12px 2px 0; }
+.wiki-object pre { margin: 0; white-space: pre-wrap; }
+.wiki-muted { color: var(--colorNeutralForeground3, #707070); }
+.wiki-dead { text-decoration: line-through; }
+.wiki-name-ref { text-decoration: underline dotted; }
+.wiki-children ul { padding-left: 1.2em; }
+.wiki-source { white-space: pre-wrap; background: var(--colorNeutralBackground3, #f3f3f3); padding: 8px; }
+`;
+
+export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement & { api: Api; t: T; lang: string } }) {
+  #seq = 0;
+  #started = false;
+  #address: Address | null = null;
+  #views: { name: string; displayName?: string; builtin?: boolean }[] | null = null;
+  #keys: { open: string; aspect: string } | null = null;
+  #node: NodeOut | null = null;
+  #crumbs: NodeOut[] = [];
+  #folders = new Map<string, Promise<NodeOut[]>>();
+  #resolved = new WeakMap<Element, Promise<NodeOut | null>>();
+  #parts = { style: null as HTMLElement | null, bar: null as HTMLElement | null, alert: null as HTMLElement | null, main: null as HTMLElement | null };
+
+  update() {
+    if (this.#started) return;
+    this.#started = true;
+    this.setAttribute("data-module", "wiki");
+    this.#parts.style = el("style", {}, CSS);
+    this.#parts.bar = el("div", { class: "wiki-bar" });
+    this.#parts.alert = el("div", { role: "alert" });
+    this.#parts.main = el("div", { class: "wiki-main" });
+    this.replaceChildren(this.#parts.style, this.#parts.bar, this.#parts.alert, this.#parts.main);
+    // a frame that passes the address to the page tells about changes without rebuilding it
+    this.addEventListener("context-change", () => this.#fromHash(location.hash));
+    const hash = new URLSearchParams(location.hash.slice(1)).has("a") ? location.hash : (pending ?? location.hash);
+    pending = null;
+    this.#fromHash(hash);
+  }
+
+  get #t(): T { return this.t ?? ((k: string) => k); }
+
+  #fromHash(hash: string) {
+    const p = parseAddress(hash);
+    if (!p.ok) return this.#start("wiki-address-invalid");
+    if (!p.address) return this.#start();
+    this.#address = p.address;
+    this.#load();
+  }
+
+  /** A step to another address: one entry in the history, without the frame rebuilding the page. */
+  go(ad: Address) {
+    history.pushState(null, "", formatAddress(pageKey, ad));
+    this.#address = ad;
+    this.#load();
+  }
+
+  // ---- views ---------------------------------------------------------------------------------
+  async #me() {
+    if (this.#keys) return this.#keys;
+    try {
+      const me = await (await this.api("/v1/me")).json();
+      this.#keys = settings.keys(String(me?._tenant?.id ?? ""), String(me?.id ?? ""));
+    } catch { this.#keys = settings.keys("", ""); }
+    return this.#keys;
+  }
+  async #listViews() {
+    if (!this.#views) {
+      const all = (await (await this.api("/v1/aspects")).json()) as { name: string; displayName?: string; builtin?: boolean }[];
+      this.#views = [...all.filter((v) => !v.builtin), ...all.filter((v) => v.builtin)];
+    }
+    return this.#views;
+  }
+  /** Without an address: open the view remembered, else the first view of a module. */
+  async #start(notice?: string) {
+    const seq = ++this.#seq;
+    try {
+      const [views, keys] = await Promise.all([this.#listViews(), this.#me()]);
+      if (seq !== this.#seq) return;
+      const pick = settings.readAspect(keys.aspect, views.map((v) => v.name)) ?? views.find((v) => !v.builtin)?.name ?? views[0]?.name;
+      if (!pick) { this.#parts.main!.replaceChildren(el("p", { class: "wiki-muted" }, this.#t("wiki-no-views"))); this.#renderBar(); return; }
+      this.#address = { a: pick, n: "", v: null, q: "" };
+      history.replaceState(null, "", formatAddress(pageKey, this.#address));
+      await this.#load(notice);
+    } catch (e) { if (seq === this.#seq) this.#fail(e); }
+  }
+
+  #renderBar() {
+    const t = this.#t;
+    const views = this.#views ?? [];
+    const select = el("select", { "aria-label": t("wiki-view"), onchange: (ev: Event) => {
+      const a = (ev.target as HTMLSelectElement).value;
+      if (this.#keys) settings.writeAspect(this.#keys.aspect, a);
+      this.go({ a, n: "", v: null, q: "" });
+    } }, views.map((v) => el("option", { value: v.name, ...(v.name === this.#address?.a ? { selected: true } : {}) }, v.displayName || v.name)));
+    const crumbs = el("nav", { class: "wiki-crumbs", "aria-label": t("wiki-breadcrumbs") },
+      el("ol", {}, this.#crumbs.map((c, i) => {
+        const last = i === this.#crumbs.length - 1;
+        return el("li", {}, last
+          ? el("span", { "aria-current": "page" }, c.displayName || c.name || "")
+          : this.#link(c.displayName || c.name || "", { a: this.#address!.a, n: c.node, v: null, q: "" }));
+      })));
+    this.#parts.bar!.replaceChildren(el("label", {}, t("wiki-view"), " ", select), crumbs);
+  }
+
+  #link(text: string, ad: Address) {
+    return el("a", { href: formatAddress(pageKey, ad), onclick: (ev: MouseEvent) => {
+      if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
+      ev.preventDefault(); this.go(ad);
+    } }, text);
+  }
+
+  // ---- loading a node --------------------------------------------------------------------------
+  async #load(notice?: string) {
+    const ad = this.#address!;
+    const seq = ++this.#seq;
+    const t = this.#t;
+    this.#parts.alert!.replaceChildren();
+    this.#folders.clear();
+    this.#parts.main!.replaceChildren(el("p", { class: "wiki-muted", role: "status" }, t("wiki-loading")));
+    try {
+      const q = (more = "") => `?node=${enc(ad.n)}${more}`;
+      const [views, detail, crumbs] = await Promise.all([
+        this.#listViews().catch(() => []),
+        this.api(`/v1/aspects/${enc(ad.a)}/node${q()}`).then((r) => r.json()),
+        this.api(`/v1/aspects/${enc(ad.a)}/path${q()}`).then((r) => r.json()).catch(() => []),
+      ]);
+      if (seq !== this.#seq) return;
+      this.#views = views.length ? views : this.#views;
+      const node: NodeOut = detail?.node ?? detail;
+      this.#node = node;
+      this.#crumbs = Array.isArray(crumbs) ? crumbs : [];
+      this.#renderBar();
+      if (notice) this.#bar({ key: notice, where: "bar", retry: false });
+      if (node.file) return this.#showFile(seq, node);
+      const name = node.name ? `&name=${enc(node.name)}` : "";
+      const at = ad.v != null ? `&at=${ad.v}` : "";
+      const [md, kids] = await Promise.all([
+        ad.n || name ? this.api(`/v1/aspects/${enc(ad.a)}/index${q(name + at)}`).then((r) => r.text()).catch((e) => (e?.status === 404 ? null : Promise.reject(e))) : Promise.resolve(null),
+        this.#children(ad.n),
+      ]);
+      if (seq !== this.#seq) return;
+      await this.#show(seq, md, kids);
+    } catch (e) { if (seq === this.#seq) this.#fail(e); }
+  }
+
+  /** The children of a node, paged; kept per folder while this node is shown. */
+  #children(node: string): Promise<NodeOut[] & { truncated?: boolean }> {
+    let p = this.#folders.get(node);
+    if (!p) {
+      const a = this.#address!.a;
+      p = (async () => {
+        const out: NodeOut[] & { truncated?: boolean } = [];
+        let after: string | null = null;
+        for (let i = 0; i < MAX_PAGES; i++) {
+          const page = (await (await this.api(`/v1/aspects/${enc(a)}/children?node=${enc(node)}&limit=${PAGE}${after ? `&after=${enc(after)}` : ""}`)).json()) as NodeOut[];
+          out.push(...page);
+          if (page.length < PAGE) return out;
+          after = page[page.length - 1].node;
+        }
+        out.truncated = true;
+        return out;
+      })();
+      this.#folders.set(node, p);
+    }
+    return p;
+  }
+
+  async #show(seq: number, md: string | null, kids: NodeOut[] & { truncated?: boolean }) {
+    const t = this.#t, ad = this.#address!, node = this.#node!;
+    const out: Node[] = [];
+    const heading = el("h2", { tabindex: "-1" }, node.displayName || node.name || ad.a);
+    out.push(heading);
+    // the start page of a view: its root, or the child `_index` rendered in its place
+    let view = md != null ? parseView(md) : null;
+    if (!view && !ad.n) {
+      const idx = kids.find((k) => k.name === "_index" && !k.file);
+      if (idx) {
+        const text = await this.api(`/v1/aspects/${enc(ad.a)}/index?node=${enc(idx.node)}&name=${enc(idx.name ?? "_index")}`).then((r) => r.text()).catch(() => null);
+        if (seq !== this.#seq) return;
+        view = text != null ? parseView(text) : null;
+      }
+    }
+    // a version: the whole older state if the kernel served it, else its attributes with the body current
+    let front = view?.front ?? null, bodyCurrent = false;
+    if (ad.v != null && front) {
+      const served = get(front, "_version");
+      if (served !== ad.v) {
+        bodyCurrent = true;
+        try {
+          const id = String(get(front, "_id") ?? "");
+          const obj = await (await this.api(`/v1/objects/${enc(id)}?at=${ad.v}`)).json();
+          if (seq !== this.#seq) return;
+          front = frontOf(obj, front, ad.v);
+        } catch (e) {
+          if (seq !== this.#seq) return;
+          const s = describe(e, "version");
+          if (s.where !== "band") return this.#fail(e);
+          out.push(el("div", { class: "wiki-band", role: "status" }, t(s.key), " ", this.#link(t("wiki-version-current"), { ...ad, v: null })));
+          front = view?.front ?? null;
+          bodyCurrent = false;
+        }
+      }
+      if (front && get(front, "_version") === ad.v) out.push(this.#band(ad, bodyCurrent));
+    }
+    if (front) out.push(await this.#objectView(seq, front, node));
+    if (seq !== this.#seq) return;
+    if (view) out.push(this.#body(view.body, view.source));
+    if (kids.length) out.push(this.#childList(kids));
+    if (!view && !kids.length) out.push(el("p", { class: "wiki-muted" }, t("wiki-empty")));
+    this.#parts.main!.replaceChildren(...out);
+    history.replaceState(null, "", formatAddress(pageKey, ad));
+    heading.focus();
+    this.#resolveAhead(seq);
+  }
+
+  #band(ad: Address, bodyCurrent: boolean) {
+    const t = this.#t;
+    return el("div", { class: "wiki-band", role: "status" },
+      t("wiki-version-band", { version: ad.v }), bodyCurrent ? ` — ${t("wiki-version-body-current")}` : "",
+      ` — ${t("wiki-version-links-current")} — `, this.#link(t("wiki-version-current"), { ...ad, v: null }));
+  }
+
+  // ---- object view ------------------------------------------------------------------------------
+  async #objectView(seq: number, front: FrontMatter, node: NodeOut) {
+    const t = this.#t;
+    const types = get(front, "_type");
+    const list = Array.isArray(types) ? types.filter((x): x is string => typeof x === "string") : [];
+    const room = get(front, "_room");
+    const [infos, roomName] = await Promise.all([
+      Promise.all(list.map((ty) => this.#type(ty))),
+      typeof room === "string" ? this.#roomName(room) : Promise.resolve(null),
+    ]);
+    const m = buildModel(front, node, infos, roomName);
+    const keys = await this.#me();
+    const open = settings.readOpen(keys.open);
+    const id = `wiki-object-${seq}`;
+    const body = el("div", { class: "wiki-object-body", id, ...(open ? {} : { hidden: true }) }, this.#objectDetails(m));
+    const toggle = el("button", { type: "button", "aria-expanded": String(open), "aria-controls": id, onclick: () => {
+      const now = toggle.getAttribute("aria-expanded") !== "true";
+      toggle.setAttribute("aria-expanded", String(now));
+      body.hidden = !now;
+      settings.writeOpen(keys.open, now);
+    } },
+    el("span", { class: "wiki-object-title" }, m.title),
+    ...m.types.map((ty) => el("span", { class: "wiki-chip" }, ty)),
+    m.roomLabel ? el("span", { class: "wiki-muted" }, `${t("wiki-room")}: ${m.roomLabel}`) : null,
+    m.version != null ? el("span", { class: "wiki-muted" }, `${t("wiki-version")} ${m.version}`) : null,
+    el("span", { class: "wiki-muted" }, t("wiki-object-view")));
+    return el("section", { class: "wiki-object", "aria-label": t("wiki-object-view") }, toggle, body);
+  }
+
+  #objectDetails(m: ObjectModel) {
+    const t = this.#t, lang = this.lang || "en";
+    const yesNo: [string, string] = [t("wiki-yes"), t("wiki-no")];
+    const rows = m.attributes.map((r) => el("tr", {}, el("th", { scope: "row" }, r.label),
+      el("td", {}, r.kind === "object" ? el("pre", {}, showValue(r, lang, yesNo)) : showValue(r, lang, yesNo))));
+    const parts: Node[] = [];
+    if (m.id) parts.push(el("p", {}, `${t("wiki-id")}: `, el("code", {}, m.id), " ",
+      el("button", { type: "button", onclick: () => navigator.clipboard?.writeText(m.id!).catch(() => {}) }, t("wiki-copy")), " ",
+      m.version != null ? el("button", { type: "button", onclick: () => this.#versions(m.id!) }, t("wiki-versions")) : null));
+    if (rows.length) parts.push(el("table", {}, el("tbody", {}, rows)));
+    if (m.bad.length) parts.push(el("div", {}, el("p", { class: "wiki-muted" }, t("wiki-line-unreadable")), el("pre", {}, m.bad.join("\n"))));
+    if (m.system.length) parts.push(el("details", {}, el("summary", {}, t("wiki-system")),
+      el("table", {}, el("tbody", {}, m.system.map((r) => el("tr", {}, el("th", { scope: "row" }, r.key), el("td", {}, showValue(r, this.lang || "en", yesNo))))))));
+    return parts;
+  }
+
+  #type(name: string): Promise<TypeInfo> {
+    let p = typeCache.get(name);
+    if (!p) {
+      p = this.api(`/v1/types/${enc(name)}`).then((r) => r.json()).then(typeInfo).catch(() => new Map());
+      typeCache.set(name, p);
+    }
+    return p;
+  }
+  async #roomName(id: string): Promise<string | null> {
+    try {
+      const path = await (await this.api(`/v1/rooms/${enc(id)}/path`)).json();
+      const last = Array.isArray(path) ? path[path.length - 1] : null;
+      return typeof last === "string" ? last : (last?.name ?? last?.displayName ?? null);
+    } catch { return null; }
+  }
+
+  /** The versions of the object, from the frame's version list; a chosen version sets `v`. */
+  #versions(id: string) {
+    const host = this.querySelector(".wiki-object-body");
+    if (!host || !customElements.get("base-version-history")) return;
+    host.querySelector("base-version-history")?.remove();
+    const h = document.createElement("base-version-history") as HTMLElement & Record<string, unknown>;
+    h.addEventListener("version-open", (ev: Event) => {
+      const v = Number((ev as CustomEvent).detail?.version);
+      if (Number.isInteger(v) && v > 0) this.go({ ...this.#address!, v });
+    });
+    Object.assign(h, { api: this.api, t: this.#t, selectOnly: true });
+    host.append(h);
+    h.objectId = id;
+  }
+
+  // ---- body and links -----------------------------------------------------------------------------
+  #body(md: string, source: string) {
+    const t = this.#t;
+    const content = el("div", { class: "md wiki-body" });
+    if (renderMarkdown) content.append(renderMarkdown(md, { wiki: true, t }));
+    else content.append(el("pre", { class: "wiki-source" }, md));
+    content.addEventListener("click", (ev) => {
+      const a = (ev.target as Element).closest?.("a[href^='#link:']");
+      if (!a) return;
+      ev.preventDefault();
+      if (a.getAttribute("aria-disabled") === "true") return;
+      this.#follow(a);
+    });
+    const src = el("pre", { class: "wiki-source", hidden: true }, source);
+    const btn = el("button", { type: "button", "aria-expanded": "false", onclick: () => {
+      src.hidden = !src.hidden; btn.setAttribute("aria-expanded", String(!src.hidden));
+    } }, t("wiki-source"));
+    return el("article", {}, content, el("p", {}, btn), src);
+  }
+
+  #target(a: Element) {
+    try { return decodeURIComponent((a.getAttribute("href") ?? "").slice("#link:".length)); } catch { return ""; }
+  }
+
+  /** Resolves a path link; null when it leads nowhere. Kept per link while the node is shown. */
+  #resolve(a: Element): Promise<NodeOut | null> {
+    let p = this.#resolved.get(a);
+    if (!p) {
+      const c = classify(this.#target(a));
+      if (c.kind !== "path") return Promise.resolve(null);
+      const start = c.from === "root" ? "" : (this.#crumbs.length > 1 ? this.#crumbs[this.#crumbs.length - 2].node : "");
+      const self = this.#node && this.#address?.n ? { node: this.#address.n, name: this.#node.name ?? "" } : undefined;
+      p = walk(start, c.segments, (n) => this.#children(n), c.from === "parent" ? self : undefined)
+        .then((x) => x as NodeOut | null).catch(() => null);
+      this.#resolved.set(a, p);
+    }
+    return p;
+  }
+
+  #resolveAhead(seq: number) {
+    const links = [...this.querySelectorAll(".wiki-body a[href^='#link:']")]
+      .filter((a) => classify(this.#target(a)).kind === "path").slice(0, AHEAD);
+    for (const a of links) this.#resolve(a).then((hit) => { if (seq === this.#seq) this.#mark(a, hit); });
+  }
+
+  #mark(a: Element, hit: NodeOut | null) {
+    const t = this.#t;
+    if (hit) return;
+    const c = classify(this.#target(a));
+    if (c.kind === "path" && c.bare) {
+      a.classList.add("wiki-name-ref");
+      a.setAttribute("title", t("wiki-name-ref"));
+      return;
+    }
+    a.classList.add("wiki-dead");
+    a.setAttribute("aria-disabled", "true");
+    if (!a.querySelector(".wiki-dead-note")) a.append(el("span", { class: "wiki-dead-note" }, ` (${t("wiki-not-found-short")})`));
+  }
+
+  async #follow(a: Element) {
+    const ad = this.#address!;
+    const c = classify(this.#target(a));
+    if (c.kind === "dead") return this.#mark(a, null);
+    if (c.kind === "id") {
+      try {
+        const r = await (await this.api(`/v1/aspects/${enc(ad.a)}/locate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [c.id] }) })).json();
+        const chain = r?.[c.id];
+        if (Array.isArray(chain) && chain.length) return this.go({ a: ad.a, n: chain[chain.length - 1].node, v: null, q: "" });
+      } catch { /* the view `_id` below */ }
+      return this.go({ a: "_id", n: `o:${c.id}`, v: null, q: "" });
+    }
+    const hit = await this.#resolve(a);
+    if (!hit) {
+      this.#mark(a, null);
+      if (!c.bare) this.#bar({ key: "wiki-target-not-found", where: "bar", retry: false });
+      return;
+    }
+    if (hit.file) return this.#download(hit);
+    this.go({ a: ad.a, n: hit.node, v: null, q: "" });
+  }
+
+  // ---- files ---------------------------------------------------------------------------------
+  #showFile(seq: number, node: NodeOut) {
+    const t = this.#t;
+    if (seq !== this.#seq) return;
+    const heading = el("h2", { tabindex: "-1" }, node.displayName || node.name || "");
+    this.#parts.main!.replaceChildren(heading,
+      el("p", {}, el("button", { type: "button", onclick: () => this.#download(node) }, t("wiki-download"))));
+    heading.focus();
+  }
+
+  /** A file is fetched by script and offered as a download, never opened as a page. */
+  async #download(node: NodeOut) {
+    const ad = this.#address!;
+    try {
+      const parent = node.node;
+      const r = await this.api(`/v1/aspects/${enc(ad.a)}/file?node=${enc(parent)}&name=${enc(node.name ?? "")}`);
+      const url = URL.createObjectURL(await r.blob());
+      const link = el("a", { href: url, download: node.name || "file" });
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) { this.#fail(e); }
+  }
+
+  // ---- children ------------------------------------------------------------------------------------
+  #childList(kids: NodeOut[] & { truncated?: boolean }) {
+    const t = this.#t, a = this.#address!.a;
+    return el("section", { class: "wiki-children", "aria-label": t("wiki-children") },
+      el("h3", {}, t("wiki-children")),
+      el("ul", {}, kids.filter((k) => k.name !== "_index" || this.#address!.n).map((k) => el("li", {},
+        k.file
+          ? el("button", { type: "button", onclick: () => this.#download(k) }, k.displayName || k.name || "")
+          : this.#link(k.displayName || k.name || "", { a, n: k.node, v: null, q: "" }),
+        k.type ? el("span", { class: "wiki-muted" }, ` (${k.type})`) : null))),
+      kids.truncated ? el("p", { class: "wiki-muted" }, t("wiki-truncated")) : null);
+  }
+
+  // ---- errors ----------------------------------------------------------------------------------------
+  #fail(e: unknown) {
+    const s = describe(e);
+    if (s.where === "inline") {
+      this.#renderBar();
+      this.#parts.main!.replaceChildren(el("p", { role: "status" }, this.#t(s.key)));
+      return;
+    }
+    this.#bar(s);
+    this.#parts.main!.replaceChildren();
+  }
+  #bar(s: { key: string; retry: boolean; hint?: string }) {
+    const t = this.#t;
+    this.#parts.alert!.replaceChildren(el("div", { class: "wiki-alert" }, t(s.key),
+      s.hint ? el("div", { class: "wiki-muted" }, s.hint) : null,
+      s.retry ? el("button", { type: "button", onclick: () => (this.#address ? this.#load() : this.#start()) }, t("wiki-reload")) : null));
+  }
+}
+
+if (typeof customElements !== "undefined" && !customElements.get("wiki-viewer")) customElements.define("wiki-viewer", WikiViewer as unknown as CustomElementConstructor);

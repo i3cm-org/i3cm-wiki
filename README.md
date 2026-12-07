@@ -40,9 +40,12 @@ matter that the file system shows, through the public API and with the reader's 
 
 - `i3cm/module.ts` — module manifest
 - `i3cm/ui/wiki.html` — the page template
-- `i3cm/ui/wiki.ts`, `i3cm/ui/*.ts` — the `<wiki-viewer>` component
+- `i3cm/ui/wiki.ts` — the `<wiki-viewer>` component
+- `i3cm/ui/address.ts`, `frontmatter.ts`, `links.ts`, `object-view-model.ts`, `errors.ts`, `settings.ts` —
+  its logic without DOM
 - `i3cm/i18n/{de,en}.ftl` — texts
-- `test/ui/` — tests of the browser code (Node's test runner, no browser)
+- `test/ui/` — tests of the browser code (Node's test runner, no browser; the component test needs
+  the frame's `ui/` directory in `I3CM_FRAME_UI`)
 - `test/static/` — static checks of templates and styles
 - `docs/` — documentation, starting at [docs/README.md](docs/README.md)
 

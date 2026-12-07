@@ -1,0 +1,32 @@
+# CI of the wiki module (i3cm/ declarative part and browser code; no WebAssembly component), from the
+# shared template of i3cm-org/.github. The Rust steps are replaced by the module's tests: logic and
+# static checks with Node's test runner, the component against the kernel's frame (ui/ of the kernel
+# checkout). typecat checks the module against the kernel.
+name: ci
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v[0-9]*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: i3cm-org/.github/.github/workflows/push.yml@3ae8c1e0497b80fb71f0676142b24f26a1e5ed42
+    with:
+      kind: module
+      public: false
+      tag-runner: github
+      cargo-dir: "."
+      fmt: false
+      clippy: false
+      typecat: true
+      kernel-ref: main
+      build-command: "true"
+      test-command: >-
+        I3CM_FRAME_UI="$GITHUB_WORKSPACE/.i3cm-kernel/ui"
+        node --experimental-strip-types --import ./test/ui/frame-hook.mjs
+        --test test/ui/*.test.mjs test/static/*.test.mjs

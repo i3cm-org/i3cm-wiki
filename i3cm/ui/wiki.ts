@@ -424,15 +424,17 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   #markdown(md: string) {
     const t = this.#t;
     const content = el("div", { class: "md wiki-body" });
-    if (renderMarkdown) {
-      content.append(renderMarkdown(md, { wiki: true, t }));
+    let rendered: Node | null = null;
+    // a renderer that cannot run here (no sanitizer) leaves the text as text, never as unchecked HTML
+    if (renderMarkdown) try { rendered = renderMarkdown(md, { wiki: true, t }); } catch { rendered = null; }
+    if (rendered) {
+      content.append(rendered);
       // images in pages come later; until then an image is its text, and nothing is fetched for it
       for (const img of [...content.querySelectorAll("img")]) {
         const alt = img.getAttribute("alt") || decodeSafe((img.getAttribute("src") ?? "").split(/[?#]/)[0].split("/").pop() ?? "");
         img.replaceWith(document.createTextNode(alt));
       }
-    }
-    else content.append(el("pre", { class: "wiki-source" }, md));
+    } else content.append(el("pre", { class: "wiki-source" }, md));
     content.addEventListener("click", (ev) => {
       const a = (ev.target as Element).closest?.("a[href^='#link:'], a[data-link][href]");
       if (!a) return;

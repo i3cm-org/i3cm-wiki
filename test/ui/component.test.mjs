@@ -137,8 +137,10 @@ test("the node's Markdown file is shown rendered below its body", { skip }, asyn
 
 test("a file is offered as a download of type application/octet-stream", { skip }, async () => {
   const blobs = [];
-  const orig = URL.createObjectURL;
+  const orig = URL.createObjectURL, origTimeout = globalThis.setTimeout;
   URL.createObjectURL = (b) => { blobs.push(b); return "blob:x"; };
+  // the URL is revoked after a minute; run that at once so the test process need not wait
+  globalThis.setTimeout = (f, ms, ...rest) => (ms >= 1000 ? (f(...rest), 0) : origTimeout(f, ms, ...rest));
   globalThis.document.body ??= { append() {} };
   HTMLElement.prototype.click ??= function () {};
   HTMLElement.prototype.remove ??= function () {};
@@ -158,7 +160,7 @@ test("a file is offered as a download of type application/octet-stream", { skip 
     for (let i = 0; i < 5; i++) await settle();
     assert.equal(blobs.length, 1);
     assert.equal(blobs[0].type, "application/octet-stream");
-  } finally { URL.createObjectURL = orig; }
+  } finally { URL.createObjectURL = orig; globalThis.setTimeout = origTimeout; }
 });
 
 test("another sign-in drops what was seen: types are fetched again", { skip }, async () => {

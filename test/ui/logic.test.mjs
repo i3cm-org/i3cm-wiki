@@ -15,6 +15,18 @@ test("names in paths: pathName of the kernel wins, else name or fallback name", 
   assert.equal(named({ node: "o:1", name: "Plan", fallbackName: "Plan (2026)" }, "Plan (2026)"), true);
 });
 
+test("a link to name.md finds the node, else the Markdown file of that full name", async () => {
+  const c = classify("Anleitung.md");
+  assert.equal(c.kind, "path");
+  assert.deepEqual(c.segments, ["Anleitung"]);
+  assert.equal(c.md, "Anleitung.md");
+  const kids = { "o:1": [{ node: "o:1", file: true, name: "Anleitung.md" }] };
+  const hit = await walk("o:1", c.segments, async (n) => kids[n] ?? [], undefined, c.md);
+  assert.equal(hit?.name, "Anleitung.md");
+  const node = { "o:1": [{ node: "o:2", name: "Anleitung" }, { node: "o:1", file: true, name: "Anleitung.md" }] };
+  assert.equal((await walk("o:1", c.segments, async (n) => node[n] ?? [], undefined, c.md))?.node, "o:2", "a node of that name wins");
+});
+
 test("address: views without a, node and version with a", () => {
   assert.deepEqual(parseAddress("#p=wiki/main"), { ok: true, address: null });
   assert.deepEqual(parseAddress("#p=wiki/main&a=mail%3Ainbox&n=o%3Aabc&v=3"), { ok: true, address: { a: "mail:inbox", n: "o:abc", v: 3, q: "" } });
@@ -48,7 +60,7 @@ test("view file: front matter line by line as JSON, broken lines kept", () => {
 
 test("links: paths from the parent folder, root, ids, dead ones", () => {
   assert.deepEqual(classify("Offer/attachments/offer.pdf"), { kind: "path", from: "parent", segments: ["Offer", "attachments", "offer.pdf"], anchor: "", bare: false });
-  assert.deepEqual(classify("sub/Page.md#part-2"), { kind: "path", from: "parent", segments: ["sub", "Page"], anchor: "part-2", bare: false });
+  assert.deepEqual(classify("sub/Page.md#part-2"), { kind: "path", from: "parent", segments: ["sub", "Page"], anchor: "part-2", bare: false, md: "Page.md" });
   assert.deepEqual(classify("/top/./x/../y"), { kind: "path", from: "root", segments: ["top", "y"], anchor: "", bare: false });
   assert.deepEqual(classify("Name"), { kind: "path", from: "parent", segments: ["Name"], anchor: "", bare: true });
   assert.deepEqual(classify("/_id/6F1C0000-0000-4000-8000-000000000001"), { kind: "id", id: "6f1c0000-0000-4000-8000-000000000001", anchor: "" });
@@ -131,7 +143,7 @@ test("version: the object at a version becomes the front matter as the kernel wo
     types: [{ type: "t:Old", implied: false }, { type: "base:Thing", implied: true }],
     parts: [{ type: "t:Old", attributes: { subject: "old", n: 1, gone: null } }, { type: "base:Thing", attributes: { n: 2 } }] };
   const f = frontOf(obj, cur, 4);
-  assert.deepEqual(f.entries, [["_id", "x"], ["_type", ["t:Old"]], ["_room", "r-then"], ["_version", 4], ["subject", "old"], ["n", 2]]);
+  assert.deepEqual(f.entries, [["_id", "x"], ["_type", ["t:Old", "base:Thing"]], ["_room", "r-then"], ["_version", 4], ["subject", "old"], ["n", 2]]);
   // which answer counts: the served text, if it already is the version asked for
   assert.equal(needsOlder(parseFrontMatter("_version: 4"), 4), false);
   assert.equal(needsOlder(parseFrontMatter("_version: 9"), 4), true);

@@ -4,7 +4,7 @@
 
 export type Target =
   | { kind: "id"; id: string; anchor: string }
-  | { kind: "path"; from: "parent" | "root"; segments: string[]; anchor: string; bare: boolean }
+  | { kind: "path"; from: "parent" | "root"; segments: string[]; anchor: string; bare: boolean; md?: string }
   | { kind: "dead"; anchor: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -13,7 +13,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * What a link target names. Paths are relative to the folder that holds the node's file (its parent),
  * like links in the file system; a leading `/` starts at the root of the view; `/_id/<uuid>` names an
  * object. `.` is skipped, `..` goes up (above the start the link leads nowhere), a trailing `.md` is
- * cut. `bare`: a single name without `/`, which may also be a reference to a name (later).
+ * cut (`md` keeps the full last name, for a Markdown file of that name). `bare`: a single name without
+ * `/`, which may also be a reference to a name (later).
  */
 export function classify(target: string): Target {
   let t = String(target ?? "");
@@ -34,8 +35,9 @@ export function classify(target: string): Target {
   }
   if (!segments.length) return { kind: "dead", anchor };
   const last = segments.length - 1;
-  if (segments[last].endsWith(".md") && segments[last].length > 3) segments[last] = segments[last].slice(0, -3);
-  return { kind: "path", from, segments, anchor, bare: parts.length === 1 && !t.includes("/") };
+  let md: string | undefined;
+  if (segments[last].endsWith(".md") && segments[last].length > 3) { md = segments[last]; segments[last] = segments[last].slice(0, -3); }
+  return { kind: "path", from, segments, anchor, bare: parts.length === 1 && !t.includes("/"), ...(md ? { md } : {}) };
 }
 
 /** A child as the kernel lists it (the fields the walk needs). */
@@ -62,13 +64,16 @@ export async function walk(
   segments: string[],
   children: (node: string) => Promise<Child[]>,
   self?: { node: string; name: string },
+  md?: string,
 ): Promise<Child | null> {
   let at: Child = { node: start };
   let rest = segments;
   if (self && rest.length && rest[0] === self.name.normalize("NFC")) { at = { node: self.node, name: self.name }; rest = rest.slice(1); }
-  for (const seg of rest) {
+  for (let i = 0; i < rest.length; i++) {
     if (at.file) return null;
-    const next = (await children(at.node)).find((c) => named(c, seg));
+    const kids = await children(at.node);
+    // the last segment with `.md` cut names a node; failing that, a Markdown file of the full name
+    const next = kids.find((c) => named(c, rest[i])) ?? (i === rest.length - 1 && md ? kids.find((c) => c.file && named(c, md)) : undefined);
     if (!next) return null;
     at = next;
   }

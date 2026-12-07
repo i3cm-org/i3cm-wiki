@@ -38,3 +38,24 @@ test("every text key used exists in both languages", () => {
   assert.ok(used.size > 20);
   for (const k of used) assert.ok(en.has(k), `missing text ${k}`);
 });
+
+test("the repository carries no internal references: no requirement numbers, no decision records of other repositories, no hosts", () => {
+  const top = path.resolve(import.meta.dirname, "../..");
+  const self = path.resolve(import.meta.filename);
+  const files = [];
+  const walkDir = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      if (e.name.startsWith(".") && e.name !== ".github") continue;
+      if (e.name === "node_modules") continue;
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walkDir(p);
+      else if (/\.(ts|mjs|js|md|ftl|html|yml|json)$/.test(e.name) && p !== self) files.push(p);
+    }
+  };
+  walkDir(top);
+  const bad = /\b(?:W|A|K|L|M|SB|SW|S4)-[0-9]{2,3}[a-z]?\b|\b(?:DEC|SPEC|IDEA)-[0-9]{3}\b|docspell|schlingensiepen\.home|\/opt\/i3cm-test/;
+  for (const f of files) {
+    const lines = fs.readFileSync(f, "utf8").split("\n");
+    lines.forEach((l, i) => assert.doesNotMatch(l, bad, `${path.relative(top, f)}:${i + 1}`));
+  }
+});

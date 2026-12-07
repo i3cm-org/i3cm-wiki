@@ -454,7 +454,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       const parent = this.#crumbs.length > 1 ? this.#crumbs[this.#crumbs.length - 2].node : "";
       const start = c.from === "root" ? "" : inFile ? (this.#address?.n ?? "") : parent;
       const self = !inFile && this.#node && this.#address?.n ? { node: this.#address.n, name: this.#node.pathName ?? this.#node.name ?? "" } : undefined;
-      p = walk(start, c.segments, (n) => this.#children(n), c.from === "parent" ? self : undefined)
+      p = walk(start, c.segments, (n) => this.#children(n), c.from === "parent" ? self : undefined, c.md)
         .then((x) => x as NodeOut | null).catch(() => null);
       this.#resolved.set(a, p);
     }

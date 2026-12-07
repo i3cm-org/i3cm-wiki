@@ -22,9 +22,10 @@ it counts as visible to someone only through its room:
 |---|---|---|
 | `wiki:reader` | read on the empty room `wiki` | a group that holds everyone who should see the page, usually all people of the tenant |
 
-Assign `wiki:reader` to that group once. The page "Wiki" then appears as a button in the header
+Assign `wiki:reader` to that group once. The page "Wiki" then appears in the frame's list of pages
 for those people. Add new people to that group when you create their accounts; until then they do
-not see the page. To check, sign in as a person of the group and look for the "Wiki" button. If it does not appear, check the group assignment first.
+not see the page. To check, sign in as a person of the group and look for the page "Wiki". If it does not appear,
+check the group assignment first.
 
 ## What people see
 
@@ -34,9 +35,17 @@ appears only if the person may read it. Objects a person may not read appear as 
 as "forbidden"; the name of a room they may not read is not shown.
 
 Nothing has to be configured for the wiki content itself. Whatever agents keep in the views a person
-can read is readable in the page.
+can read is readable in the page. That includes the Markdown files of a node, which the page shows
+below the node's own text, and other files, which it offers as downloads. A dead link and a link to
+something the person may not read look the same: struck through, with "(not found)".
+
+When another person signs in in the same browser tab, the page drops everything it had read before
+([decision 0016](../decisions/0016-caches-bound-to-the-sign-in.md)). The browser remembers only two
+conveniences per tenant and account: whether the object view is open and the view last chosen
+([decision 0009](../decisions/0009-two-browser-settings.md)).
 
 ## What people cannot do
 
 The page is read-only. Changes to the wiki are made by agents (or people) through the file system or
-the API, under their own rights.
+the API, under their own rights. What the page shows and how it behaves is described in
+[the wiki page](../developer/ui.md).

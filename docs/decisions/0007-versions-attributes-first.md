@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-06
+- Amended by: [0011](0011-first-increment-with-fallbacks.md) (the version list in the frame's current form)
 
 ## Context
 

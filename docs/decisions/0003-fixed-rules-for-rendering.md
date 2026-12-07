@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-06
+- Amended by: [0014](0014-images-as-alternative-text.md) (images are text for now); previews of text files are planned, Markdown files follow [0013](0013-markdown-files-below-the-body.md)
 
 ## Context
 

@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-06
+- Amended by: [0015](0015-dead-links-lose-their-href.md) (how a dead link is shown), [0018](0018-names-in-paths-from-the-kernel.md) (which name is compared)
 
 ## Context
 

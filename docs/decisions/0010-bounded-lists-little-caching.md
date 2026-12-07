@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-06
+- Amended by: [0016](0016-caches-bound-to-the-sign-in.md) (what is kept, and for how long)
 
 ## Context
 

@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-06
+- Amended by: [0013](0013-markdown-files-below-the-body.md) (Markdown files of the node), [0018](0018-names-in-paths-from-the-kernel.md) (which name is sent), [0019](0019-only-objects-have-a-page.md) (which nodes have a view file)
 
 ## Context
 

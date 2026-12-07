@@ -30,24 +30,32 @@ kernel builds the index; this module offers the search in the wiki page.
 
 Its namespace is `wiki:`. It lets people read, in the browser, the wiki that agents keep on i3cm
 objects through the file system. A page shows one node as the kernel presents it to agents: a
-collapsible view of the object at the top (types, attributes, room, version), the rendered Markdown
-below, and links that lead on to the next object. Pages are read-only.
+collapsible view of the object at the top (types, attributes, room, version), the Markdown below
+(the body of the kernel's view file and the Markdown files of the node), the node's children, and
+links that lead on to the next object. Pages are read-only.
 
 The module brings no types and no storage of its own. It reads the same Markdown view with front
 matter that the file system shows, through the public API and with the reader's own rights.
 
+**State.** The first increment is built: it runs on the browser frame as it is and carries small
+fallbacks for parts the frame does not deliver yet. Text is rendered as Markdown when the frame
+exports its renderer and is shown as plain text until then. What is built and what is planned is
+listed in [docs/README.md](docs/README.md#state).
+
 ## Layout
 
-- `i3cm/module.ts` — module manifest
-- `i3cm/ui/wiki.html` — the page template
-- `i3cm/ui/wiki.ts` — the `<wiki-viewer>` component
-- `i3cm/ui/address.ts`, `frontmatter.ts`, `links.ts`, `object-view-model.ts`, `errors.ts`, `settings.ts` —
-  its logic without DOM
-- `i3cm/i18n/{de,en}.ftl` — texts
-- `test/ui/` — tests of the browser code (Node's test runner, no browser; the component test needs
-  the frame's `ui/` directory in `I3CM_FRAME_UI`)
-- `test/static/` — static checks of templates and styles
-- `docs/` — documentation, starting at [docs/README.md](docs/README.md)
+- [`i3cm/module.ts`](i3cm/module.ts) — module manifest
+- [`i3cm/ui/wiki.html`](i3cm/ui/wiki.html) — the page template
+- [`i3cm/ui/wiki.ts`](i3cm/ui/wiki.ts) — the `<wiki-viewer>` component
+- [`address.ts`](i3cm/ui/address.ts), [`frontmatter.ts`](i3cm/ui/frontmatter.ts),
+  [`links.ts`](i3cm/ui/links.ts), [`object-view-model.ts`](i3cm/ui/object-view-model.ts),
+  [`errors.ts`](i3cm/ui/errors.ts), [`settings.ts`](i3cm/ui/settings.ts) in `i3cm/ui/` — its logic
+  without DOM
+- [`i3cm/i18n/de.ftl`](i3cm/i18n/de.ftl), [`i3cm/i18n/en.ftl`](i3cm/i18n/en.ftl) — texts
+- [`test/ui/`](test/ui/) — tests of the browser code (Node's test runner, no browser; the component
+  test needs the frame's `ui/` directory in `I3CM_FRAME_UI`)
+- [`test/static/`](test/static/) — static checks of templates, styles and texts
+- [`docs/`](docs/README.md) — documentation, starting at [docs/README.md](docs/README.md)
 
 ## Documentation
 

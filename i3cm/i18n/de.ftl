@@ -35,3 +35,5 @@ wiki-error-offline = Keine Verbindung.
 wiki-reload = Erneut laden
 wiki-part-failed = nicht geladen
 wiki-too-large = zu groß für die Anzeige
+wiki-folded = zugeklappt
+wiki-open = aufgeklappt

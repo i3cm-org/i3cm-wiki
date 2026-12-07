@@ -338,17 +338,20 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     const open = settings.readOpen(keys.open);
     const id = `wiki-object-${seq}`;
     const body = el("div", { class: "wiki-object-body", id, ...(open ? {} : { hidden: true }) }, this.#objectDetails(m));
+    // the state as text too: "object view, folded" or "object view, open"
+    const state = el("span", { class: "wiki-muted" }, `${t("wiki-object-view")}, ${t(open ? "wiki-open" : "wiki-folded")}`);
     const toggle = el("button", { type: "button", "aria-expanded": String(open), "aria-controls": id, onclick: () => {
       const now = toggle.getAttribute("aria-expanded") !== "true";
       toggle.setAttribute("aria-expanded", String(now));
       body.hidden = !now;
+      state.textContent = `${t("wiki-object-view")}, ${t(now ? "wiki-open" : "wiki-folded")}`;
       settings.writeOpen(keys.open, now);
     } },
     el("span", { class: "wiki-object-title" }, m.title),
     ...m.types.map((ty) => el("span", { class: "wiki-chip" }, ty)),
     m.roomLabel ? el("span", { class: "wiki-muted" }, `${t("wiki-room")}: ${m.roomLabel}`) : null,
     m.version != null ? el("span", { class: "wiki-muted" }, `${t("wiki-version")} ${m.version}`) : null,
-    el("span", { class: "wiki-muted" }, t("wiki-object-view")));
+    state);
     const versions = m.id && m.version != null
       ? el("button", { type: "button", class: "wiki-versions-button", onclick: () => this.#versions(m.id!) }, t("wiki-versions")) : null;
     return el("section", { class: "wiki-object", "aria-label": t("wiki-object-view") },

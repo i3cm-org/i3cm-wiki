@@ -117,3 +117,20 @@ test("an invalid node in the address opens the view's start with a notice", { sk
   assert.match(location.hash, /a=docs/);
   assert.doesNotMatch(location.hash, /bogus/);
 });
+
+test("W-60a: the node's Markdown file is shown rendered below its body", { skip }, async () => {
+  const { v, api } = await open("#p=wiki&a=docs&n=o%3A5", {
+    "GET /v1/aspects/docs/entry?node=o%3A5": { body: { node: "o:5", file: false, displayName: "Spec", name: "Spec", id: "5" } },
+    "GET /v1/aspects/docs/path?node=o%3A5": { body: [] },
+    "GET /v1/aspects/docs/children?node=o%3A5&limit=1000": { body: [
+      { node: "o:5", file: true, displayName: "spec.md", name: "spec.md" },
+      { node: "o:5", file: true, displayName: "notes.md", name: "notes.md" },
+      { node: "o:5", file: true, displayName: "a.pdf", name: "a.pdf" }] },
+    "GET /v1/aspects/docs/index?node=o%3A5&name=Spec": { body: "Body" },
+    "GET /v1/aspects/docs/file?node=o%3A5&name=spec.md": { body: "The main text" },
+  });
+  assert.match(text(v), /The main text/);
+  const files = api.calls.filter((c) => c.path.includes("/file?")).map((c) => c.path);
+  assert.deepEqual(files, ["/v1/aspects/docs/file?node=o%3A5&name=spec.md"], "further texts load when opened");
+  assert.ok(walk(v).some((e) => e.localName === "details" && text(e).includes("notes.md")));
+});

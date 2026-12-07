@@ -283,6 +283,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     if (front) out.push(await this.#objectView(seq, front, node));
     if (seq !== this.#seq) return;
     if (view) out.push(this.#body(view.body, view.source));
+    const texts = this.#texts(kids);
+    if (texts) out.push(texts);
     if (kids.length) out.push(this.#childList(kids));
     if (!kidsOrNull) out.push(el("p", {}, this.#notLoaded()));
     else if (!view && !kids.length) out.push(el("p", { class: "wiki-muted" }, t("wiki-empty")));
@@ -377,7 +379,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   }
 
   // ---- body and links -----------------------------------------------------------------------------
-  #body(md: string, source: string) {
+  /** Markdown as the page shows it, with its links taken over by the viewer. */
+  #markdown(md: string) {
     const t = this.#t;
     const content = el("div", { class: "md wiki-body" });
     if (renderMarkdown) content.append(renderMarkdown(md, { wiki: true, t }));
@@ -391,6 +394,12 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       ev.preventDefault();
       this.#follow(a);
     });
+    return content;
+  }
+
+  #body(md: string, source: string) {
+    const t = this.#t;
+    const content = this.#markdown(md);
     const src = el("pre", { class: "wiki-source", hidden: true }, source);
     const btn = el("button", { type: "button", "aria-expanded": "false", onclick: () => {
       src.hidden = !src.hidden; btn.setAttribute("aria-expanded", String(!src.hidden));
@@ -470,6 +479,41 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     }
     if (hit.file) return this.#download(hit);
     this.go({ a: ad.a, n: hit.node, v: null, q: "" });
+  }
+
+  /**
+   * W-60a: Markdown files of the node, rendered below its body: the first open, any further ones
+   * folded and fetched when opened. They are fetched like every file (W-68), only as text.
+   */
+  #texts(kids: NodeOut[]) {
+    const md = kids.filter((k) => k.file && /\.md$/i.test(k.pathName ?? k.name ?? ""));
+    if (!md.length) return null;
+    const seq = this.#seq;
+    const fill = (host: HTMLElement, k: NodeOut) => {
+      host.replaceChildren(el("p", { class: "wiki-muted", role: "status" }, this.#t("wiki-loading")));
+      this.#fileText(k).then(
+        (text) => { if (seq === this.#seq) { host.replaceChildren(this.#markdown(text)); this.#resolveAhead(seq); } },
+        () => { if (seq === this.#seq) host.replaceChildren(this.#notLoadedText(host, k, fill)); });
+    };
+    const parts = md.map((k, i) => {
+      const host = el("div");
+      const title = k.displayName || k.pathName || k.name || "";
+      if (i === 0) { fill(host, k); return el("section", { class: "wiki-text" }, el("h3", {}, title), host); }
+      let loaded = false;
+      const d = el("details", { class: "wiki-text" }, el("summary", {}, title), host) as HTMLDetailsElement;
+      d.addEventListener("toggle", () => { if (d.open && !loaded) { loaded = true; fill(host, k); } });
+      return d;
+    });
+    return el("div", { class: "wiki-texts" }, parts);
+  }
+  #notLoadedText(host: HTMLElement, k: NodeOut, fill: (h: HTMLElement, k: NodeOut) => void) {
+    const t = this.#t;
+    return el("span", { class: "wiki-muted" }, t("wiki-part-failed"), " ",
+      el("button", { type: "button", onclick: () => fill(host, k) }, t("wiki-reload")));
+  }
+  async #fileText(k: NodeOut): Promise<string> {
+    const r = await this.api(`/v1/aspects/${enc(this.#address!.a)}/file?node=${enc(k.node)}&name=${enc(k.pathName ?? k.name ?? "")}`);
+    return r.text();
   }
 
   // ---- files ---------------------------------------------------------------------------------

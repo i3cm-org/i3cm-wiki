@@ -14,29 +14,38 @@ empty) and the profile `wiki:reader`. It brings no types, no account and no data
 
 ## Who sees the page
 
-**Today: everyone in the tenant.** Once the module is active in a tenant, the frame offers the page
-"Wiki" as a button in its header to every person of that tenant
+**Today, in the browser: everyone in the tenant.** Once the module is active in a tenant, the frame
+offers the page "Wiki" as a button in its header to every person of that tenant
 ([tool pages](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#tool-pages) in
-the kernel's browser UI guide). The room `wiki` and the
-profile `wiki:reader` are not checked for this; assigning or withholding the profile changes nothing
-yet. If the page must not be offered to everyone, do not activate the module in that tenant.
+the kernel's browser UI guide). The frame does not look at the profile `wiki:reader` for this yet;
+assigning or withholding the profile changes nothing in the browser so far. If the page must not be
+offered to everyone, do not activate the module in that tenant.
 
 This does not open any data: the page reads with the person's own session, and the server checks
 every request (see [What people see](#what-people-see)). A person without rights on any view sees
 the page with nothing in it.
 
-**Planned: people who hold `wiki:reader`**
-([decision 0006](../decisions/0006-visible-through-an-empty-room.md), status proposed). With an
-upcoming step of the kernel the module is to declare its page with the profile it requires, and the
-kernel is to list the page only for people who hold `wiki:reader`, in any room. To be ready for it:
+**Once the frame uses the kernel's list: people who hold `wiki:reader`**
+([decision 0006](../decisions/0006-visible-through-an-empty-room.md), status proposed). The module
+declares its page with the profile it requires, and the kernel (0.12.1, unreleased; on its main
+line) lists the page only for people who hold `wiki:reader`, directly or through a profile that includes it, in any room
+([pages of the user
+interface](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#pages-of-the-user-interface)).
+The frame is to take its pages from that list; that change is not on the kernel's main line yet. To
+be ready for it:
 
 | Profile | Grants | Give it to |
 |---|---|---|
 | `wiki:reader` | read on the empty room `wiki` | a group that holds everyone who should see the page, usually all people of the tenant |
 
 Assign `wiki:reader` to that group once, and add new people to the group when you create their
-accounts. Until the step is delivered this has no visible effect; afterwards people outside the
+accounts. Until the frame uses the list this has no visible effect; afterwards people outside the
 group will no longer be offered the page.
+
+Tenant administrators and guardians are no exception, as the kernel stands: they will be offered the
+page only if they hold `wiki:reader` themselves. Put your own account into the group.
+
+The profile is visibility, not a right: it decides who is offered the page and opens no data.
 
 ## What people see
 

@@ -23,7 +23,9 @@ What is built is listed under [State](../README.md#state).
   `wiki-<version>.tar.gz.sig`. It holds the manifest, the page template, the browser code and the
   texts. There is no WebAssembly component. Packages are built from a tag `v<x.y.z>` and signed in
   the release pipeline with the key of i3cm-org.
-- **Kernel and frame.** The module requires `base` and is meant for kernel 0.12. What it needs of
+- **Kernel and frame.** The module requires `base` and is built and tested against the kernel's
+  main line. The page declaration in its manifest needs
+  kernel 0.12.1 (unreleased; on the kernel's main line). What it needs of
   the browser frame is listed under [Requires](../README.md#requires). With the frame of kernel 0.12
   wiki text is rendered as Markdown; with an older frame the page shows it as plain text.
 - **Versions.** i3cm is not stable before 1.0: pin exact versions of the kernel and of the module,
@@ -38,8 +40,9 @@ i3cm-server module install wiki@<version> --registry <url or file>
 
 The package is in force after the next start of the main containers. The kernel's module sync then
 creates the room `wiki` and the profile `wiki:reader` in every tenant where the module is active.
-Today the frame offers the page to every person of a tenant in which the module is active; a rule by
-profile is planned. Both are described under
+Today the frame offers the page to every person of a tenant in which the module is active. The
+kernel (0.12.1, unreleased; on its main line) lists the page only for people who hold
+`wiki:reader`; the frame does not use that list yet. Both are described under
 [who sees the page](../tenant-admin/README.md#who-sees-the-page).
 
 ## Load and behaviour

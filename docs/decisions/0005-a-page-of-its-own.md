@@ -17,8 +17,9 @@ drift.
 ## Decision
 
 1. The module has one page `main` on the level `work`, with one component `<wiki-viewer>`.
-   *(The entry by name and level in the manifest is planned: it needs kernel 0.12. Today the page
-   exists through its template.)*
+   *(Note of 2026-12-08: the entry by name and level is in the manifest. It needs
+   kernel 0.12.1 (unreleased; on the kernel's main line); see
+   [0006](0006-visible-through-an-empty-room.md) for who is listed the page.)*
 2. Rendering, front matter parsing, link resolution and the object view are building blocks of the
    frame (`@i3cm/ui`), used by both the page and the index tab.
 3. The page has stable addresses that others link to: `#p=wiki/main&a=_id&n=o:<uuid>` per object

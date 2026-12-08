@@ -67,7 +67,10 @@ Things that are not decided yet are listed under [Open questions](#open-question
 - files as downloads;
 - an older version by address (`&v=`), with a band that says what is shown;
 - errors and partial failures with a way to load again;
-- two browser settings; nothing else stored.
+- two browser settings; nothing else stored;
+- the page declared in the manifest by name and level (`main`, `work`), with the profile
+  `wiki:reader` as its requirement
+  ([decision 0006](decisions/0006-visible-through-an-empty-room.md)).
 
 **With the frame of kernel 0.12:**
 
@@ -87,8 +90,7 @@ module carries until then are recorded in
 [decision 0011](decisions/0011-first-increment-with-fallbacks.md).
 
 **Planned in the module:** images shown as images (today as their alternative text,
-[decision 0014](decisions/0014-images-as-alternative-text.md)); a preview for plain text files; a
-manifest entry for the page by name and level, once the kernel reads it.
+[decision 0014](decisions/0014-images-as-alternative-text.md)); a preview for plain text files.
 
 **Planned in the kernel, for 0.12:**
 
@@ -103,25 +105,34 @@ manifest entry for the page by name and level, once the kernel reads it.
   collisions resolved as in the file system. The page prefers it when it is there and falls back to
   the names the lists carry today
   ([decision 0018](decisions/0018-names-in-paths-from-the-kernel.md)).
-- **Pages by name and level, shown by profile.** The module is to declare its page in the manifest
-  with the profile it requires (`wiki:reader`), and the kernel is to list the page only for people
-  who hold that profile. Today every person of a tenant in which the module is active is offered the
-  page ([decision 0006](decisions/0006-visible-through-an-empty-room.md),
-  [tenant administration](tenant-admin/README.md#who-sees-the-page)).
 
-**Delivered on the kernel's main line (unreleased 0.12):** files served with `nosniff` and a
-`sandbox` content security policy, as a second line of defence behind the page's own rule
-([kernel decision
-0020](https://github.com/i3cm-org/i3cm-base/blob/main/docs/decisions/0020-stored-content-is-never-run-as-a-page.md),
-[changelog](https://github.com/i3cm-org/i3cm-base/blob/main/CHANGELOG.md)).
+**Delivered on the kernel's main line:**
+
+- **Files served safely (unreleased 0.12).** Files are served with `nosniff` and a `sandbox`
+  content security policy, as a second line of defence behind the page's own rule
+  ([kernel decision
+  0020](https://github.com/i3cm-org/i3cm-base/blob/main/docs/decisions/0020-stored-content-is-never-run-as-a-page.md),
+  [changelog](https://github.com/i3cm-org/i3cm-base/blob/main/CHANGELOG.md)).
+- **Pages by name and level, listed by profile (unreleased 0.12.1).** The kernel reads the pages a
+  module declares ([rules](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/modules.md#pages)),
+  and `GET /v1/ui/pages` lists only the pages the caller may see
+  ([API](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#pages-of-the-user-interface)):
+  the wiki page for people who hold `wiki:reader`.
+
+**Planned in the frame, not delivered:** using that list. Until the frame's change for page routes
+is on the kernel's main line, every person of a tenant in which the module is active is still
+offered the page ([decision 0006](decisions/0006-visible-through-an-empty-room.md),
+[tenant administration](tenant-admin/README.md#who-sees-the-page)).
 
 Not part of version 0.1: editing, static export, differences between versions, comments.
 
 ## Requires
 
-- **Kernel.** The module is meant for kernel 0.12. It reads the routes listed under
+- **Kernel.** The module is built and tested against the kernel's main line. It reads the routes listed under
   [what the module reads](architecture.md#what-the-module-reads), which the kernel's
   [REST API](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md) describes.
+  The page declaration in the manifest (`pages`) needs
+  kernel 0.12.1 (unreleased; on the kernel's main line).
 - **Browser frame.** Through
   [`@i3cm/ui`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser)
   the module
@@ -150,9 +161,14 @@ frame versions it was tested with.
   elements and attributes ([decision 0003](decisions/0003-fixed-rules-for-rendering.md)); the
   frame's configuration works with a profile and a list of forbidden parts. Whether it changes is
   open.
-- **Who sees the page (planned in the kernel, not delivered).** Today everyone in a tenant where
-  the module is active. Planned: only people who hold `wiki:reader`. Whether the room `wiki` is then
-  still needed is open; see [decision 0006](decisions/0006-visible-through-an-empty-room.md).
+- **Who sees the page (delivered in the module and the kernel, not yet used by the frame).** The
+  kernel lists the page only for people who hold `wiki:reader`; the frame does not use that list
+  yet and offers the page to everyone in a tenant where the module is active. The room `wiki` stays,
+  because a profile counts only if it grants something. As the kernel stands, tenant
+  administrators and guardians need `wiki:reader` themselves to be listed the page. Still open:
+  confirmation on a running instance, and whether the kernel will change the rule for
+  administrators and guardians; see
+  [decision 0006](decisions/0006-visible-through-an-empty-room.md).
 - **"Open in wiki" in the index tab (wished of the frame).**
 - **Front matter already parsed (wished of the kernel).** The kernel could return the front matter
   as JSON next to the file; then no parser is left in the browser.

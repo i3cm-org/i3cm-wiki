@@ -12,7 +12,7 @@ and [module guide](https://github.com/i3cm-org/i3cm-base/blob/main/docs/develope
 ```mermaid
 flowchart LR
   subgraph Module["i3cm/ (this repo)"]
-    M["module.ts<br/>room, profile"]
+    M["module.ts<br/>room, profile, page"]
     U["ui/wiki.html + ui/wiki.ts<br/>&lt;wiki-viewer&gt;"]
     L["ui/*.ts without DOM<br/>address, front matter, links,<br/>object view model, errors, settings"]
     I["i18n/de.ftl, en.ftl"]
@@ -35,22 +35,30 @@ flowchart LR
 
 | File | Content |
 |---|---|
-| [`module.ts`](../i3cm/module.ts) | Name `wiki`, `requires: ["base"]`; the room `wiki`; the profile `reader` |
+| [`module.ts`](../i3cm/module.ts) | Name `wiki`, `requires: ["base"]`; the room `wiki`; the profile `reader`; `pages`: the page `main` on the level `work`, requiring the profile `reader` |
 | [`ui/wiki.html`](../i3cm/ui/wiki.html) | `<template data-page="wiki">` holding only `<wiki-viewer>`; no code, no inline styles. The template is what makes the page |
 | [`ui/wiki.ts`](../i3cm/ui/wiki.ts) | the component `<wiki-viewer>` |
 | [`ui/address.ts`](../i3cm/ui/address.ts), [`frontmatter.ts`](../i3cm/ui/frontmatter.ts), [`links.ts`](../i3cm/ui/links.ts), [`object-view-model.ts`](../i3cm/ui/object-view-model.ts), [`errors.ts`](../i3cm/ui/errors.ts), [`settings.ts`](../i3cm/ui/settings.ts) | its logic without DOM, as pure functions |
 | [`i18n/de.ftl`](../i3cm/i18n/de.ftl), [`i18n/en.ftl`](../i3cm/i18n/en.ftl) | page title and all messages |
 
-**Planned for the manifest:** an entry for the page `main` on the level `work` (the level of pages
-for everyday work), once the kernel reads pages by name and level, and the module's first colour in
-the colour scheme. The page is declared without a flag for views of other modules
+**The page in the manifest.** `pages` declares the page `main` on the level `work` (the level of
+pages for everyday work) with `requires: { profiles: ["reader"] }`, following the kernel's
+[rules for pages](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/modules.md#pages). The
+declaration needs kernel 0.12.1 (unreleased; on the kernel's main line). The page is declared
+without a flag for views of other modules
 ([decision 0017](decisions/0017-no-page-flag-for-other-views.md)).
+
+**Planned for the manifest:** the module's first colour in the colour scheme.
 
 **Why a room and a profile without data (proposed, see [open
 questions](README.md#open-questions)).**
-The profile `wiki:reader` is meant to decide who is offered the page; the room `wiki` stays empty
-and exists only so that the profile has something to grant. Today the frame offers the page to
-everyone in a tenant where the module is active; the rule by profile is planned in the kernel. See
+The profile `wiki:reader` decides who is listed the page; the room `wiki` stays empty and exists
+only so that the profile has something to grant, because the kernel does not count a profile that
+grants nothing. The kernel's list of pages (`GET /v1/ui/pages`,
+[API](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#pages-of-the-user-interface))
+names the page only for people who hold the profile, directly or through a profile that includes
+it, in any room. The frame does not use that list yet: until its change for page routes is on the
+kernel's main line, it offers the page to everyone in a tenant where the module is active. See
 [decision 0006](decisions/0006-visible-through-an-empty-room.md).
 
 ## What the module reads

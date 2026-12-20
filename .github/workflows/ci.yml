@@ -19,7 +19,7 @@ jobs:
     uses: i3cm-org/.github/.github/workflows/push.yml@a26ffd1db36159b408a6b12a986597d967e07a8e
     with:
       kind: module
-      public: false
+      public: true                       # public repository: never the self-hosted runners
       tag-runner: github
       cargo-dir: "."
       fmt: false

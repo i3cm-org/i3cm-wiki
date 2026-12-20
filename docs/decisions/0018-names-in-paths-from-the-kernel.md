@@ -39,3 +39,9 @@ link, and would drift from it. The kernel has no call that resolves a name or a 
 Paths resolve as in the file system as soon as the kernel delivers the field, by construction.
 Whether the `name` parameter the page sends with a node can then be dropped is checked against the
 kernel when the field arrives.
+
+**State of delivery (added 2026-12-20).** The kernel delivers the field since 0.12.2 (faster since
+0.12.5): `children`, `entry` and the index (`_pathName` in the front matter) name the entry as the
+file system shows it, collisions resolved. With such a kernel point 1 applies; the fallback of
+point 2 remains for older kernels. Whether the `name` parameter can be dropped has not been checked
+yet.

@@ -48,7 +48,7 @@ forbidden parts, not with the list of allowed elements named here; it is describ
 [layout](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#layout) in the
 kernel's browser UI guide. Plain `#` fragments (point 2) are
 shown as text by that renderer; only its own `#link:` targets reach the page. Point 5 is
-delivered on the kernel's main line, in the unreleased 0.12
+delivered in kernel 0.12.0
 ([kernel decision
 0020](https://github.com/i3cm-org/i3cm-base/blob/main/docs/decisions/0020-stored-content-is-never-run-as-a-page.md),
 [changelog](https://github.com/i3cm-org/i3cm-base/blob/main/CHANGELOG.md)). Point 6: such a corpus

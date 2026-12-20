@@ -53,5 +53,5 @@ Steps within the page are fast and lose nothing. The stable addresses of
 leaves an address opened as a link or typed in as given and builds the page anew on every change of
 the hash; with an older frame that rewrites the address before the module file is loaded, an address
 opened from outside can still lose parameters. The page depends on running its `hashchange` listener
-before the frame's. Reading ahead of the frame ends when the frame passes a node context to pages
-([0017](0017-no-page-flag-for-other-views.md)).
+before the frame's. Reading ahead of the frame ends when the page uses the node context the frame passes since
+kernel 0.12.7 ([0017](0017-no-page-flag-for-other-views.md)); version 0.1 does not use it yet.

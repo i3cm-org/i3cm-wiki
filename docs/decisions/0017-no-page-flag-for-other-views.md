@@ -20,7 +20,8 @@ pages is planned"). A flag in the kernel is then not needed.
 1. The page is declared without `anyAspect`. The request for that flag is withdrawn.
 2. The module relies on the frame's rule: context for every view whose node the reader can read.
    The rule is planned in the frame and **not yet delivered**: today the `context` of a page is
-   `null`.
+   `null`. *(Note of 2026-12-20: delivered with kernel 0.12.7. A page opened for a node gets the
+   node as its `context` for a view of any module, as long as the reader can read the node.)*
 3. Until it is delivered, the page reads `a`, `n` and `v` from the address itself
    ([0012](0012-the-page-keeps-its-own-address.md)).
 4. After it is delivered, the address stays the source for the version and the query, and for the

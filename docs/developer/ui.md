@@ -2,9 +2,9 @@
 
 This page describes what the wiki page shows and how it behaves: address, loading, object view,
 body, Markdown files, links, children, versions, safety, errors and keyboard use. It describes the
-first increment as it is built (not yet released), and marks as **planned** what waits for a
-delivery of the frame or the kernel. "The frame of kernel 0.12" means the frame on the kernel's main
-line, which exports its Markdown renderer to modules; an older frame does not. The frame (the
+first increment, version 0.1, and marks as **planned** what waits for a
+delivery of the frame or the kernel. "The frame of kernel 0.12" means the frame that comes with
+kernel 0.12, which exports its Markdown renderer to modules; an older frame does not. The frame (the
 browser interface of the kernel) and the rules for module pages are
 described in the kernel's
 [browser UI guide](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md). What the
@@ -43,7 +43,7 @@ itself until the frame delivers more is recorded in
 - `a` and `n` name the node, as everywhere in the frame. `a` without `n` is the root of the view.
   `_id` with `o:<uuid>` reaches any object. `v` selects an older version and must be a positive
   whole number (see [Versions](#versions)). `q` is reserved for the
-  [search](#search-planned-for-012);
+  [search](#search-planned-for-a-later-version);
   the page reads and writes it but does not evaluate it yet. An address with `q` and without `a`
   (meant for a search over everything) shows the start today.
 - **Written form.** The page writes values encoded as `encodeURIComponent` does, but leaves `/` and
@@ -70,23 +70,22 @@ itself until the frame delivers more is recorded in
 - A newer step makes the answers to older steps void: only the latest step changes the page.
 
 **With the frame of kernel 0.12** an address opened as a link or typed in stays as given, and every
-change of the hash builds the page anew; the page's `context` is `null`. The page therefore reads
-the
-address itself, as described.
+change of the hash builds the page anew. Since kernel 0.12.7 a page opened for a node gets the node
+as `context`; version 0.1 does not use it and reads the address itself, as described.
 
 **With an older frame** that rewrites the address before the module file is loaded, an address
 opened from outside (new tab, bookmark) can lose parameters. Within the page no parameter is lost.
 
-**Planned in the frame.** A node context for pages
+**Delivered in the frame of kernel 0.12.7, not yet used by the page.** A node context for pages
 ([addressing a
-page](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser)).
+page](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser)),
+for a view of any module the reader can read. Version 0.1 still reads the address itself.
 
-**Wished of the frame.** That this context is passed for every view the reader can read, and that
-the frame sends a `context-change` event instead of rebuilding the page. The page already listens
+**Wished of the frame.** That the frame sends a `context-change` event instead of rebuilding the page. The page already listens
 for that event, should the frame send it; reading the address ahead of the frame is then no longer
 needed ([decision 0017](../decisions/0017-no-page-flag-for-other-views.md)).
 
-## Search (planned for 0.12)
+## Search (planned for a later version)
 
 Nothing of this is built yet: there is no search field in the page, and the kernel has no search
 yet. The plan: a search field above the page is to send the query to the kernel's full-text search,
@@ -94,7 +93,7 @@ limited to the current view unless the reader widens it to everything. A query i
 in the texts of objects with attribute values (named as in the front matter); the index is to work
 on the objects, not on files. Hits are to appear as a list (name, type, matching passage), each a
 link to its node; the address keeps the query (`&q=`), so a search can be shared. The details will
-follow the kernel's search interface; see [architecture](../architecture.md#search-planned-for-012).
+follow the kernel's search interface; see [architecture](../architecture.md#search-planned-for-a-later-version).
 
 ## Stable addresses for links
 
@@ -225,7 +224,7 @@ dates as text; the page never stops for it.
 **Planned or wished.**
 
 - Wished of the frame: an object view component that replaces the page's own; the model stays.
-- Once the kernel offers a standard view per type (planned for 0.12, see
+- Once the kernel offers a standard view per type (planned for a later version, see
   [State](../README.md#state)), the top line is built from it: one line per type that has one, with
   that type's icon and label; opened, it shows the description and links to the type's most
   important views, then the attributes.
@@ -313,9 +312,9 @@ is a link that leads nowhere; the page does not guess.
 When an entry carries `pathName`, the kernel's name of a node in paths with collisions resolved as
 in the file system (for example `Plan ~2`), that is its name in paths and only that counts. Without
 `pathName` a child matches by its `name` or its `fallbackName`. The same order holds wherever the
-page sends a name to the kernel. The page recognises the field when it is there; whether a given
-kernel version delivers it is stated in the kernel's
-[changelog](https://github.com/i3cm-org/i3cm-base/blob/main/CHANGELOG.md)
+page sends a name to the kernel. The kernel delivers the field since 0.12.2
+([changelog](https://github.com/i3cm-org/i3cm-base/blob/main/CHANGELOG.md)); with an older kernel
+the fallback applies
 ([decision 0018](../decisions/0018-names-in-paths-from-the-kernel.md)).
 
 ### When links are resolved
@@ -389,12 +388,12 @@ HTML, entities that decode to `javascript:`, `[[…]]` inside code) must not run
 forbidden element; the frame's tests cover such cases, and the module has no browser test of its own
 for it yet.
 
-**Second line of defence, delivered on the kernel's main line.** The kernel's main line serves
+**Second line of defence, delivered in kernel 0.12.0.** The kernel serves
 stored contents, texts and view files with
 `X-Content-Type-Options: nosniff` and a `sandbox` content security policy
 ([kernel decision
 0020](https://github.com/i3cm-org/i3cm-base/blob/main/docs/decisions/0020-stored-content-is-never-run-as-a-page.md),
-in the unreleased 0.12, see the kernel's
+see the kernel's
 [changelog](https://github.com/i3cm-org/i3cm-base/blob/main/CHANGELOG.md)).
 The page's own rule (files never open as a page) stays in force with every kernel.
 

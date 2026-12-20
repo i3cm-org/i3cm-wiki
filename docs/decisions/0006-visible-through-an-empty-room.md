@@ -12,7 +12,7 @@ types, views or objects of its own, so without help it would be visible to nobod
 profile that every person holds automatically.
 
 *(Note of 2026-12-08: when this record was written, a rule that also counts readable rooms was
-expected of the kernel. Kernel 0.12.1 (unreleased; on the kernel's main line) delivers it for pages
+expected of the kernel. Kernel 0.12.1 delivers it for pages
 without a requirement, and in addition a requirement a module declares per page
 ([rules for pages](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/modules.md#pages));
 the decision below uses the requirement.)*
@@ -62,12 +62,13 @@ record stays proposed.
   assignment of point 2 then takes effect. Whether the empty room of point 1 is still needed then,
   beyond giving the profile something to grant, is decided with that step.
 
-**State of delivery (added 2026-12-08).** This record stays proposed until the arrangement is
+**State of delivery (added 2026-12-08; the points on the frame and on tenant administrators and
+guardians are replaced by the paragraph of 2026-12-20 below).** This record stays proposed until the arrangement is
 confirmed on a running instance.
 
 - **Delivered in the module:** the manifest declares the page `main` on the level `work` with
   `requires: { profiles: ["reader"] }` ([`module.ts`](../../i3cm/module.ts)).
-- **Delivered in kernel 0.12.1 (unreleased; on the kernel's main line):** the kernel reads the
+- **Delivered in kernel 0.12.1:** the kernel reads the
   pages a module declares ([rules](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/modules.md#pages)), and
   `GET /v1/ui/pages` lists only the pages the caller may see
   ([API](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#pages-of-the-user-interface)).
@@ -84,3 +85,16 @@ confirmed on a running instance.
 - **Tenant administrators and guardians are no exception.** As the kernel stands, they are listed
   the page only if they hold `wiki:reader` themselves. That is settled; open is only whether the
   kernel will change it.
+
+**State of delivery (added 2026-12-20).** Kernel 0.12.1 to 0.12.8 are released.
+
+- **The frame uses the list.** Since kernel 0.12.7 the frame reads `GET /v1/ui/pages` at its start
+  and places the pages: `work` pages as buttons in its header, with the address
+  `#p=<module>/<name>`. The page is offered only to the people the kernel lists it for, and the
+  assignment of point 2 takes effect in the browser.
+- **Guardians and tenant administrators see the page without the profile.** Since kernel 0.12.7 a
+  page whose `requires` names `profiles` is listed for them also when they hold none of the
+  profiles. Drones and agents a person invited still need `wiki:reader`. The question left open on
+  2026-12-08 is settled with this.
+- **Remaining step:** the arrangement is not yet confirmed on a running instance. Until then this
+  record stays proposed.

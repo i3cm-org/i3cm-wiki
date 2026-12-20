@@ -44,7 +44,7 @@ flowchart LR
 **The page in the manifest.** `pages` declares the page `main` on the level `work` (the level of
 pages for everyday work) with `requires: { profiles: ["reader"] }`, following the kernel's
 [rules for pages](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/modules.md#pages). The
-declaration needs kernel 0.12.1 (unreleased; on the kernel's main line). The page is declared
+declaration needs kernel 0.12.1. The page is declared
 without a flag for views of other modules
 ([decision 0017](decisions/0017-no-page-flag-for-other-views.md)).
 
@@ -57,8 +57,8 @@ only so that the profile has something to grant, because the kernel does not cou
 grants nothing. The kernel's list of pages (`GET /v1/ui/pages`,
 [API](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#pages-of-the-user-interface))
 names the page only for people who hold the profile, directly or through a profile that includes
-it, in any room. The frame does not use that list yet: until its change for page routes is on the
-kernel's main line, it offers the page to everyone in a tenant where the module is active. See
+it, in any room, and for guardians and tenant administrators also without it. Since kernel 0.12.7
+the frame takes its pages from that list and offers the page only to the people listed. See
 [decision 0006](decisions/0006-visible-through-an-empty-room.md).
 
 ## What the module reads
@@ -128,7 +128,7 @@ address of the page; see [linking to the wiki](README.md#linking-to-the-wiki).
 
 | Part | In the module | Planned or wished elsewhere |
 |---|---|---|
-| page address | read from and written to the browser's address by the page | the frame is to pass `a`, `n` and `v` as the page's context for every view the reader can read, and send `context-change` instead of rebuilding the page. A node context for pages is planned in the frame, the rest is wished; today the `context` of a page is `null` |
+| page address | read from and written to the browser's address by the page | the frame is to pass `a`, `n` and `v` as the page's context for every view the reader can read, and send `context-change` instead of rebuilding the page. A node context for pages is delivered in the frame since kernel 0.12.7 and not yet used by the page; the rest is wished |
 | view file | split and parsed in [`frontmatter.ts`](../i3cm/ui/frontmatter.ts) | front matter already parsed by the kernel (wished) |
 | object view | built by the page from [`object-view-model.ts`](../i3cm/ui/object-view-model.ts) | an object view component in the frame (wished) |
 | paging of children | a loop in [`wiki.ts`](../i3cm/ui/wiki.ts) | stays |
@@ -147,7 +147,7 @@ answers to an older step are dropped. A part that fails leaves the rest
 ([decision 0020](decisions/0020-a-part-that-fails-leaves-the-rest.md)). The details are in
 [the wiki page](developer/ui.md#loading-a-node).
 
-## Search (planned for 0.12)
+## Search (planned for a later version)
 
 Nothing of this exists yet, in the kernel or in the module. The plan: the kernel is to index its
 objects, not the Markdown files it generates from them: the texts and the explicit attributes of
@@ -175,8 +175,6 @@ evaluate yet.
   shows the attributes of the chosen version and says that the body is current. Once the kernel
   serves older views, the full older state appears with no change to the module
   ([decision 0007](decisions/0007-versions-attributes-first.md)).
-- Names in paths come from the kernel (`pathName`) as soon as it delivers the field
-  ([decision 0018](decisions/0018-names-in-paths-from-the-kernel.md)).
 - Images are shown as images ([decision 0014](decisions/0014-images-as-alternative-text.md)).
 - Links by name only (no path) resolve through the kernel once it offers a resolver (open question).
 - Frozen states and states that arrive through git appear as further sources in the version list.

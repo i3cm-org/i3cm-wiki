@@ -10,26 +10,25 @@ here. Who sees the page inside a tenant is described in
 
 ## Package and versions
 
-**No release has been published yet.** There is no tag and no package of the module so far; this
-section describes how releases will be delivered by the [release
-pipeline](../../.github/workflows/ci.yml).
+**Version 0.1.0 is the first release**, the first increment. This section describes how releases
+are delivered by the [release pipeline](../../.github/workflows/ci.yml).
 What is built is listed under [State](../README.md#state).
 
 - **Optional module.** `wiki` is not mandatory. Install it on the instance
   ([installing
   modules](https://github.com/i3cm-org/i3cm-base/blob/main/docs/operator/tenants-and-modules.md#installing-modules)),
   then activate it in the tenants that want it.
-- **Package.** A release will be a package `wiki-<version>.tar.gz` with its signature
+- **Package.** A release is a package `wiki-<version>.tar.gz` with its signature
   `wiki-<version>.tar.gz.sig`. It holds the manifest, the page template, the browser code and the
   texts. There is no WebAssembly component. Packages are built from a tag `v<x.y.z>` and signed in
   the release pipeline with the key of i3cm-org.
-- **Kernel and frame.** The module requires `base` and is built and tested against the kernel's
-  main line. The page declaration in its manifest needs
-  kernel 0.12.1 (unreleased; on the kernel's main line). What it needs of
+- **Kernel and frame.** The module requires `base` and is built and tested against kernel
+  0.12.8. The page declaration in its manifest needs kernel 0.12.1; for the page to be offered by
+  profile in the browser, the module needs kernel 0.12.7 or later. What it needs of
   the browser frame is listed under [Requires](../README.md#requires). With the frame of kernel 0.12
   wiki text is rendered as Markdown; with an older frame the page shows it as plain text.
 - **Versions.** i3cm is not stable before 1.0: pin exact versions of the kernel and of the module,
-  and read the release notes before an upgrade, once there are releases.
+  and read the release notes ([CHANGELOG.md](../../CHANGELOG.md)) before an upgrade.
 
 ## Installing and upgrading
 
@@ -40,9 +39,9 @@ i3cm-server module install wiki@<version> --registry <url or file>
 
 The package is in force after the next start of the main containers. The kernel's module sync then
 creates the room `wiki` and the profile `wiki:reader` in every tenant where the module is active.
-Today the frame offers the page to every person of a tenant in which the module is active. The
-kernel (0.12.1, unreleased; on its main line) lists the page only for people who hold
-`wiki:reader`; the frame does not use that list yet. Both are described under
+With kernel 0.12.7 or later the frame offers the page only to the people the kernel lists it for:
+those who hold `wiki:reader`, and guardians and tenant administrators. With an older kernel 0.12
+the frame offers it to every person of a tenant in which the module is active. See
 [who sees the page](../tenant-admin/README.md#who-sees-the-page).
 
 ## Load and behaviour
@@ -85,7 +84,7 @@ None.
 
 - Requests of the page appear in the API log like any other browser requests.
 - Downloads go through the API with the reader's session, never by direct navigation to a file.
-  On the kernel's main line (unreleased 0.12) the kernel also serves files with `nosniff` and a
+  Since kernel 0.12.0 the kernel also serves files with `nosniff` and a
   `sandbox` content security policy ([kernel decision
   0020](https://github.com/i3cm-org/i3cm-base/blob/main/docs/decisions/0020-stored-content-is-never-run-as-a-page.md)).
 - With an older frame that checks views by module or reads a node ahead, the frame may show a notice

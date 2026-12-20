@@ -1,6 +1,6 @@
 # i3cm-wiki
 
-Due to limitations in my Claude plan, this repo contains only spec and decisions, implementation will be delivered soon.
+This repository is the wiki viewer 0.1 for i3cm, for kernel 0.12.8 or later.
 
 **i3cm brings agentic work to systems of record.** AI agents are fast, flexible and productive. Business software has to be traceable, true to its data and reliable. i3cm joins the two. Every change is a transaction and creates a new version, nothing is overwritten, and every state can be traced and restored. That makes it safe to let agents work directly on the data a business depends on. The same base scales from one person's knowledge store to replacing an ERP.
 
@@ -20,31 +20,44 @@ Due to limitations in my Claude plan, this repo contains only spec and decisions
 
 **This repository** is the `wiki` module of [i3cm](https://github.com/i3cm-org/i3cm-base). Modules bring the business functions, such as tasks, documents and mail. The kernel provides objects, versions, rights and the interfaces for people and agents.
 
-**Fast search over objects that look like a wiki (planned for 0.12).** Inside, i3cm is an object
-model: typed objects with attributes, texts, rooms and versions. Outside, agents and people see it as
-a wiki of Markdown files with front matter. The kernel indexes the objects themselves, not generated
-files: the words in their texts and the values of their attributes, in one index per language, with
-rights checked for every hit. A search finds objects in milliseconds even across many thousands of
-them, by words, by attribute values, or both combined, and the hits are shown as wiki pages. The
-kernel builds the index; this module offers the search in the wiki page.
-
-Its namespace is `wiki:`. It lets people read, in the browser, the wiki that agents keep on i3cm
-objects through the file system. A page shows one node as the kernel presents it to agents: a
-collapsible view of the object at the top (types, attributes, room, version), the rendered Markdown
-below, and links that lead on to the next object. Pages are read-only.
+The module's namespace is `wiki:`. It lets people read, in the browser, the wiki that agents keep
+on i3cm objects through the file system. A page shows one node as the kernel presents it to agents:
+a collapsible view of the object at the top (types, attributes, room, version), the Markdown below
+(the body of the kernel's view file and the Markdown files of the node), the node's children, and
+links that lead on to the next object. Pages are read-only.
 
 The module brings no types and no storage of its own. It reads the same Markdown view with front
 matter that the file system shows, through the public API and with the reader's own rights.
 
+**State.** This is version 0.1, the first increment. With the browser frame of kernel 0.12,
+which exports its Markdown renderer to modules, text is rendered and links can be followed; with an
+older frame the same module shows text as plain text. For parts the frame does not offer to this
+page, the module carries small fallbacks of its own. What is built and what is planned is listed in
+[docs/README.md](docs/README.md#state); release notes are in [CHANGELOG.md](CHANGELOG.md).
+
+**Planned for a later version: fast search over objects that look like a wiki.** Inside, i3cm is an object
+model: typed objects with attributes, texts, rooms and versions. Outside, agents and people see it as
+a wiki of Markdown files with front matter. The kernel is to index the objects themselves, not
+generated files: the words in their texts and the values of their attributes, in one index per
+language, with rights checked for every hit. The goal is a search that stays fast across many
+thousands of objects, by words, by attribute values, or both combined, with the hits shown as wiki
+pages. The kernel is to build the index; this module is to offer the search in the wiki page.
+Neither exists yet.
+
 ## Layout
 
-- `i3cm/module.ts` — module manifest
-- `i3cm/ui/wiki.html` — the page template
-- `i3cm/ui/wiki.ts`, `i3cm/ui/*.ts` — the `<wiki-viewer>` component
-- `i3cm/i18n/{de,en}.ftl` — texts
-- `test/ui/` — tests of the browser code (Node's test runner, no browser)
-- `test/static/` — static checks of templates and styles
-- `docs/` — documentation, starting at [docs/README.md](docs/README.md)
+- [`i3cm/module.ts`](i3cm/module.ts) — module manifest
+- [`i3cm/ui/wiki.html`](i3cm/ui/wiki.html) — the page template
+- [`i3cm/ui/wiki.ts`](i3cm/ui/wiki.ts) — the `<wiki-viewer>` component
+- [`address.ts`](i3cm/ui/address.ts), [`frontmatter.ts`](i3cm/ui/frontmatter.ts),
+  [`links.ts`](i3cm/ui/links.ts), [`object-view-model.ts`](i3cm/ui/object-view-model.ts),
+  [`errors.ts`](i3cm/ui/errors.ts), [`settings.ts`](i3cm/ui/settings.ts) in `i3cm/ui/` — its logic
+  without DOM
+- [`i3cm/i18n/de.ftl`](i3cm/i18n/de.ftl), [`i3cm/i18n/en.ftl`](i3cm/i18n/en.ftl) — texts
+- [`test/ui/`](test/ui/) — tests of the browser code (Node's test runner, no browser; the component
+  test needs the frame's `ui/` directory in `I3CM_FRAME_UI`)
+- [`test/static/`](test/static/) — static checks of templates, styles and texts
+- [`docs/`](docs/README.md) — documentation, starting at [docs/README.md](docs/README.md)
 
 ## Documentation
 
@@ -55,4 +68,4 @@ matter that the file system shows, through the public API and with the reader's 
 | a developer of the module, or linking to the wiki from elsewhere | [docs/developer/ui.md](docs/developer/ui.md), [linking to the wiki](docs/README.md#linking-to-the-wiki) |
 | interested in why it is built this way | [docs/decisions/](docs/decisions/README.md) |
 
-License: Apache-2.0
+License: [Apache-2.0](LICENSE)

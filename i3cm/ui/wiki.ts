@@ -102,6 +102,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   #folders = new Map<string, Promise<NodeOut[]>>();
   /** Names in paths of nodes met in listings (the fallback name when names collide), by node. */
   #names = new Map<string, string>();
+  /** The types that stand at the top of a view, by view; asked for when first needed. */
+  #kinds = new Map<string, Set<string>>();
   #resolved = new WeakMap<Element, Promise<NodeOut | null>>();
   #parts = { style: null as HTMLElement | null, bar: null as HTMLElement | null, view: null as HTMLElement | null, crumbs: null as HTMLElement | null, alert: null as HTMLElement | null, main: null as HTMLElement | null };
   /** The address (without a search) whose node was last asked for; "" when none is. */
@@ -121,7 +123,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   /** Drops everything seen with the current sign-in. */
   #forget() {
     this.#keys = null; this.#views = null;
-    this.#typeCache.clear(); this.#folders.clear(); this.#names.clear();
+    this.#typeCache.clear(); this.#folders.clear(); this.#names.clear(); this.#kinds.clear();
   }
 
   update() {
@@ -228,9 +230,9 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     return this.#views;
   }
   /**
-   * Where objects stand in a view: the kernel's answer, and the types that stand at its top. When the
-   * views or the types cannot be had, this fails, and the caller keeps the lasting address: it always
-   * shows the object, a view that does not hold it shows an empty page.
+   * Where objects stand in a view: the kernel's answer, and the types that stand at its top. In doubt
+   * the lasting address is right: it always shows the object, a view that does not hold it shows an
+   * empty page. So this fails without the views, and without the types only the entry type counts.
    */
   async #locate(view: string, ids: string[]): Promise<{ chains: Record<string, unknown>; kinds: Set<string> | null }> {
     const [chains, views] = await Promise.all([
@@ -238,9 +240,17 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       this.#listViews()]);
     const entry = views.find((v) => v.name === view)?.entry;
     if (!entry) return { chains, kinds: null };
+    const known = this.#kinds.get(view);
+    if (known) return { chains, kinds: known };
     // the types are asked for only when an object of another type stands alone
     const doubt = Object.values(chains ?? {}).some((c) => Array.isArray(c) && c.length === 1 && c[0]?.type && c[0].type !== entry);
-    return { chains, kinds: doubt ? kindsOf(entry, await (await this.api("/v1/types")).json()) : new Set([entry]) };
+    if (!doubt) return { chains, kinds: new Set([entry]) };
+    const api = this.api;
+    try {
+      const kinds = kindsOf(entry, await (await api("/v1/types")).json());
+      if (api === this.api) this.#kinds.set(view, kinds);
+      return { chains, kinds };
+    } catch { return { chains, kinds: new Set([entry]) }; }
   }
   /** The view to open without an address: the one remembered, else the first view of a module. */
   #pick(views: { name: string; builtin?: boolean }[], keys: { aspect: string }) {

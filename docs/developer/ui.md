@@ -97,8 +97,9 @@ read, whatever view is shown ([decision 0021](../decisions/0021-one-search-over-
   and the passage with the matches marked. A hit leads to its node in the view shown if it is there,
   else to its lasting address. `locate` also answers for an object the view does not show, with a chain
   of only the object itself. The page takes such a chain only for an object of the view's entry type or
-  of a type below it (`GET /v1/types`, asked only in doubt); when the views or the types cannot be had,
-  the lasting address stays. "More hits" adds the next 20; an object listed already is not listed again.
+  of a type below it (`GET /v1/types`, asked only in doubt and once per view); when that cannot be told,
+  the lasting address stays. For a link by id only the type named in the chain is known, so an object
+  of several types may open at its lasting address although the view holds it. "More hits" adds the next 20; an object listed already is not listed again.
 - **Count and notes.** A line above the hits gives their number. Notes say when the index is still
   being built or a language setting is missing, so that few hits do not read as "nothing there".
 - **Types without a default view** are not searched at first. When nothing is found, the page says so

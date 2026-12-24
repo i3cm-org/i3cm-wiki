@@ -85,6 +85,9 @@ test("links: by path with an address of their own, dead and unreadable alike, by
     await page.locator(".wiki-text").getByText("not in this view", { exact: true }).click();
     await heading(page, "Notebook");
     assert.ok(page.url().endsWith(`&a=_id&n=${o("plain")}`));
+    // told by its type, not because something could not be had
+    assert.equal(page.asked.filter((r) => r.endsWith("/v1/types")).length, 1);
+    assert.deepEqual(page.failed, []);
     await page.locator(".wiki-children button", { hasText: "plain" }).waitFor();
     // not there and not readable, by id: the same page
     const said = [];
@@ -204,9 +207,9 @@ test("search: a word only in a type without a default view; nothing of what may 
   const page = await open("wide", at(box, o("target")));
   await field(page).fill("tamarillo");
   await count(page, "No hits");
-  const located = page.waitForResponse((r) => r.url().endsWith("/locate"));
+  const located = Promise.all(["/locate", "/v1/types"].map((end) => page.waitForResponse((r) => r.url().endsWith(end)).then((r) => r.finished())));
   await page.getByRole("button", { name: "Search all types" }).click();
-  // the answer that names a place in the view must be there before the click
+  // the answers that decide about the place in the view must be there before the click
   await located;
   await count(page, "1 hit (in all types)");
   await page.waitForTimeout(300);

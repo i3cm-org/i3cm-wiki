@@ -330,6 +330,9 @@ test("search: a hit the view does not show leads to its lasting address, whateve
   const hrefs = async (routes) => {
     const { v, api } = await page({ [S("plan")]: { body: { hits: [hit(1), hit(2)], total: 2 } }, ...views, ...routes });
     await enter(v, "plan"); await rest();
+    // the same words again: the types are known by then
+    v.go({ a: "docs", n: "o:1", v: null, q: "" }); await rest();
+    await enter(v, "plan"); await rest();
     return [byClass(v, "wiki-hit-list")[0].children.map((li) => walk(li).find((e) => e.localName === "a").getAttribute("href")), api.calls.filter((c) => c.path === "/v1/types").length];
   };
   const own = (n) => `#p=wiki&a=docs&n=o:${n}`, lasting = (n) => `#p=wiki&a=_id&n=o:${ID(n)}`;
@@ -337,7 +340,7 @@ test("search: a hit the view does not show leads to its lasting address, whateve
   assert.deepEqual(await hrefs({ "POST /v1/aspects/docs/locate": located("x:Note", "x:Essay"), "GET /v1/types": types }), [[lasting(1), own(2)], 1]);
   assert.deepEqual(await hrefs({ "POST /v1/aspects/docs/locate": located("x:Page", "x:Page") }), [[own(1), own(2)], 0], "no doubt, no question");
   // what cannot be told leads where the object is shown for certain
-  assert.deepEqual((await hrefs({ "POST /v1/aspects/docs/locate": located("x:Note", "x:Page"), "GET /v1/types": { status: 500, body: {} } }))[0], [lasting(1), lasting(2)]);
+  assert.deepEqual((await hrefs({ "POST /v1/aspects/docs/locate": located("x:Note", "x:Page"), "GET /v1/types": { status: 500, body: {} } }))[0], [lasting(1), own(2)]);
   assert.deepEqual((await hrefs({ "POST /v1/aspects/docs/locate": located("x:Page", "x:Page"), "GET /v1/aspects": { status: 500, body: {} } }))[0], [lasting(1), lasting(2)]);
 });
 

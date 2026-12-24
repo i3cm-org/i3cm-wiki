@@ -324,6 +324,17 @@ test("search: hits lead to their node in the view shown, else to their lasting a
   assert.equal(api.calls.filter((c) => c.path.includes("/entry?")).length, before + 1);
 });
 
+test("search: a hit the view does not show leads to its lasting address, whatever locate answers", { skip }, async () => {
+  const { v } = await page({
+    "GET /v1/aspects": { body: [{ name: "docs", displayName: "Docs", entry: "x:Page" }, { name: "_id", builtin: true }] },
+    [S("plan")]: { body: { hits: [hit(1), hit(2)], total: 2 } },
+    "POST /v1/aspects/docs/locate": { body: { [ID(1)]: [{ node: "o:1", type: "x:Note" }], [ID(2)]: [{ node: "o:2", type: "x:Page" }] } },
+  });
+  await enter(v, "plan"); await rest();
+  const links = byClass(v, "wiki-hit-list")[0].children.map((li) => walk(li).find((e) => e.localName === "a"));
+  assert.deepEqual(links.map((a) => a.getAttribute("href")), [`#p=wiki&a=_id&n=o:${ID(1)}`, "#p=wiki&a=docs&n=o:2"]);
+});
+
 test("search: a breadcrumb and the choice of a view end it", { skip }, async () => {
   const routes = { [S("plan")]: { body: { hits: [hit(1)], total: 1 } } };
   let { v, region } = await page(routes);

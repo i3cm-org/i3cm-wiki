@@ -204,6 +204,11 @@ test("search: the count, what the answer warns about, where a hit leads", () => 
   assert.deepEqual(hitTarget("AB", "docs", { AB: [{ node: "g:1" }, { node: "o:ab" }] }), { a: "docs", n: "o:ab", v: null, q: "" });
   for (const [view, chains] of [["docs", { AB: null }], ["docs", null], ["", { AB: [{ node: "x" }] }], ["_id", { AB: [{ node: "x" }] }]])
     assert.deepEqual(hitTarget("AB", view, chains), lasting);
+  // the kernel also answers for an object the view does not show: alone, and not of the entry type
+  const alone = (type) => ({ AB: [{ node: "o:ab", type }] });
+  assert.deepEqual(hitTarget("AB", "docs", alone("x:Note"), "x:Page"), lasting);
+  for (const [chains, entry] of [[alone("x:Page"), "x:Page"], [alone("x:Note"), undefined], [alone(undefined), "x:Page"], [{ AB: [{ node: "g:1" }, { node: "o:ab", type: "x:Note" }] }, "x:Page"]])
+    assert.equal(hitTarget("AB", "docs", chains, entry).a, "docs");
 });
 
 test("errors of the search are shown in place of the hits", () => {

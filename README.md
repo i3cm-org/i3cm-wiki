@@ -56,6 +56,8 @@ everything the reader may read, and each hit leads to the object shown as a wiki
 - [`test/ui/`](test/ui/) — tests of the browser code (Node's test runner, no browser; the component
   test needs the frame's `ui/` directory in `I3CM_FRAME_UI`)
 - [`test/static/`](test/static/) — static checks of templates, styles and texts
+- [`test/browser/`](test/browser/README.md) — tests in a real browser against a running instance, with
+  the data in [`test/fixture/`](test/fixture/)
 - [`docs/`](docs/README.md) — documentation, starting at [docs/README.md](docs/README.md)
 
 ## Documentation

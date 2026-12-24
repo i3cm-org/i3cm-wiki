@@ -2,6 +2,21 @@
 
 Release notes of the `wiki` module, newest first.
 
+## 0.2.1 (2026-12-24)
+
+**Fixed**
+
+- A search hit, or a link to `/_id/…`, whose object does not stand in the view shown opened in that
+  view all the same, as an empty page without the object's files. It now opens at its lasting address.
+  The kernel's `locate` answers for such objects too, with a chain of only the object itself; the page
+  now compares its type with the entry type of the view.
+
+**Tests**
+
+- Tests in a real browser against a running kernel, with their own data
+  ([test/browser/](test/browser/README.md)): the search, the keyboard, the icons and the default views,
+  which 0.2.0 named as not tested yet, and the page as a whole.
+
 ## 0.2.0 (2026-12-24)
 
 The search and the default views, for kernel 0.12.8 or later.

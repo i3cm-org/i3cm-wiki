@@ -54,6 +54,18 @@ export function named(c: Child, segment: string): boolean {
 }
 
 /**
+ * The node an object has in a view, from its chain of nodes (`locate`); null when it has none there.
+ * The kernel also answers for an object the view does not show, with a chain of only the object
+ * itself. At the top of a view stand objects of its entry type alone, so another type gives it away.
+ */
+export function placed(chain: unknown, entry?: string): string | null {
+  if (!Array.isArray(chain) || !chain.length) return null;
+  const { node, type } = (chain[chain.length - 1] ?? {}) as { node?: unknown; type?: unknown };
+  if (typeof node !== "string" || !node) return null;
+  return chain.length === 1 && entry && type && type !== entry ? null : node;
+}
+
+/**
  * Walks segments from `start` (a node id; "" is the root). `children(node)` answers the children of
  * a node (callers cache per folder). The walk ends on a node, or null when a segment is missing or
  * the path runs through a file. A first segment equal to `self.name` starts at `self` (links begin

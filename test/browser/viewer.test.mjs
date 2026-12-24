@@ -1,0 +1,281 @@
+// The page in a real browser, against an instance filled with test/fixture (see README.md here):
+//   I3CM_URL=http://localhost:8090 I3CM_TOKEN=<administrator> I3CM_IDS=ids.json \
+//   I3CM_PLAYWRIGHT=<dir of playwright-core> I3CM_CHROMIUM=<browser> node --test test/browser/*.test.mjs
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { createRequire } from "node:module";
+
+const { I3CM_URL: base, I3CM_TOKEN: token, I3CM_IDS, I3CM_PLAYWRIGHT, I3CM_CHROMIUM } = process.env;
+const { chromium } = createRequire(import.meta.url)(I3CM_PLAYWRIGHT ?? "playwright-core");
+const ids = JSON.parse(fs.readFileSync(I3CM_IDS, "utf8"));
+const at = (a, n = "", more = "") => `${base}/#p=wiki/main&a=${a}${n && `&n=${n}`}${more}`;
+const box = "sample:mailbox", o = (ref) => `o:${ids[ref]}`;
+let browser;
+const people = {};
+
+/** A browser signed in as a person, through an invitation like any other. */
+async function signIn(ref) {
+  const inv = await (await fetch(`${base}/v1/invitations`, { method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ account: ids[ref] }) })).json();
+  const context = await browser.newContext({ locale: "en-US", viewport: { width: 1200, height: 900 } });
+  const r = await context.request.post(`${base}/v1/invitations/redeem`, { headers: { "X-I3cm-Request": "1" }, data: { secret: inv.secret, deviceName: "browser test" } });
+  assert.ok(r.ok(), `sign-in of ${ref}: ${r.status()}`);
+  return context;
+}
+/** A new tab at an address, with the requests it makes; ready when the page shows something. */
+async function open(who, url, ready = "wiki-viewer h2", timeout = 10_000) {
+  const page = await people[who].newPage();
+  page.setDefaultTimeout(timeout);
+  page.asked = []; page.failed = []; page.errors = [];
+  page.on("request", (r) => page.asked.push(`${r.method()} ${r.url().replace(base, "")}`));
+  page.on("response", (r) => { if (r.status() >= 400 && r.url().includes("/v1/")) page.failed.push(`${r.status()} ${r.url().replace(base, "")}`); });
+  page.on("pageerror", (e) => page.errors.push(e.message));
+  await page.goto(url);
+  if (ready) await page.locator(ready).first().waitFor();
+  return page;
+}
+const heading = (page, text) => page.locator("wiki-viewer h2", { hasText: text }).waitFor();
+const field = (page) => page.getByRole("searchbox", { name: "Search the wiki" });
+const count = (page, text) => page.locator(".wiki-hit-count", { hasText: text }).waitFor();
+const hits = (page) => page.locator(".wiki-hit-list > li");
+
+before(async () => {
+  browser = await chromium.launch({ executablePath: I3CM_CHROMIUM });
+  for (const p of ["wide", "narrow", "outside"]) people[p] = await signIn(p);
+});
+after(() => browser?.close());
+
+test("an object, a folder and the root of a view each show their page without a failed request", async () => {
+  const page = await open("wide", at(box, o("page")));
+  await page.locator(".wiki-text h1", { hasText: "Guide" }).waitFor();
+  assert.equal(await page.locator(".wiki-object-head > button[aria-expanded]").count(), 1);
+  assert.deepEqual([page.failed, page.errors], [[], []]);
+  const folder = await open("wide", at(box, "g:2026-11-02"));
+  await folder.locator(".wiki-children a", { hasText: "Papaya target" }).waitFor();
+  assert.ok(!folder.asked.some((r) => r.includes("/index?node=g")));
+  const root = await open("wide", at(box), ".wiki-children");
+  await root.locator(".wiki-children a", { hasText: "2026-11-04" }).waitFor();
+  assert.deepEqual([folder.failed, root.failed, root.errors], [[], [], []]);
+});
+
+test("links: by path with an address of their own, dead and unreadable alike, by id on a click", async () => {
+  for (const [who, readable] of [["wide", true], ["narrow", false]]) {
+    const page = await open(who, at(box, o("page")));
+    await page.locator(".wiki-dead", { hasText: "no such node" }).waitFor();
+    const text = page.locator(".wiki-text");
+    assert.equal(await text.locator("a", { hasText: "target path" }).getAttribute("href"), `#p=wiki/main&a=${box}&n=${o("target")}`);
+    const plans = [ids.plan1, ids.plan2].sort();
+    assert.equal(await text.locator("a", { hasText: "second plan" }).getAttribute("href"), `#p=wiki/main&a=${box}&n=o:${plans[1]}`);
+    const secret = text.locator("a", { hasText: "secret path" });
+    if (readable) assert.equal(await secret.getAttribute("href"), `#p=wiki/main&a=${box}&n=${o("sealed")}`);
+    else {
+      const looks = (l) => l.evaluate((e) => [e.className, e.hasAttribute("href"), e.lastElementChild?.textContent]);
+      assert.deepEqual(await looks(secret), await looks(page.locator(".wiki-dead", { hasText: "no such node" })));
+    }
+    assert.match(await text.textContent(), /\[\[code\]\]/);
+    assert.equal(await text.locator("a", { hasText: "outside" }).getAttribute("target"), "_blank");
+    await text.getByText("the target", { exact: true }).click();
+    await heading(page, "Papaya target");
+    assert.ok(page.url().endsWith(`&a=${box}&n=${o("target")}`));
+  }
+});
+
+test("files are downloaded, never opened as a page; Markdown files of a node stand below its body", async () => {
+  const page = await open("wide", at("_type", o("corpus")));
+  const seen = page.url();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.locator(".wiki-children button", { hasText: "drawing.svg" }).click()]);
+  assert.equal(download.suggestedFilename(), "drawing.svg");
+  assert.equal(page.url(), seen);
+  const two = await open("wide", at("_type", o("page")));
+  await two.locator("section.wiki-text h1").waitFor();
+  const folded = two.locator("details.wiki-text");
+  assert.equal(await folded.count(), 1);
+  const files = () => two.asked.filter((r) => r.includes("/file?")).length;
+  assert.equal(files(), 1);
+  await folded.locator("summary").click();
+  await folded.locator("h1").waitFor();
+  assert.equal(files(), 2);
+  await folded.locator("summary").click(); await folded.locator("summary").click();
+  assert.equal(files(), 2);
+});
+
+test("hostile text runs nothing, brings no forbidden element and fetches nothing", async () => {
+  for (const view of [box, "_type"]) {
+    const page = await open("wide", at(view, o("corpus")));
+    await page.locator(".wiki-text table").waitFor();
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => window.__ran), undefined);
+    assert.equal(await page.locator(".wiki-text").first().locator("script, img, svg, iframe, object, [onerror], [onload], a[href^='javascript']").count(), 0);
+    assert.ok(!page.asked.some((r) => /\/(x|picture\.png)$/.test(r)), page.asked.join("\n"));
+    assert.equal(await page.locator(".wiki-text ol").getAttribute("start"), "5");
+    assert.match(await page.locator(".wiki-text pre code").textContent(), /\[\[x\]\]/);
+  }
+});
+
+test("what a person may not read does not exist; the page is listed only for readers of the wiki", async () => {
+  const page = await open("narrow", at("_id", o("secret")), "wiki-viewer");
+  await page.getByText("Not found.").waitFor();
+  assert.ok(!(await page.locator("wiki-viewer").textContent()).includes("Kiwano"));
+  for (const [who, listed] of [["wide", 1], ["narrow", 1], ["outside", 0]]) {
+    const home = await open(who, base, null);
+    // the header names the person once the frame knows who is signed in and which pages it lists
+    await home.locator("header #user", { hasText: /\S/ }).waitFor();
+    await home.waitForTimeout(500);
+    assert.equal(await home.locator("header [data-key='wiki/main']").count(), listed, who);
+  }
+});
+
+test("an earlier version shows its values and a band, or says that it is not visible", async () => {
+  const list = await (await people.wide.request.get(`${base}/v1/objects/${ids.versions}/versions`)).json();
+  const first = list[0].version;
+  const page = await open("wide", at(box, o("versions"), `&v=${first}`));
+  await page.getByText(`State of version ${first}`).waitFor();
+  assert.match(await page.locator(".wiki-object").textContent(), /First subject/);
+  assert.ok(page.url().endsWith(`&v=${first}`));
+  const other = await open("narrow", at(box, o("versions"), `&v=${first}`), "wiki-viewer");
+  await other.getByText("This version is not visible.").waitFor();
+  assert.ok(!(await other.locator("wiki-viewer").textContent()).includes("First subject"));
+});
+
+test("steps, Back and a new tab lead to the same node; a lasting address opens the object", async () => {
+  const page = await open("wide", at(box, "g:2026-11-02"));
+  await page.locator(".wiki-children a", { hasText: "Papaya target" }).click();
+  await heading(page, "Papaya target");
+  const shared = page.url();
+  await page.goBack(); await heading(page, "2026-11-02");
+  await page.goForward(); await heading(page, "Papaya target");
+  await heading(await open("wide", shared), "Papaya target");
+  await heading(await open("wide", at("_id", o("target"))), "Papaya target");
+});
+
+test("a folder with more than 1000 entries is listed whole, or says that it is shortened", async () => {
+  // the kernel takes some milliseconds for each entry
+  const page = await open("wide", at(box, "g:2026-11-04"), "wiki-viewer h2", 60_000);
+  await page.locator(".wiki-children li").nth(1003).waitFor();
+  const shown = await page.locator(".wiki-children li").count();
+  assert.ok(shown === 1005 || await page.getByText("Shortened, further entries not shown.").isVisible(), String(shown));
+});
+
+test("search: from three characters, with icon, name, type and marked passage; pages without doubles", async () => {
+  const page = await open("wide", at(box, o("target")));
+  await field(page).pressSequentially("ki", { delay: 20 });
+  await page.waitForTimeout(400);
+  assert.ok(!page.asked.some((r) => r.includes("/v1/search")));
+  await field(page).pressSequentially("w");
+  await count(page, "26 hits");
+  assert.equal(await hits(page).count(), 20);
+  const first = hits(page).first();
+  assert.match(await first.textContent(), /Kiwano.*sample:Mail/s);
+  assert.equal(await first.locator("mark").first().textContent(), "Kiwano");
+  await page.waitForFunction((v) => [...document.querySelectorAll(".wiki-hit-list a")].every((a) => a.getAttribute("href").includes(v)), `a=${box}`);
+  await page.getByRole("button", { name: "More hits" }).click();
+  await hits(page).nth(25).waitFor();
+  const targets = await page.locator(".wiki-hit-list a").evaluateAll((l) => l.map((a) => a.getAttribute("href")));
+  assert.equal(new Set(targets).size, 26);
+  assert.equal(await page.getByRole("button", { name: "More hits" }).count(), 0);
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("href")), targets[20]);
+  assert.deepEqual(page.failed, []);
+});
+
+test("search: a word only in a type without a default view; nothing of what may not be read", async () => {
+  const page = await open("wide", at(box, o("target")));
+  await field(page).fill("tamarillo");
+  await count(page, "No hits");
+  await page.getByRole("button", { name: "Search all types" }).click();
+  await count(page, "1 hit (in all types)");
+  assert.equal(await hits(page).first().locator(".wiki-icon:not(.wiki-icon-none)").count(), 0);
+  await hits(page).first().locator("a").click();
+  await heading(page, "Notebook");
+  // the view shown has no such object: its lasting address, where its text can be opened
+  assert.match(page.url(), /&a=_id&/);
+  await page.locator(".wiki-children button", { hasText: "plain" }).waitFor();
+  const other = await open("narrow", at(box, "", "&q=kiwano"), ".wiki-hits");
+  await count(other, "25 hits");
+  await field(other).fill("kiwano secret");
+  await count(other, "No hits");
+});
+
+test("search in the address: one entry in the history, Back, Escape, a new tab", async () => {
+  const page = await open("wide", at(box, o("target")));
+  const before = await page.evaluate(() => history.length);
+  await field(page).pressSequentially("kiwano note", { delay: 200 });
+  await count(page, "25 hits");
+  assert.equal(await page.evaluate(() => history.length), before + 1);
+  assert.match(page.url(), /&q=kiwano(%20|\+| )note/);
+  const same = await open("wide", page.url(), ".wiki-hits");
+  await count(same, "25 hits");
+  await hits(page).first().locator("a").click();
+  await heading(page, "Kiwano note");
+  await page.goBack(); await count(page, "25 hits");
+  await page.goBack(); await heading(page, "Papaya target");
+  assert.ok(!page.url().includes("q="));
+  await field(page).fill("kiwano"); await count(page, "26 hits");
+  await field(page).press("Escape");
+  await heading(page, "Papaya target");
+  assert.ok(!page.url().includes("q="));
+  const all = await open("wide", at(box, "", "&q=tamarillo&all=1"), ".wiki-hits");
+  await count(all, "1 hit (in all types)");
+});
+
+test("default view: icon, name and type in the first line; description, further type and views below it", async () => {
+  const page = await open("wide", at(box, o("both")));
+  const head = page.locator(".wiki-object-head > button").first();
+  assert.equal(await head.locator(".wiki-icon:not(.wiki-icon-none)").count(), 1);
+  assert.match(await head.textContent(), /Lucuma both.*sample:Mail/s);
+  assert.match(await page.locator(".wiki-object-head").textContent(), /sample:Document/);
+  assert.equal(await head.locator("button, a").count(), 0);
+  if (await head.getAttribute("aria-expanded") === "false") await head.click();
+  const body = page.locator(".wiki-object-body");
+  assert.equal(await body.locator(".wiki-description strong").textContent(), "ada@example.org");
+  assert.equal(await body.locator(".wiki-description a").count(), 0);
+  assert.equal(await body.getByRole("link", { name: "Mails by recipient" }).count() + await body.getByRole("link", { name: "Mailbox" }).count() > 0, true);
+  const none = await open("wide", at("_id", o("plain")));
+  await heading(none, "Notebook");
+  assert.equal(await none.locator(".wiki-object .wiki-icon:not(.wiki-icon-none)").count(), 0);
+  assert.deepEqual([page.failed, none.failed], [[], []]);
+});
+
+test("icons are masks in the colour of the text, light and dark, and never fetched as data", async () => {
+  for (const colorScheme of ["light", "dark"]) {
+    const page = await open("wide", at(box, "", "&q=kiwano"), ".wiki-hits");
+    await page.emulateMedia({ colorScheme });
+    await count(page, "26 hits");
+    const icon = page.locator(".wiki-hit-list .wiki-icon").first();
+    const css = await icon.evaluate((e) => { const s = getComputedStyle(e); return { mask: s.maskImage || s.webkitMaskImage, back: s.backgroundColor, text: s.color, hidden: e.getAttribute("aria-hidden"), width: e.getBoundingClientRect().width }; });
+    assert.match(css.mask, /\/v1\/ui\/modules\/sample\/icons\/mail\.svg/);
+    assert.equal(css.back, css.text); assert.equal(css.hidden, "true"); assert.ok(css.width > 8);
+    assert.equal(await page.locator("wiki-viewer").locator("svg, img, object, iframe, use").count(), 0);
+  }
+});
+
+test("keyboard and screen reader: the search and the object view without a mouse", async () => {
+  const page = await open("wide", at(box, o("target")));
+  assert.equal(await page.evaluate(() => document.activeElement?.tagName), "H2");
+  await field(page).focus();
+  await page.keyboard.type("kiwano", { delay: 30 });
+  await count(page, "26 hits");
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("type")), "search");
+  const tree = await page.locator("wiki-viewer").ariaSnapshot();
+  assert.match(tree, /search "Search the wiki"/);
+  assert.match(tree, /status: 26 hits/);
+  // the breadcrumbs of the node the search was started at stand between the field and the hits
+  const crumbs = await page.locator(".wiki-crumbs a").count();
+  for (let i = 0; i <= crumbs; i++) await page.keyboard.press("Tab");
+  assert.equal(await page.evaluate(() => document.activeElement?.closest(".wiki-hit-list li") === document.querySelector(".wiki-hit-list li") && !!document.activeElement.closest(".wiki-hit-list")), true);
+  await page.keyboard.press("Enter");
+  await heading(page, "Kiwano note");
+  await page.waitForFunction(() => document.activeElement?.tagName === "H2");
+  await page.keyboard.press("Tab");
+  // open or folded is remembered per person: the key turns it round, whatever it was
+  const open_ = () => page.locator(".wiki-object-head > button").first().getAttribute("aria-expanded");
+  const was = await open_();
+  await page.keyboard.press("Enter");
+  assert.equal(await open_(), was === "true" ? "false" : "true");
+  await field(page).focus(); await page.keyboard.type("kiwano"); await count(page, "26 hits");
+  await page.keyboard.press("Escape");
+  assert.equal(await field(page).inputValue(), "");
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("type")), "search");
+  await page.keyboard.press("Escape");
+  assert.notEqual(await page.evaluate(() => document.activeElement?.getAttribute("type")), "search");
+});

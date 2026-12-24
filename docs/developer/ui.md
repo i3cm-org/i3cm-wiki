@@ -95,7 +95,8 @@ read, whatever view is shown ([decision 0021](../decisions/0021-one-search-over-
   kernel as typed: `invoice may`, `"exact phrase"`, `-without`, `a or b`.
 - **Hits** stand in place of the node, best first: icon, name and type from the object's default view,
   and the passage with the matches marked. A hit leads to its node in the view shown if it is there,
-  else to its lasting address. "More hits" adds the next 20; an object listed already is not listed
+  else to its lasting address. `locate` answers with a chain of only the object itself for an object the
+  view does not show; the page takes such a chain only for an object of the view's entry type. "More hits" adds the next 20; an object listed already is not listed
   again.
 - **Count and notes.** A line above the hits gives their number. Notes say when the index is still
   being built or a language setting is missing, so that few hits do not read as "nothing there".

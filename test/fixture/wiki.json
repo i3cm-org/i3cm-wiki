@@ -1,0 +1,242 @@
+{
+ "about": "Data of the browser tests, loaded by load.mjs over the public API into an empty tenant. It needs the kernel's test module sample and this module, both active. {{ref}} in a text stands for the id of that object, {{n}} for the number of a repeated object.",
+ "rooms": [
+  {
+   "ref": "shared",
+   "name": "Shared"
+  },
+  {
+   "ref": "private",
+   "name": "Private"
+  }
+ ],
+ "persons": [
+  {
+   "ref": "wide",
+   "login": "wide",
+   "lastName": "Wide",
+   "firstName": "Wilma",
+   "assign": [
+    {
+     "profile": "wiki:reader"
+    },
+    {
+     "profile": "base:admin"
+    }
+   ]
+  },
+  {
+   "ref": "narrow",
+   "login": "narrow",
+   "lastName": "Narrow",
+   "firstName": "Nora",
+   "assign": [
+    {
+     "profile": "wiki:reader"
+    },
+    {
+     "profile": "base:reader",
+     "room": "shared"
+    }
+   ]
+  },
+  {
+   "ref": "outside",
+   "login": "outside",
+   "lastName": "Outside",
+   "firstName": "Otto",
+   "assign": [
+    {
+     "profile": "base:reader",
+     "room": "shared"
+    }
+   ]
+  }
+ ],
+ "objects": [
+  {
+   "ref": "target",
+   "room": "shared",
+   "types": {
+    "sample:Mail": {
+     "receivedAt": "2026-11-02T09:00:00Z",
+     "sender": "ada@example.org",
+     "subject": "Papaya target"
+    }
+   }
+  },
+  {
+   "ref": "secret",
+   "room": "private",
+   "types": {
+    "sample:Mail": {
+     "receivedAt": "2026-11-02T09:00:00Z",
+     "sender": "ada@example.org",
+     "subject": "Kiwano secret"
+    }
+   }
+  },
+  {
+   "ref": "sealed",
+   "room": "private",
+   "types": {
+    "sample:Mail": {
+     "receivedAt": "2026-11-02T09:00:00Z",
+     "sender": "ada@example.org",
+     "subject": "Sealed"
+    }
+   }
+  },
+  {
+   "ref": "plan1",
+   "room": "shared",
+   "types": {
+    "sample:Mail": {
+     "receivedAt": "2026-11-02T09:00:00Z",
+     "sender": "ada@example.org",
+     "subject": "Plan"
+    }
+   }
+  },
+  {
+   "ref": "plan2",
+   "room": "shared",
+   "types": {
+    "sample:Mail": {
+     "receivedAt": "2026-11-02T09:00:00Z",
+     "sender": "ada@example.org",
+     "subject": "Plan"
+    }
+   }
+  },
+  {
+   "ref": "pipe",
+   "room": "shared",
+   "types": {
+    "sample:Mail": {
+     "receivedAt": "2026-11-02T09:00:00Z",
+     "sender": "ada@example.org",
+     "subject": "Left | right"
+    }
+   }
+  },
+  {
+   "ref": "versions",
+   "room": "shared",
+   "types": {
+    "sample:Mail": {
+     "receivedAt": "2026-11-02T09:00:00Z",
+     "sender": "ada@example.org",
+     "subject": "First subject"
+    }
+   }
+  },
+  {
+   "ref": "page",
+   "room": "shared",
+   "types": {
+    "sample:Mail": {
+     "receivedAt": "2026-11-02T09:00:00Z",
+     "sender": "ada@example.org",
+     "subject": "Guide"
+    }
+   },
+   "texts": {
+    "sample:mail.md": "# Guide\n\nTo [[/_id/{{target}}|the target]], [[/_id/{{sealed}}|unreadable]], [[/_id/00000000-0000-4000-8000-000000000000|dead]], [Second](Second.md), [outside](https://example.org/).\n\nBy path: [[/2026-11-02/ada@example.org - Papaya target|target path]], [[/2026-11-02/ada@example.org - Plan (09:00) ~2|second plan]], [[/2026-11-02/ada@example.org - Sealed|secret path]], [[/2026-11-02/nobody|no such node]], `[[code]]`.\n\n![a picture](picture.png)\n\n## One\n\n## Two\n\n## Three\n\n## Four\n"
+   },
+   "content": {
+    "filename": "Second.md",
+    "mediaType": "text/markdown",
+    "text": "# Second file\n\nBack to [[/_id/{{target}}|the target]].\n"
+   }
+  },
+  {
+   "ref": "corpus",
+   "room": "shared",
+   "types": {
+    "sample:Mail": {
+     "receivedAt": "2026-11-02T09:00:00Z",
+     "sender": "ada@example.org",
+     "subject": "Corpus"
+    }
+   },
+   "texts": {
+    "sample:mail.md": "# Corpus\n\n<script>window.__ran = 1</script>\n\n<img src=x onerror=\"window.__ran = 1\">\n\n[bad](javascript:window.__ran=1)\n\n<svg onload=\"window.__ran = 1\"></svg>\n\n| left | right |\n|:-----|------:|\n| a | b |\n\n```js\nconst link = \"[[x]]\";\n```\n\n5. five\n6. six\n",
+    "sample:body.html": "<script>window.__ran = 1</script><p>HTML</p>"
+   },
+   "content": {
+    "filename": "drawing.svg",
+    "mediaType": "image/svg+xml",
+    "text": "<svg xmlns=\"http://www.w3.org/2000/svg\" onload=\"window.__ran = 1\"/>"
+   }
+  },
+  {
+   "ref": "plain",
+   "room": "shared",
+   "types": {
+    "sample:Document": {
+     "title": "Notebook"
+    }
+   },
+   "texts": {
+    "sample:plain": "The word tamarillo stands only here.\n"
+   }
+  },
+  {
+   "ref": "both",
+   "room": "shared",
+   "types": {
+    "sample:Mail": {
+     "receivedAt": "2026-11-02T10:00:00Z",
+     "sender": "ada@example.org",
+     "subject": "Lucuma both"
+    },
+    "sample:Document": {
+     "title": "Lucuma paper"
+    }
+   }
+  }
+ ],
+ "repeat": [
+  {
+   "count": 25,
+   "room": "shared",
+   "types": {
+    "sample:Mail": {
+     "receivedAt": "2026-11-03T09:00:00Z",
+     "sender": "ben@example.org",
+     "subject": "Kiwano note {{n}}"
+    }
+   }
+  },
+  {
+   "count": 1005,
+   "room": "shared",
+   "types": {
+    "sample:Mail": {
+     "receivedAt": "2026-11-04T09:00:00Z",
+     "sender": "carla@example.org",
+     "subject": "Row {{n}}"
+    }
+   }
+  }
+ ],
+ "updates": [
+  {
+   "ref": "versions",
+   "types": {
+    "sample:Mail": {
+     "subject": "Second subject"
+    }
+   }
+  },
+  {
+   "ref": "versions",
+   "types": {
+    "sample:Mail": {
+     "subject": "Third subject"
+    }
+   }
+  }
+ ]
+}

@@ -5,7 +5,7 @@
 import * as ui from "@i3cm/ui";
 import { parseAddress, formatAddress, objectAddress, withoutSearch, PAGE_KEYS, type Address } from "./address.ts";
 import { parseView, get, frontOf, needsOlder, type FrontMatter } from "./frontmatter.ts";
-import { classify, walk, type Child } from "./links.ts";
+import { placed, classify, walk, type Child } from "./links.ts";
 import { describe, type Shown } from "./errors.ts";
 import { buildModel, defaultViews, typeInfo, showValue, type Entry, type TypeInfo, type ObjectModel } from "./object-view-model.ts";
 import { searchPath, searches, nextMarker, hitsOf, countLine, notesOf, hitTarget, WAIT, type Hit, type Note } from "./search.ts";
@@ -91,7 +91,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   #seq = 0;
   #started = false;
   #address: Address | null = null;
-  #views: { name: string; displayName?: string; builtin?: boolean }[] | null = null;
+  #views: { name: string; displayName?: string; builtin?: boolean; entry?: string }[] | null = null;
   #keys: { open: string; aspect: string } | null = null;
   /** Type descriptions as the signed-in account sees them; dropped when the context changes. */
   #typeCache = new Map<string, Promise<TypeInfo>>();
@@ -218,10 +218,17 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   }
   async #listViews() {
     if (!this.#views) {
-      const all = (await (await this.api("/v1/aspects")).json()) as { name: string; displayName?: string; builtin?: boolean }[];
+      const all = (await (await this.api("/v1/aspects")).json()) as { name: string; displayName?: string; builtin?: boolean; entry?: string }[];
       this.#views = [...all.filter((v) => !v.builtin), ...all.filter((v) => v.builtin)];
     }
     return this.#views;
+  }
+  /** Where objects stand in a view: the kernel's answer, and the type of the objects at its top. */
+  async #locate(view: string, ids: string[]) {
+    const [chains, views] = await Promise.all([
+      this.api(`/v1/aspects/${enc(view)}/locate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) }).then((r) => r.json()),
+      this.#listViews()]);
+    return { chains, entry: views.find((v) => v.name === view)?.entry };
   }
   /** The view to open without an address: the one remembered, else the first view of a module. */
   #pick(views: { name: string; builtin?: boolean }[], keys: { aspect: string }) {
@@ -631,10 +638,10 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     if (c.kind === "dead") return this.#mark(a, null);
     if (c.kind === "id") {
       try {
-        const r = await (await this.api(`/v1/aspects/${enc(ad.a)}/locate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [c.id] }) })).json();
+        const { chains, entry } = await this.#locate(ad.a, [c.id]);
         if (seq !== this.#seq) return;
-        const chain = r?.[c.id];
-        if (Array.isArray(chain) && chain.length) return this.go({ a: ad.a, n: chain[chain.length - 1].node, v: null, q: "" });
+        const node = placed(chains?.[c.id], entry);
+        if (node) return this.go({ a: ad.a, n: node, v: null, q: "" });
       } catch { /* the view `_id` below */ }
       if (seq !== this.#seq) return;
       return this.go({ a: "_id", n: `o:${c.id}`, v: null, q: "" });
@@ -855,9 +862,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     });
     if (hits.length && view && view !== "_id") {
       const searched = this.#searched;
-      this.api(`/v1/aspects/${enc(view)}/locate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: hits.map((x) => x.id) }) })
-        .then((r) => r.json())
-        .then((chains) => { if (searched === this.#searched) hits.forEach((x, i) => this.#lead(links[i], hitTarget(x.id, view, chains))); })
+      this.#locate(view, hits.map((x) => x.id))
+        .then(({ chains, entry }) => { if (searched === this.#searched) hits.forEach((x, i) => this.#lead(links[i], hitTarget(x.id, view, chains, entry))); })
         .catch(() => { /* the lasting address stays */ });
     }
     return links;

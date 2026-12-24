@@ -1,5 +1,6 @@
 // The search of the page: the request of GET /v1/search and what its answer shows. Pure functions.
 import type { Address } from "./address.ts";
+import { placed } from "./links.ts";
 import { entryOf } from "./object-view-model.ts";
 
 /** Hits per page; characters from which typing searches; the wait after the last key, in ms. */
@@ -91,11 +92,10 @@ export function notesOf(body: unknown): Note[] {
 }
 
 /**
- * Where a hit leads: the node at the end of its chain in the view shown (from `locate`), else the
- * lasting address of the object.
+ * Where a hit leads: its node in the view shown (from `locate`; `entry` is the view's entry type),
+ * else the lasting address of the object.
  */
-export function hitTarget(id: string, view: string, chains: unknown): Address {
-  const chain = view && view !== "_id" ? (chains as Record<string, unknown> | null)?.[id] : null;
-  const node = Array.isArray(chain) && chain.length ? chain[chain.length - 1]?.node : null;
-  return typeof node === "string" && node ? { a: view, n: node, v: null, q: "" } : { a: "_id", n: `o:${id.toLowerCase()}`, v: null, q: "" };
+export function hitTarget(id: string, view: string, chains: unknown, entry?: string): Address {
+  const node = view && view !== "_id" ? placed((chains as Record<string, unknown> | null)?.[id], entry) : null;
+  return node ? { a: view, n: node, v: null, q: "" } : { a: "_id", n: `o:${id.toLowerCase()}`, v: null, q: "" };
 }

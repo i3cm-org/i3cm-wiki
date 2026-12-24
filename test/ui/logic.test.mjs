@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseAddress, formatAddress, objectAddress } from "../../i3cm/ui/address.ts";
 import { parseView, parseFrontMatter, get } from "../../i3cm/ui/frontmatter.ts";
-import { classify, walk, named } from "../../i3cm/ui/links.ts";
+import { kindsOf, classify, walk, named } from "../../i3cm/ui/links.ts";
 import { describe } from "../../i3cm/ui/errors.ts";
 import { buildModel, defaultViews, iconPath, typeInfo, showValue } from "../../i3cm/ui/object-view-model.ts";
 import { searchPath, searches, nextMarker, snippetParts, hitsOf, countLine, notesOf, hitTarget } from "../../i3cm/ui/search.ts";
@@ -204,11 +204,15 @@ test("search: the count, what the answer warns about, where a hit leads", () => 
   assert.deepEqual(hitTarget("AB", "docs", { AB: [{ node: "g:1" }, { node: "o:ab" }] }), { a: "docs", n: "o:ab", v: null, q: "" });
   for (const [view, chains] of [["docs", { AB: null }], ["docs", null], ["", { AB: [{ node: "x" }] }], ["_id", { AB: [{ node: "x" }] }]])
     assert.deepEqual(hitTarget("AB", view, chains), lasting);
-  // the kernel also answers for an object the view does not show: alone, and not of the entry type
-  const alone = (type) => ({ AB: [{ node: "o:ab", type }] });
-  assert.deepEqual(hitTarget("AB", "docs", alone("x:Note"), "x:Page"), lasting);
-  for (const [chains, entry] of [[alone("x:Page"), "x:Page"], [alone("x:Note"), undefined], [alone(undefined), "x:Page"], [{ AB: [{ node: "g:1" }, { node: "o:ab", type: "x:Note" }] }, "x:Page"]])
-    assert.equal(hitTarget("AB", "docs", chains, entry).a, "docs");
+  // the kernel also answers for an object the view does not show: alone, and of no type that stands at its top
+  const alone = (type) => ({ AB: [{ node: "o:ab", type }] }), below = [{ node: "g:1" }, { node: "o:ab", type: "x:Note" }];
+  const kinds = kindsOf("x:Page", [{ type: "x:Essay", extends: "x:Article" }, { type: "x:Article", extends: "x:Page" }, { type: "x:Note", extends: null }, null]);
+  assert.deepEqual([...kinds].sort(), ["x:Article", "x:Essay", "x:Page"]);
+  assert.deepEqual([...kindsOf("x:Page", null)], ["x:Page"]);
+  assert.deepEqual(hitTarget("AB", "docs", alone("x:Note"), kinds, ["x:Note"]), lasting);
+  for (const [what, ...given] of [["entry type", alone("x:Page"), kinds], ["a type below it", alone("x:Essay"), kinds],
+    ["one of several types", alone("x:Note"), kinds, ["x:Note", "x:Page"]], ["under a folder", { AB: below }, kinds], ["view without entry type", alone("x:Note"), null], ["no type named", alone(undefined), kinds]])
+    assert.equal(hitTarget("AB", "docs", ...given).a, "docs", what);
 });
 
 test("errors of the search are shown in place of the hits", () => {

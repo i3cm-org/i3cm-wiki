@@ -53,16 +53,31 @@ export function named(c: Child, segment: string): boolean {
   return n(c.name) === segment || (c.fallbackName != null && n(c.fallbackName) === segment);
 }
 
+/** The entry type of a view with every type that descends from it, from the list of types. */
+export function kindsOf(entry: string, list: unknown): Set<string> {
+  const kinds = new Set([entry]);
+  const types = (Array.isArray(list) ? list : []) as { type?: string; extends?: string | null }[];
+  // the list has no order: pass over it until nothing is added
+  for (let n = 0; n !== kinds.size;) {
+    n = kinds.size;
+    for (const x of types) if (x?.type && x.extends && kinds.has(x.extends)) kinds.add(x.type);
+  }
+  return kinds;
+}
+
 /**
  * The node an object has in a view, from its chain of nodes (`locate`); null when it has none there.
  * The kernel also answers for an object the view does not show, with a chain of only the object
- * itself. At the top of a view stand objects of its entry type alone, so another type gives it away.
+ * itself. Alone at the top of a view stand objects of its entry type or of a type below it
+ * (`kinds`), so an object without such a type gives it away. `types`: the types known of the object
+ * besides the one the chain names. Without `kinds` every chain counts.
  */
-export function placed(chain: unknown, entry?: string): string | null {
+export function placed(chain: unknown, kinds: Set<string> | null = null, types: string[] = []): string | null {
   if (!Array.isArray(chain) || !chain.length) return null;
   const { node, type } = (chain[chain.length - 1] ?? {}) as { node?: unknown; type?: unknown };
   if (typeof node !== "string" || !node) return null;
-  return chain.length === 1 && entry && type && type !== entry ? null : node;
+  if (chain.length > 1 || !kinds || typeof type !== "string" || !type) return node;
+  return [type, ...types].some((x) => kinds.has(x)) ? node : null;
 }
 
 /**

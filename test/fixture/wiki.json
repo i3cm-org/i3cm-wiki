@@ -142,7 +142,7 @@
     }
    },
    "texts": {
-    "sample:mail.md": "# Guide\n\nTo [[/_id/{{target}}|the target]], [[/_id/{{sealed}}|unreadable]], [[/_id/00000000-0000-4000-8000-000000000000|dead]], [Second](Second.md), [outside](https://example.org/).\n\nBy path: [[/2026-11-02/ada@example.org - Papaya target|target path]], [[/2026-11-02/ada@example.org - Plan (09:00) ~2|second plan]], [[/2026-11-02/ada@example.org - Sealed|secret path]], [[/2026-11-02/nobody|no such node]], `[[code]]`.\n\n![a picture](picture.png)\n\n## One\n\n## Two\n\n## Three\n\n## Four\n"
+    "sample:mail.md": "# Guide\n\nTo [[/_id/{{target}}|the target]], [[/_id/{{sealed}}|unreadable]], [[/_id/00000000-0000-4000-8000-000000000000|dead]], [[/_id/{{plain}}|not in this view]], [Second](Second.md), [outside](https://example.org/).\n\nBy path: [[/2026-11-02/ada@example.org - Papaya target|target path]], [[/2026-11-02/ada@example.org - Plan (09:00) ~2|second plan]], [[/2026-11-02/ada@example.org - Sealed|secret path]], [[/2026-11-02/nobody|no such node]], `[[code]]`.\n\n![a picture](picture.png)\n\n## One\n\n## Two\n\n## Three\n\n## Four\n"
    },
    "content": {
     "filename": "Second.md",
@@ -161,7 +161,7 @@
     }
    },
    "texts": {
-    "sample:mail.md": "# Corpus\n\n<script>window.__ran = 1</script>\n\n<img src=x onerror=\"window.__ran = 1\">\n\n[bad](javascript:window.__ran=1)\n\n<svg onload=\"window.__ran = 1\"></svg>\n\n| left | right |\n|:-----|------:|\n| a | b |\n\n```js\nconst link = \"[[x]]\";\n```\n\n5. five\n6. six\n",
+    "sample:mail.md": "# Corpus\n\n<script>window.__ran = 1</script>\n\n<img src=x onerror=\"window.__ran = 1\">\n\n[bad](javascript:window.__ran=1)\n\n<svg onload=\"window.__ran = 1\"></svg>\n\n![a drawing](picture.png)\n\n| left | right |\n|:-----|------:|\n| a | b |\n\n```js\nconst link = \"[[x]]\";\n```\n\n5. five\n6. six\n",
     "sample:body.html": "<script>window.__ran = 1</script><p>HTML</p>"
    },
    "content": {

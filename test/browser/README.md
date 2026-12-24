@@ -11,7 +11,8 @@ are not part of CI, which has no instance; run them before a release.
   single-user installation;
 - the kernel's test module `sample` (`tests/modules/sample` in the kernel's repository) and this
   module, packed with the kernel's `pack.mjs` and installed;
-- a new, empty tenant with the module `wiki` activated, and a token of its administrator;
+- a new, empty tenant with both modules active (`sample` is mandatory and active by itself; activate
+  `wiki`), and a token of its administrator;
 - `playwright-core` and a Chromium.
 
 **Load the data, once per tenant.** [`../fixture/wiki.json`](../fixture/wiki.json) names rooms, people,
@@ -35,6 +36,11 @@ I3CM_IDS=$PWD/ids.json I3CM_PLAYWRIGHT=/path/to/node_modules/playwright-core \
 Each run signs the three people in through new invitations; the kernel takes ten a minute and keeps
 twenty devices per person, so use a new tenant after some twenty runs.
 
-**Not covered:** the page in a person's own screen reader (the tests read the accessibility tree),
-other browsers than Chromium, and the errors a healthy instance does not give (they are tested without
-a browser in [`../ui/`](../ui/)).
+**Not covered:**
+
+- a person's own screen reader (the tests read the accessibility tree) and browsers other than Chromium;
+- errors a healthy instance does not give (tested without a browser in [`../ui/`](../ui/)), and a listing
+  shortened after 5,000 entries (not tested at all);
+- the frame's version list, the versions button by keyboard, a hidden object, an object renamed after
+  its address was shared;
+- relative links with `../`, and a node and a Markdown file of the same name (tested without a browser).

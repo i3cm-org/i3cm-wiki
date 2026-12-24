@@ -27,8 +27,9 @@ async function signIn(ref) {
 async function open(who, url, ready = "wiki-viewer h2", timeout = 10_000) {
   const page = await people[who].newPage();
   page.setDefaultTimeout(timeout);
-  page.asked = []; page.failed = []; page.errors = [];
+  page.asked = []; page.failed = []; page.errors = []; page.icons = [];
   page.on("request", (r) => page.asked.push(`${r.method()} ${r.url().replace(base, "")}`));
+  page.on("request", (r) => { if (r.url().includes("/icons/")) page.icons.push(r.resourceType()); });
   page.on("response", (r) => { if (r.status() >= 400 && r.url().includes("/v1/")) page.failed.push(`${r.status()} ${r.url().replace(base, "")}`); });
   page.on("pageerror", (e) => page.errors.push(e.message));
   await page.goto(url);
@@ -49,7 +50,8 @@ after(() => browser?.close());
 test("an object, a folder and the root of a view each show their page without a failed request", async () => {
   const page = await open("wide", at(box, o("page")));
   await page.locator(".wiki-text h1", { hasText: "Guide" }).waitFor();
-  assert.equal(await page.locator(".wiki-object-head > button[aria-expanded]").count(), 1);
+  assert.equal(await page.locator(".wiki-object-head > button[aria-expanded='false']").count(), 1);
+  assert.equal(await page.locator(".wiki-object-body").isVisible(), false);
   assert.deepEqual([page.failed, page.errors], [[], []]);
   const folder = await open("wide", at(box, "g:2026-11-02"));
   await folder.locator(".wiki-children a", { hasText: "Papaya target" }).waitFor();
@@ -78,6 +80,22 @@ test("links: by path with an address of their own, dead and unreadable alike, by
     await text.getByText("the target", { exact: true }).click();
     await heading(page, "Papaya target");
     assert.ok(page.url().endsWith(`&a=${box}&n=${o("target")}`));
+    // an object of another type does not stand in this view: its lasting address, with its files
+    await page.goBack();
+    await page.locator(".wiki-text").getByText("not in this view", { exact: true }).click();
+    await heading(page, "Notebook");
+    assert.ok(page.url().endsWith(`&a=_id&n=${o("plain")}`));
+    await page.locator(".wiki-children button", { hasText: "plain" }).waitFor();
+    // not there and not readable, by id: the same page
+    const said = [];
+    for (const name of ["unreadable", "dead"]) {
+      if (name === "unreadable" && readable) continue;
+      const lost = await open(who, at(box, o("page")), ".wiki-text h1");
+      await lost.locator(".wiki-text").getByText(name, { exact: true }).click();
+      await lost.getByText("Not found.").waitFor();
+      said.push(await lost.locator(".wiki-main").textContent());
+    }
+    assert.equal(new Set(said).size, 1);
   }
 });
 
@@ -100,14 +118,18 @@ test("files are downloaded, never opened as a page; Markdown files of a node sta
   assert.equal(files(), 2);
 });
 
-test("hostile text runs nothing, brings no forbidden element and fetches nothing", async () => {
+test("hostile text runs nothing, brings no forbidden element and asks no other server", async () => {
   for (const view of [box, "_type"]) {
     const page = await open("wide", at(view, o("corpus")));
     await page.locator(".wiki-text table").waitFor();
+    assert.match(await page.locator(".wiki-text").first().textContent(), /a drawing/);
     await page.waitForTimeout(300);
     assert.equal(await page.evaluate(() => window.__ran), undefined);
     assert.equal(await page.locator(".wiki-text").first().locator("script, img, svg, iframe, object, [onerror], [onload], a[href^='javascript']").count(), 0);
-    assert.ok(!page.asked.some((r) => /\/(x|picture\.png)$/.test(r)), page.asked.join("\n"));
+    // raw HTML asks for nothing; for a Markdown image the renderer makes the browser ask the frame itself, no one else
+    assert.ok(!page.asked.some((r) => /\/x$/.test(r)), page.asked.join("\n"));
+    assert.deepEqual(page.asked.filter((r) => r.includes("picture.png") && r !== "GET /picture.png"), []);
+    assert.deepEqual(page.asked.filter((r) => /^\w+ https?:/.test(r)), []);
     assert.equal(await page.locator(".wiki-text ol").getAttribute("start"), "5");
     assert.match(await page.locator(".wiki-text pre code").textContent(), /\[\[x\]\]/);
   }
@@ -126,7 +148,7 @@ test("what a person may not read does not exist; the page is listed only for rea
   }
 });
 
-test("an earlier version shows its values and a band, or says that it is not visible", async () => {
+test("an earlier version shows its values and a band; without the right to earlier versions it is not visible", async () => {
   const list = await (await people.wide.request.get(`${base}/v1/objects/${ids.versions}/versions`)).json();
   const first = list[0].version;
   const page = await open("wide", at(box, o("versions"), `&v=${first}`));
@@ -149,15 +171,15 @@ test("steps, Back and a new tab lead to the same node; a lasting address opens t
   await heading(await open("wide", at("_id", o("target"))), "Papaya target");
 });
 
-test("a folder with more than 1000 entries is listed whole, or says that it is shortened", async () => {
+test("a folder with more than 1000 entries is listed whole, over several pages of the listing", async () => {
   // the kernel takes some milliseconds for each entry
   const page = await open("wide", at(box, "g:2026-11-04"), "wiki-viewer h2", 60_000);
   await page.locator(".wiki-children li").nth(1003).waitFor();
-  const shown = await page.locator(".wiki-children li").count();
-  assert.ok(shown === 1005 || await page.getByText("Shortened, further entries not shown.").isVisible(), String(shown));
+  assert.equal(await page.locator(".wiki-children li").count(), 1005);
+  assert.equal(page.asked.filter((r) => r.includes("/children?node=g")).length, 2);
 });
 
-test("search: from three characters, with icon, name, type and marked passage; pages without doubles", async () => {
+test("search: from three characters, with name, type and marked passage; pages without doubles", async () => {
   const page = await open("wide", at(box, o("target")));
   await field(page).pressSequentially("ki", { delay: 20 });
   await page.waitForTimeout(400);
@@ -182,9 +204,14 @@ test("search: a word only in a type without a default view; nothing of what may 
   const page = await open("wide", at(box, o("target")));
   await field(page).fill("tamarillo");
   await count(page, "No hits");
+  const located = page.waitForResponse((r) => r.url().endsWith("/locate"));
   await page.getByRole("button", { name: "Search all types" }).click();
+  // the answer that names a place in the view must be there before the click
+  await located;
   await count(page, "1 hit (in all types)");
+  await page.waitForTimeout(300);
   assert.equal(await hits(page).first().locator(".wiki-icon:not(.wiki-icon-none)").count(), 0);
+  assert.equal(await hits(page).first().locator("a").getAttribute("href"), `#p=wiki/main&a=_id&n=${o("plain")}`);
   await hits(page).first().locator("a").click();
   await heading(page, "Notebook");
   // the view shown has no such object: its lasting address, where its text can be opened
@@ -236,17 +263,23 @@ test("default view: icon, name and type in the first line; description, further 
   assert.deepEqual([page.failed, none.failed], [[], []]);
 });
 
-test("icons are masks in the colour of the text, light and dark, and never fetched as data", async () => {
+test("icons are masks in the colour of the text, light and dark, and never fetched by script", async () => {
+  const colours = new Set();
   for (const colorScheme of ["light", "dark"]) {
     const page = await open("wide", at(box, "", "&q=kiwano"), ".wiki-hits");
+    // the frame reads the scheme when it starts
     await page.emulateMedia({ colorScheme });
+    await page.reload();
     await count(page, "26 hits");
     const icon = page.locator(".wiki-hit-list .wiki-icon").first();
     const css = await icon.evaluate((e) => { const s = getComputedStyle(e); return { mask: s.maskImage || s.webkitMaskImage, back: s.backgroundColor, text: s.color, hidden: e.getAttribute("aria-hidden"), width: e.getBoundingClientRect().width }; });
     assert.match(css.mask, /\/v1\/ui\/modules\/sample\/icons\/mail\.svg/);
     assert.equal(css.back, css.text); assert.equal(css.hidden, "true"); assert.ok(css.width > 8);
+    colours.add(css.text);
+    assert.ok(page.icons.length > 0 && page.icons.every((kind) => kind === "image"), page.icons.join());
     assert.equal(await page.locator("wiki-viewer").locator("svg, img, object, iframe, use").count(), 0);
   }
+  assert.equal(colours.size, 2, "the frame has two schemes, and the icon follows");
 });
 
 test("keyboard and screen reader: the search and the object view without a mouse", async () => {

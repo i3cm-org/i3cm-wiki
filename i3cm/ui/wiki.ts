@@ -5,7 +5,7 @@
 import * as ui from "@i3cm/ui";
 import { parseAddress, formatAddress, objectAddress, withoutSearch, PAGE_KEYS, type Address } from "./address.ts";
 import { parseView, get, frontOf, needsOlder, type FrontMatter } from "./frontmatter.ts";
-import { placed, classify, walk, type Child } from "./links.ts";
+import { kindsOf, placed, classify, walk, type Child } from "./links.ts";
 import { describe, type Shown } from "./errors.ts";
 import { buildModel, defaultViews, typeInfo, showValue, type Entry, type TypeInfo, type ObjectModel } from "./object-view-model.ts";
 import { searchPath, searches, nextMarker, hitsOf, countLine, notesOf, hitTarget, WAIT, type Hit, type Note } from "./search.ts";
@@ -218,17 +218,29 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   }
   async #listViews() {
     if (!this.#views) {
+      const api = this.api;
       const all = (await (await this.api("/v1/aspects")).json()) as { name: string; displayName?: string; builtin?: boolean; entry?: string }[];
-      this.#views = [...all.filter((v) => !v.builtin), ...all.filter((v) => v.builtin)];
+      const views = [...all.filter((v) => !v.builtin), ...all.filter((v) => v.builtin)];
+      // an answer to an earlier sign-in is not kept for the present one
+      if (api !== this.api) return views;
+      this.#views = views;
     }
     return this.#views;
   }
-  /** Where objects stand in a view: the kernel's answer, and the type of the objects at its top. */
-  async #locate(view: string, ids: string[]) {
+  /**
+   * Where objects stand in a view: the kernel's answer, and the types that stand at its top. When the
+   * views or the types cannot be had, this fails, and the caller keeps the lasting address: it always
+   * shows the object, a view that does not hold it shows an empty page.
+   */
+  async #locate(view: string, ids: string[]): Promise<{ chains: Record<string, unknown>; kinds: Set<string> | null }> {
     const [chains, views] = await Promise.all([
       this.api(`/v1/aspects/${enc(view)}/locate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) }).then((r) => r.json()),
       this.#listViews()]);
-    return { chains, entry: views.find((v) => v.name === view)?.entry };
+    const entry = views.find((v) => v.name === view)?.entry;
+    if (!entry) return { chains, kinds: null };
+    // the types are asked for only when an object of another type stands alone
+    const doubt = Object.values(chains ?? {}).some((c) => Array.isArray(c) && c.length === 1 && c[0]?.type && c[0].type !== entry);
+    return { chains, kinds: doubt ? kindsOf(entry, await (await this.api("/v1/types")).json()) : new Set([entry]) };
   }
   /** The view to open without an address: the one remembered, else the first view of a module. */
   #pick(views: { name: string; builtin?: boolean }[], keys: { aspect: string }) {
@@ -549,7 +561,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     if (renderMarkdown) try { rendered = renderMarkdown(md, { wiki: true, t }); } catch { rendered = null; }
     if (rendered) {
       content.append(rendered);
-      // images in pages come later; until then an image is its text, and nothing is fetched for it
+      // images in pages come later; until then an image is its text
       for (const img of [...content.querySelectorAll("img")]) {
         const alt = img.getAttribute("alt") || decodeSafe((img.getAttribute("src") ?? "").split(/[?#]/)[0].split("/").pop() ?? "");
         img.replaceWith(document.createTextNode(alt));
@@ -638,9 +650,9 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     if (c.kind === "dead") return this.#mark(a, null);
     if (c.kind === "id") {
       try {
-        const { chains, entry } = await this.#locate(ad.a, [c.id]);
+        const { chains, kinds } = await this.#locate(ad.a, [c.id]);
         if (seq !== this.#seq) return;
-        const node = placed(chains?.[c.id], entry);
+        const node = placed(chains?.[c.id], kinds);
         if (node) return this.go({ a: ad.a, n: node, v: null, q: "" });
       } catch { /* the view `_id` below */ }
       if (seq !== this.#seq) return;
@@ -863,7 +875,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     if (hits.length && view && view !== "_id") {
       const searched = this.#searched;
       this.#locate(view, hits.map((x) => x.id))
-        .then(({ chains, entry }) => { if (searched === this.#searched) hits.forEach((x, i) => this.#lead(links[i], hitTarget(x.id, view, chains, entry))); })
+        .then(({ chains, kinds }) => { if (searched === this.#searched) hits.forEach((x, i) => this.#lead(links[i], hitTarget(x.id, view, chains, kinds, x.types))); })
         .catch(() => { /* the lasting address stays */ });
     }
     return links;

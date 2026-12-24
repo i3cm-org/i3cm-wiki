@@ -9,7 +9,7 @@ export const HITS = 20, TYPED = 3, WAIT = 150;
 /** A text of the module by key, or the server's own words. */
 export type Note = { key: string; args?: Record<string, unknown> } | { text: string };
 export type Hit = {
-  id: string; name: string; type: string; icon: string | null;
+  id: string; name: string; type: string; types: string[]; icon: string | null;
   snippet: { text: string; mark: boolean }[];
   truncated: boolean;
 };
@@ -52,6 +52,7 @@ export function hitsOf(body: unknown): Hit[] {
       id: h.id,
       name: entry?.name || (typeof h.displayName === "string" && h.displayName.trim()) || h.id.slice(0, 8),
       type: entry?.type ?? types[0] ?? "",
+      types,
       icon: entry?.icon ?? null,
       snippet: snippetParts(h.snippet),
       truncated: h.truncated === true,
@@ -92,10 +93,10 @@ export function notesOf(body: unknown): Note[] {
 }
 
 /**
- * Where a hit leads: its node in the view shown (from `locate`; `entry` is the view's entry type),
+ * Where a hit leads: its node in the view shown (from `locate`; `kinds` and `types` as in `placed`),
  * else the lasting address of the object.
  */
-export function hitTarget(id: string, view: string, chains: unknown, entry?: string): Address {
-  const node = view && view !== "_id" ? placed((chains as Record<string, unknown> | null)?.[id], entry) : null;
+export function hitTarget(id: string, view: string, chains: unknown, kinds: Set<string> | null = null, types: string[] = []): Address {
+  const node = view && view !== "_id" ? placed((chains as Record<string, unknown> | null)?.[id], kinds, types) : null;
   return node ? { a: view, n: node, v: null, q: "" } : { a: "_id", n: `o:${id.toLowerCase()}`, v: null, q: "" };
 }

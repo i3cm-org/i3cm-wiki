@@ -9,13 +9,22 @@ Release notes of the `wiki` module, newest first.
 - A search hit, or a link to `/_id/…`, whose object does not stand in the view shown opened in that
   view all the same, as an empty page without the object's files. It now opens at its lasting address.
   The kernel's `locate` answers for such objects too, with a chain of only the object itself; the page
-  now compares its type with the entry type of the view.
+  now takes such a chain only for an object of the view's entry type or of a type below it. Parts that
+  a view shows only below their whole open at their lasting address as well.
+- A list of views asked for before another sign-in is no longer kept for the new one.
+
+**Known**
+
+- For an image with a relative path in a text the browser asks the frame's own origin for the file before
+  the page shows the alternative text; it gets nothing. Never the API, never another server. Until now
+  the documentation said that nothing is fetched.
 
 **Tests**
 
 - Tests in a real browser against a running kernel, with their own data
-  ([test/browser/](test/browser/README.md)): the search, the keyboard, the icons and the default views,
-  which 0.2.0 named as not tested yet, and the page as a whole.
+  ([test/browser/](test/browser/README.md)): the search, the keyboard and the icons, which 0.2.0 named
+  as not tested yet, the default views, links, files, hostile text, rights and earlier versions. What
+  they leave out is listed there.
 
 ## 0.2.0 (2026-12-24)
 

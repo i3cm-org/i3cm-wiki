@@ -40,11 +40,13 @@ function make(routes, api = fakeApi(routes)) {
     enter: async (q) => { input.value = q; fire(form, "submit"); await rest(); },
     key: (k) => fire(input, "keydown", { key: k }),
     press: async (name) => { const b = all().find((e) => e.localName === "button" && text(e) === name); assert.ok(b, name); document.activeElement = null; fire(b, "click"); await rest(); },
+    stand: (name) => all().find((e) => e.localName === "button" && text(e) === name).focus(),
     buttons: () => all().filter((e) => e.localName === "button").map(text),
     found: () => all().filter((e) => e.localName === "li").map(text),
     count: () => text(all().find((e) => e.getAttribute?.("role") === "status")),
     alert: () => { const a = all().find((e) => e.getAttribute?.("role") === "alert"); return a && text(a); },
     busy: () => all().find((e) => e.getAttribute?.("aria-busy"))?.getAttribute("aria-busy"),
+    running: () => !all().find((e) => e.localName === "span" && text(e) === "wiki-find-running").hidden,
     signedOut: () => out };
 }
 
@@ -110,8 +112,9 @@ test("a late answer shows nothing: after a new text, after the end, after stop",
   let give; const wait = new Promise((r) => { give = r; });
   const x = make({ [P("old")]: async () => { await wait; return ok([node(1)]); }, [P("new")]: ok([node(2)]) });
   await x.enter("old");
-  assert.equal(x.busy(), "true");
+  assert.deepEqual([x.busy(), x.running()], ["true", true]);
   await x.enter("new"); give(); await rest();
+  assert.equal(x.running(), false);
   assert.deepEqual(x.found(), ["Entry 2"]);
   for (const stop of [(y) => y.key("Escape"), (y) => y.s.stop()]) {
     let go; const later = new Promise((r) => { go = r; });
@@ -153,6 +156,32 @@ test("a button never mixes two searches: it goes with the next one, and a waitin
   const y = make({ [P("aa")]: ok([node(1)], "o:1"), [P("aab")]: ok([node(3)]) });
   await y.enter("aa"); y.type("aab"); await y.press("wiki-find-more");
   assert.deepEqual([y.api.calls.length, y.found(), text(document.activeElement)], [2, ["Entry 3"], "Entry 3"]);
+});
+
+test("each search starts afresh: finds shared with the last one, the wait from the last key, a text that failed", { skip }, async () => {
+  const x = make({ [P("aa")]: ok([node(1), node(2)]), [P("aab")]: ok([node(2)]) });
+  await x.enter("aa"); await x.enter("aab");
+  assert.deepEqual([x.found(), x.count()], [["Entry 2"], "wiki-find-count:1"]);
+  x.type("aa"); x.type("aab"); await pause(200); await rest();
+  assert.equal(x.api.calls.length, 2, "the text just asked is not asked again");
+
+  const y = make({ [P("pla")]: ok([node(1)]) });
+  y.type("pl"); await pause(100); y.type("pla"); await pause(100);
+  assert.equal(y.api.calls.length, 0, "each key starts the wait again");
+  await pause(100); await rest();
+  assert.deepEqual(y.api.calls.map((c) => `GET ${c.path}`), [P("pla")]);
+
+  let fail = true;
+  const z = make({ [P("bb")]: () => (fail ? { status: 503, body: { error_id: "search.unavailable" } } : ok([node(1)])) });
+  await z.enter("bb"); fail = false;
+  z.type("b"); z.type("bb"); await pause(200); await rest();
+  assert.deepEqual([z.found(), z.alert()], [["Entry 1"], undefined]);
+});
+
+test("whoever stands on the button when a search starts goes along with it", { skip }, async () => {
+  const x = make({ [P("aa")]: ok([node(1)], "o:1"), [P("aab")]: ok([node(3)]) });
+  await x.enter("aa"); x.type("aab"); x.stand("wiki-find-more"); await pause(200); await rest();
+  assert.deepEqual([x.found(), text(document.activeElement)], [["Entry 3"], "Entry 3"]);
 });
 
 test("errors stand in place of the finds; finds stay when a further page fails, and it goes on from there", { skip }, async () => {

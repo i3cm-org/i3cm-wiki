@@ -766,7 +766,9 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     const list = el("div", {}, el("ul", {}, entries.map(item)), kids.truncated ? el("p", { class: "wiki-muted" }, t("wiki-truncated")) : null);
     this.#find?.stop();
     const find = hasSearch(entries, kids.truncated)
-      ? childSearch({ api: this.api, t, aspect: a, node: n, list, item, shown, signedOut: () => this.#forget() })
+      ? childSearch({ api: this.api, t, aspect: a, node: n, list, item, signedOut: () => this.#forget(),
+        // finds carry no `pathName`: the start page is told by its name
+        shown: (k) => !!n || k.name !== "_index" })
       : null;
     this.#find = find;
     return el("section", { class: "wiki-children", "aria-label": t("wiki-children") },

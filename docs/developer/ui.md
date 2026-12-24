@@ -465,7 +465,7 @@ by key.
 **Search among the children** ([`child-search.ts`](../../i3cm/ui/child-search.ts),
 [decision 0024](../decisions/0024-a-search-of-its-own-for-long-lists.md)):
 
-- A list has the field "Search these contents" when it holds an object and either has 20 or more
+- A list has the field "Search the entries below" when it holds an object and either has 20 or more
   entries or is shortened. The kernel searches (`q` and `prefix` at the same route, 100 per page), so
   the search also reaches what the list leaves out. It finds objects only; the page says so.
 - Typing searches from two characters on, 150 ms after the last key; Enter searches at once. The finds
@@ -474,7 +474,8 @@ by key.
   request, so a page may be empty without being the last. The page goes on by itself until it has
   something new, at most 5 requests in a row; then "Go on searching" is there. A marker that comes back
   ends the search with "the search is incomplete".
-- While it runs, what was shown stays, marked `aria-busy`. The number of finds is announced
+- While it runs, what was shown stays, marked `aria-busy`, and
+  "searching …" stands next to the field. The number of finds is announced
   (`role="status"`). After "Go on searching" the focus goes to the first new find, unless the reader
   went elsewhere meanwhile. A text typed just before the click is searched instead.
 - Errors stand in place of the finds, with the words of the [search](#search); a node that is gone is

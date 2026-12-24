@@ -187,7 +187,7 @@ test("a folder with more than 1000 entries is listed whole, over several pages o
 test("a long list has a search of its own: by the start of a word, by keyboard, only what the person may read", async () => {
   for (const [who, found] of [["wide", 2], ["narrow", 1]]) {
     const page = await open(who, at(box, "g:2026-11-04"), "wiki-viewer h2", 60_000);
-    const list = page.locator(".wiki-children"), own = list.getByRole("searchbox", { name: "Search these contents" });
+    const list = page.locator(".wiki-children"), own = list.getByRole("searchbox", { name: "Search the entries below" });
     await own.focus();
     const before = page.asked.length;
     await page.keyboard.type("1004", { delay: 20 });
@@ -213,6 +213,11 @@ test("a long list has a search of its own: by the start of a word, by keyboard, 
     assert.equal(page.asked.length, asked);
     assert.deepEqual([page.failed, page.errors], [[], []]);
   }
+  // a built-in view: beyond the first 200 objects of a type
+  const types = await open("wide", at("_type", "g:sample:Mail"), "wiki-viewer h2", 60_000);
+  const all = types.locator(".wiki-children");
+  await all.getByRole("searchbox").fill("1004");
+  await all.getByRole("status").filter({ hasText: "2 found" }).waitFor();
   // a short list has none
   const short = await open("wide", at(box, "g:2026-11-02"));
   await short.locator(".wiki-children a").first().waitFor();

@@ -409,9 +409,9 @@ more rights, in their own origin.
    that. With a frame that exports no renderer, and whenever the renderer throws, text stays plain
    text.
 2. Files are never opened as a page in the reader's origin, see [Files](#files).
-3. No image is shown: every `img` in the renderer's result is replaced by text, see [Body](#body). For
-   a relative path the browser has by then asked the frame's own origin for the file
-   ([decision 0014](../decisions/0014-images-as-alternative-text.md)).
+3. No image is fetched for a page: every `img` in the renderer's result is replaced by text before the
+   result enters an element of the page, see [Body](#body) and
+   [decision 0014](../decisions/0014-images-as-alternative-text.md).
 4. The icon of a default view, a file of another module, is only the mask of an empty element; an
    address outside the icon directory of a module is not used
    ([decision 0023](../decisions/0023-icons-only-as-a-mask.md)). Names, fields and passages of hits

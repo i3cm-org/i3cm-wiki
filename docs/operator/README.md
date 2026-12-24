@@ -71,8 +71,7 @@ The bounds ([decision 0010](../decisions/0010-bounded-lists-little-caching.md),
 - links are checked in advance only where text is rendered as Markdown, at most 50 per rendered
   text (the body, each Markdown file), walking the path one folder at a time (each folder is
   requested once per opened node);
-- images are not shown; for an image with a relative path the browser asks the frame's own origin for a
-  file that is not there (never the API, never another server).
+- nothing is fetched for images.
 
 The page keeps nothing across sign-ins
 ([decision 0016](../decisions/0016-caches-bound-to-the-sign-in.md)).

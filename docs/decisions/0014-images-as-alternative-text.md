@@ -33,8 +33,8 @@ browser would ask the frame for a file that is not there.
 
 ## Consequences
 
-Pages with images show text where the image would be. The browser does start a request for an `<img>`
-in the renderer's result before the page replaces it (seen in Chromium on 2026-12-24). It goes only to
-the frame's own origin, never to the API or another server, because the renderer keeps no other image,
-and its answer is not used. To avoid it the renderer must be able to leave images out, which is a
-request to the frame.
+Pages with images show text where the image would be; nothing is fetched for them. The order matters:
+the renderer's result belongs to a document of its own, in which no image loads. The browser asks for
+an image as soon as the result enters an element of the page (seen in Chromium on 2026-12-24), so the
+images are replaced before that. Version 0.2.1 and earlier replaced them after it, and the browser
+asked the frame's own origin for each image with a relative path.

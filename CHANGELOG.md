@@ -2,6 +2,14 @@
 
 Release notes of the `wiki` module, newest first.
 
+## 0.2.2 (2026-12-24)
+
+**Fixed**
+
+- Nothing is fetched for an image in a text any more. The page replaced images by their alternative text
+  only after the text had entered the page, and by then the browser had asked the frame's own origin
+  for each image with a relative path (listed under 0.2.1 as known).
+
 ## 0.2.1 (2026-12-24)
 
 **Fixed**

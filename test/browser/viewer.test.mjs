@@ -121,7 +121,7 @@ test("files are downloaded, never opened as a page; Markdown files of a node sta
   assert.equal(files(), 2);
 });
 
-test("hostile text runs nothing, brings no forbidden element and asks no other server", async () => {
+test("hostile text runs nothing, brings no forbidden element and fetches nothing", async () => {
   for (const view of [box, "_type"]) {
     const page = await open("wide", at(view, o("corpus")));
     await page.locator(".wiki-text table").waitFor();
@@ -129,9 +129,7 @@ test("hostile text runs nothing, brings no forbidden element and asks no other s
     await page.waitForTimeout(300);
     assert.equal(await page.evaluate(() => window.__ran), undefined);
     assert.equal(await page.locator(".wiki-text").first().locator("script, img, svg, iframe, object, [onerror], [onload], a[href^='javascript']").count(), 0);
-    // raw HTML asks for nothing; for a Markdown image the renderer makes the browser ask the frame itself, no one else
-    assert.ok(!page.asked.some((r) => /\/x$/.test(r)), page.asked.join("\n"));
-    assert.deepEqual(page.asked.filter((r) => r.includes("picture.png") && r !== "GET /picture.png"), []);
+    assert.ok(!page.asked.some((r) => /\/(x|picture\.png)$/.test(r)), page.asked.join("\n"));
     assert.deepEqual(page.asked.filter((r) => /^\w+ https?:/.test(r)), []);
     assert.equal(await page.locator(".wiki-text ol").getAttribute("start"), "5");
     assert.match(await page.locator(".wiki-text pre code").textContent(), /\[\[x\]\]/);

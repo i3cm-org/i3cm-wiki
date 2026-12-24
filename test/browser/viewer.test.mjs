@@ -179,9 +179,44 @@ test("steps, Back and a new tab lead to the same node; a lasting address opens t
 test("a folder with more than 1000 entries is listed whole, over several pages of the listing", async () => {
   // the kernel takes some milliseconds for each entry
   const page = await open("wide", at(box, "g:2026-11-04"), "wiki-viewer h2", 60_000);
-  await page.locator(".wiki-children li").nth(1003).waitFor();
-  assert.equal(await page.locator(".wiki-children li").count(), 1005);
+  await page.locator(".wiki-children li").nth(1004).waitFor();
+  assert.equal(await page.locator(".wiki-children li").count(), 1006);
   assert.equal(page.asked.filter((r) => r.includes("/children?node=g")).length, 2);
+});
+
+test("a long list has a search of its own: by the start of a word, by keyboard, only what the person may read", async () => {
+  for (const [who, found] of [["wide", 2], ["narrow", 1]]) {
+    const page = await open(who, at(box, "g:2026-11-04"), "wiki-viewer h2", 60_000);
+    const list = page.locator(".wiki-children"), own = list.getByRole("searchbox", { name: "Search these contents" });
+    await own.focus();
+    const before = page.asked.length;
+    await page.keyboard.type("1004", { delay: 20 });
+    await list.getByRole("status").filter({ hasText: `${found} found` }).waitFor();
+    assert.equal(await list.locator(".wiki-found li").count(), found);
+    assert.ok(await own.evaluate((e) => e === document.activeElement));
+    assert.ok(page.asked.slice(before).every((r) => /\/children\?.*&q=\d+&prefix=true/.test(r)), page.asked.slice(before).join("\n"));
+    // the start of a word finds more than one page
+    await own.fill("ro");
+    await list.getByRole("button", { name: "Go on searching" }).click();
+    await list.locator(".wiki-found li").nth(199).waitFor();
+    const names = await list.locator(".wiki-found li a").evaluateAll((all) => all.map((a) => a.getAttribute("href")));
+    assert.equal(new Set(names).size, 200);
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute("href")), names[100]);
+    // back to the list without a request, then out of the field
+    await own.focus();
+    const asked = page.asked.length;
+    await page.keyboard.press("Escape");
+    assert.equal(await own.inputValue(), "");
+    assert.equal(await list.locator(".wiki-found").isVisible(), false);
+    await page.keyboard.press("Escape");
+    assert.ok(await own.evaluate((e) => e !== document.activeElement));
+    assert.equal(page.asked.length, asked);
+    assert.deepEqual([page.failed, page.errors], [[], []]);
+  }
+  // a short list has none
+  const short = await open("wide", at(box, "g:2026-11-02"));
+  await short.locator(".wiki-children a").first().waitFor();
+  assert.equal(await short.locator(".wiki-children").getByRole("searchbox").count(), 0);
 });
 
 test("search: from three characters, with name, type and marked passage; pages without doubles", async () => {

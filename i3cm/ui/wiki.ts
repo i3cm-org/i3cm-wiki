@@ -9,6 +9,7 @@ import { kindsOf, placed, classify, walk, type Child } from "./links.ts";
 import { describe, type Shown } from "./errors.ts";
 import { buildModel, defaultViews, typeInfo, showValue, type Entry, type TypeInfo, type ObjectModel } from "./object-view-model.ts";
 import { searchPath, searches, nextMarker, hitsOf, countLine, notesOf, hitTarget, WAIT, type Hit, type Note } from "./search.ts";
+import { childSearch, hasSearch } from "./child-search.ts";
 import * as settings from "./settings.ts";
 
 type Api = (path: string, init?: RequestInit) => Promise<Response>;
@@ -119,10 +120,13 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   #abort: AbortController | null = null;
   #next: string | null = null;
   #listed = new Set<string>();
+  /** The search among the children shown; stopped when they go. */
+  #find: { stop: () => void } | null = null;
 
   /** Drops everything seen with the current sign-in. */
   #forget() {
     this.#keys = null; this.#views = null;
+    this.#stopFind();
     this.#typeCache.clear(); this.#folders.clear(); this.#names.clear(); this.#kinds.clear();
   }
 
@@ -314,6 +318,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     this.#loaded = formatAddress(pageKey, ad);
     this.#parts.alert!.replaceChildren();
     this.#folders.clear();
+    this.#stopFind();
     this.#parts.main!.replaceChildren(el("p", { class: "wiki-muted", role: "status" }, t("wiki-loading")));
     try {
       const q = (more = "") => `?node=${enc(ad.n)}${more}`;
@@ -748,16 +753,25 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   }
 
   // ---- children ------------------------------------------------------------------------------------
+  #stopFind() { this.#find?.stop(); this.#find = null; }
   #childList(kids: NodeOut[] & { truncated?: boolean }) {
-    const t = this.#t, a = this.#address!.a;
+    const t = this.#t, { a, n } = this.#address!;
+    // at the root `_index` is the start page
+    const shown = (k: NodeOut) => pathOf(k) !== "_index" || !!n;
+    const item = (k: NodeOut) => el("li", {},
+      k.file
+        ? el("button", { type: "button", onclick: () => this.#download(k) }, k.displayName || k.name || "")
+        : this.#link(k.displayName || k.name || "", { a, n: k.node, v: null, q: "" }),
+      k.type ? el("span", { class: "wiki-muted" }, ` (${k.type})`) : null);
+    const entries = kids.filter(shown);
+    const list = el("div", {}, el("ul", {}, entries.map(item)), kids.truncated ? el("p", { class: "wiki-muted" }, t("wiki-truncated")) : null);
+    this.#stopFind();
+    const find = hasSearch(entries, kids.truncated)
+      ? childSearch({ api: this.api, t, aspect: a, node: n, list, item, shown, signedOut: () => this.#forget() })
+      : null;
+    this.#find = find;
     return el("section", { class: "wiki-children", "aria-label": t("wiki-children") },
-      el("h3", {}, t("wiki-children")),
-      el("ul", {}, kids.filter((k) => pathOf(k) !== "_index" || this.#address!.n).map((k) => el("li", {},
-        k.file
-          ? el("button", { type: "button", onclick: () => this.#download(k) }, k.displayName || k.name || "")
-          : this.#link(k.displayName || k.name || "", { a, n: k.node, v: null, q: "" }),
-        k.type ? el("span", { class: "wiki-muted" }, ` (${k.type})`) : null))),
-      kids.truncated ? el("p", { class: "wiki-muted" }, t("wiki-truncated")) : null);
+      el("h3", {}, t("wiki-children")), find ? find.element : list);
   }
 
   // ---- search -----------------------------------------------------------------------------------
@@ -934,7 +948,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     if (!this.#address) this.#start();
     else if (this.#loaded !== hash) this.#load();
   }
-  disconnectedCallback() { this.#dropHits(); }
+  disconnectedCallback() { this.#dropHits(); this.#stopFind(); }
 
   // ---- errors ----------------------------------------------------------------------------------------
   #fail(e: unknown) {

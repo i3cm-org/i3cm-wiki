@@ -38,3 +38,4 @@ New records start from [the template](0000-template.md).
 | [0021](0021-one-search-over-everything.md) | One search over everything, in place of the node | accepted | |
 | [0022](0022-default-views-as-the-kernel-gives-them.md) | Default views are shown as the kernel gives them | accepted | |
 | [0023](0023-icons-only-as-a-mask.md) | Icons of other modules only as a mask | accepted | |
+| [0024](0024-a-search-of-its-own-for-long-lists.md) | A search of its own for long lists of children | accepted | |

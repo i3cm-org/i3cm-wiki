@@ -462,6 +462,26 @@ only repeats what is already there ends the loop. When the list stops at its lim
 The frame's `fetchAll` is not used here: it is for lists paged by position, and children are paged
 by key.
 
+**Search among the children** ([`child-search.ts`](../../i3cm/ui/child-search.ts),
+[decision 0024](../decisions/0024-a-search-of-its-own-for-long-lists.md)):
+
+- A list has the field "Search these contents" when it holds an object and either has 20 or more
+  entries or is shortened. The kernel searches (`q` and `prefix` at the same route, 100 per page), so
+  the search also reaches what the list leaves out. It finds objects only; the page says so.
+- Typing searches from two characters on, 150 ms after the last key; Enter searches at once. The finds
+  stand in place of the list. An empty field or Escape brings the list back without a request.
+- The header `I3cm-Next` alone tells whether there is more: the kernel reads at most 5,000 nodes per
+  request, so a page may be empty without being the last. The page goes on by itself until it has
+  something new, at most 5 requests in a row; then "Go on searching" is there. A marker that comes back
+  ends the search with "the search is incomplete".
+- While it runs, what was shown stays, marked `aria-busy`. The number of finds is announced
+  (`role="status"`). After "Go on searching" the focus goes to the first new find, unless the reader
+  went elsewhere meanwhile.
+- Errors stand in place of the finds, with the words of the [search](#search); a node that is gone is
+  "Not found." When a further page fails the finds stay, and "Search again" goes on from there.
+- The kernel says nothing here about an index that is still being built, and gives no name in paths, so
+  the page keeps no name of a find. The search is not part of the address and ends with the node.
+
 **Planned:** type icons next to the type name.
 
 ## Versions
@@ -514,6 +534,7 @@ content, until the frame offers one that modules can use.
 | the name of the room fails (other than 403 or 404) | "not loaded" in place of the room's name |
 | a download fails | the page stays; the error bar reports it |
 | front matter line does not parse | the raw line in the object view |
+| the search among the children fails | in place of the finds, see [Children](#children) |
 | list of children shortened | "Shortened, further entries not shown." |
 
 The page never stays empty without a message and never uses a dialog box.
@@ -559,6 +580,8 @@ its object view and error bar.
   frame's browser code (start page, object view, default views, search, partial failures, Markdown
   files, downloads, another sign-in). It needs the frame's `ui/` directory in `I3CM_FRAME_UI` and is skipped without
   it.
+- [`test/ui/child-search.test.mjs`](../../test/ui/child-search.test.mjs) tests the search among the
+  children the same way.
 - [`test/static/static.test.mjs`](../../test/static/static.test.mjs) makes sure the template holds
   only the component, there is no fixed colour, no dialog box, no other HTML assignment, no import
   from outside, every text key exists in both languages, and the repository carries no internal

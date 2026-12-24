@@ -2,6 +2,16 @@
 
 Release notes of the `wiki` module, newest first.
 
+## Unreleased
+
+For kernel 0.13.0 or later.
+
+**New**
+
+- A search among the children of a node: a field above lists of 20 or more entries, or shortened ones.
+  The kernel searches, so it also finds what the shortened list leaves out. It finds objects, not
+  folders, groups or files.
+
 ## 0.2.2 (2026-12-24)
 
 **Fixed**

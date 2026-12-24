@@ -195,6 +195,17 @@
      "title": "Lucuma paper"
     }
    }
+  },
+  {
+   "ref": "row",
+   "room": "private",
+   "types": {
+    "sample:Mail": {
+     "receivedAt": "2026-11-04T09:00:00Z",
+     "sender": "carla@example.org",
+     "subject": "Row 1004 in private"
+    }
+   }
   }
  ],
  "repeat": [

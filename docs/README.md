@@ -58,7 +58,8 @@ Things that are not decided yet are listed under [Open questions](#open-question
 
 - the page with its own address, shareable and with a working back button
   ([decision 0012](decisions/0012-the-page-keeps-its-own-address.md));
-- the list of views, the start page of a view, breadcrumbs, the list of children (up to 5,000);
+- the list of views, the start page of a view, breadcrumbs, the list of children (up to 5,000), with a search of its
+  own when it is long ([decision 0024](decisions/0024-a-search-of-its-own-for-long-lists.md));
 - a search over everything the reader may read, with its own address
   ([decision 0021](decisions/0021-one-search-over-everything.md));
 - the object view from the front matter, collapsed to its top line, with a "Versions" button; the top

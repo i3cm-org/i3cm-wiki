@@ -68,6 +68,7 @@ The bounds ([decision 0010](../decisions/0010-bounded-lists-little-caching.md),
 [decision 0008](../decisions/0008-bounded-link-resolution.md)):
 
 - a node's children are read in at most 5 requests of 1,000;
+- a search among them sends at most 5 requests in a row; the kernel reads up to 5,000 nodes for each;
 - links are checked in advance only where text is rendered as Markdown, at most 50 per rendered
   text (the body, each Markdown file), walking the path one folder at a time (each folder is
   requested once per opened node);

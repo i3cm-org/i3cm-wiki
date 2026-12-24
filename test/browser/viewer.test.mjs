@@ -184,6 +184,15 @@ test("a folder with more than 1000 entries is listed whole, over several pages o
   assert.equal(page.asked.filter((r) => r.includes("/children?node=g")).length, 2);
 });
 
+test("the kernel lists the page with its icon and serves the file without a token", async () => {
+  const pages = await (await people.wide.request.get(`${base}/v1/ui/pages`)).json();
+  const icon = pages.find((p) => p.module === "wiki" && p.name === "main").icon;
+  assert.equal(icon, "/v1/ui/modules/wiki/icons/wiki.svg");
+  const r = await fetch(base + icon);
+  assert.equal(r.status, 200);
+  assert.match(await r.text(), /viewBox="0 0 24 24"/);
+});
+
 test("a long list has a search of its own: by the start of a word, by keyboard, only what the person may read", async () => {
   for (const [who, found] of [["wide", 2], ["narrow", 1]]) {
     const page = await open(who, at(box, "g:2026-11-04"), "wiki-viewer h2", 60_000);

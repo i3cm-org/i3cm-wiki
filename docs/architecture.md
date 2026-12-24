@@ -82,6 +82,7 @@ API](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md).
 | A file: a download, or a Markdown file of the node as text | `GET /v1/aspects/{a}/file?node=<holding node>&name=<name>`, fetched by script, never opened as a page | [Functions of a node](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#functions-of-a-node) |
 | The search, 20 hits at a time | `GET /v1/search?q=<words>&prefix=true&limit=20&views=declared[&all=true][&after=<marker>]` | [Full-text search](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#full-text-search) |
 | How an object is shown, per type | `GET /v1/objects/{id}/default-views` | [Default views](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#default-views) |
+| Whether an object is frozen | `GET /v1/objects/{id}` | [Objects](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#objects-bodies-and-answers) |
 
 The list of versions is requested by the frame's
 [version

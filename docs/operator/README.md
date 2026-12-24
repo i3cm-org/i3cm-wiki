@@ -56,6 +56,8 @@ Opening a node costs:
 
 - one request each for the node's entry, its breadcrumbs and its children, and for an object one for
   its view file;
+- for an object one request each for its default views and for its state (frozen or not); neither for an
+  earlier version;
 - small requests for the room name (per opened object) and for type descriptions (once per type and
   sign-in);
 - one request for the first Markdown file of the node, if it has one; further Markdown files are

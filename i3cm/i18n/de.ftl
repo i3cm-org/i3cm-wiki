@@ -7,6 +7,7 @@ wiki-empty = Dieser Knoten hat keine Seite und keine Kinder.
 wiki-object-view = Objektsicht
 wiki-room = Raum
 wiki-version = Version
+wiki-frozen = eingefroren
 wiki-id = Id
 wiki-copy = Kopieren
 wiki-versions = Versionen

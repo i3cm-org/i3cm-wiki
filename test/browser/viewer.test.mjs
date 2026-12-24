@@ -235,9 +235,12 @@ test("search: from three characters, with name, type and marked passage; pages w
   const first = hits(page).first();
   assert.match(await first.textContent(), /Kiwano.*sample:Mail/s);
   assert.equal(await first.locator("mark").first().textContent(), "Kiwano");
-  await page.waitForFunction((v) => [...document.querySelectorAll(".wiki-hit-list a")].every((a) => a.getAttribute("href").includes(v)), `a=${box}`);
+  // the addresses change once more when the kernel has told where the hits are in this view
+  const placed = () => page.waitForFunction((v) => [...document.querySelectorAll(".wiki-hit-list a")].every((a) => a.getAttribute("href").includes(v)), `a=${box}`);
+  await placed();
   await page.getByRole("button", { name: "More hits" }).click();
   await hits(page).nth(25).waitFor();
+  await placed();
   const targets = await page.locator(".wiki-hit-list a").evaluateAll((l) => l.map((a) => a.getAttribute("href")));
   assert.equal(new Set(targets).size, 26);
   assert.equal(await page.getByRole("button", { name: "More hits" }).count(), 0);

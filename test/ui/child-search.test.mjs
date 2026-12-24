@@ -80,7 +80,7 @@ test("typing asks once after the wait, from two characters; Escape and an empty 
   x.type("p"); await pause(200); await rest();
   assert.deepEqual([x.found(), x.api.calls.length], [["Entry 7"], 1], "one character leaves what is shown");
   x.key("Escape");
-  assert.deepEqual([x.found(), x.list.hidden, x.input.value, x.api.calls.length], [[], false, "", 1]);
+  assert.deepEqual([x.found(), x.count(), x.list.hidden, x.input.value, x.api.calls.length], [[], "", false, "", 1]);
   await x.enter("pl"); x.type("");
   assert.deepEqual([x.list.hidden, x.api.calls.length], [false, 2]);
 });
@@ -140,7 +140,7 @@ test("a new text gives up the old request, and no wait outlives its search", { s
   }
   const z = make({ [P("pl")]: ok([node(1)]) });
   await z.enter("pl"); z.s.stop();
-  assert.deepEqual([z.input.value, z.list.hidden, z.found()], ["", false, []]);
+  assert.deepEqual([z.input.value, z.list.hidden, z.found(), z.count()], ["", false, [], ""]);
 });
 
 test("a button never mixes two searches: it goes with the next one, and a waiting text comes first", { skip }, async () => {
@@ -166,16 +166,23 @@ test("each search starts afresh: finds shared with the last one, the wait from t
   assert.equal(x.api.calls.length, 2, "the text just asked is not asked again");
 
   const y = make({ [P("pla")]: ok([node(1)]) });
-  y.type("pl"); await pause(100); y.type("pla"); await pause(100);
+  y.type("pl"); await pause(100); y.type("pla"); await pause(60);
   assert.equal(y.api.calls.length, 0, "each key starts the wait again");
-  await pause(100); await rest();
+  await pause(150); await rest();
   assert.deepEqual(y.api.calls.map((c) => `GET ${c.path}`), [P("pla")]);
 
   let fail = true;
-  const z = make({ [P("bb")]: () => (fail ? { status: 503, body: { error_id: "search.unavailable" } } : ok([node(1)])) });
-  await z.enter("bb"); fail = false;
+  const z = make({ [P("aa")]: ok([node(5)]), [P("bb")]: () => (fail ? { status: 503, body: { error_id: "search.unavailable" } } : ok([node(1)])) });
+  await z.enter("aa"); await z.enter("bb"); fail = false;
+  assert.deepEqual([z.found(), z.count()], [[], ""], "nothing is left of the search before");
   z.type("b"); z.type("bb"); await pause(200); await rest();
   assert.deepEqual([z.found(), z.alert()], [["Entry 1"], undefined]);
+});
+
+test("the count is a live region that is there from the start, outside of what is hidden", { skip }, () => {
+  const x = make({}), held = walk(x.s.element).filter((e) => e.hidden || e.hasAttribute?.("hidden")).flatMap((e) => walk(e));
+  assert.ok(held.length);
+  assert.ok(!held.some((e) => e.getAttribute?.("role") === "status"));
 });
 
 test("whoever stands on the button when a search starts goes along with it", { skip }, async () => {

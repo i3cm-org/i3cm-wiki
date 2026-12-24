@@ -225,6 +225,9 @@ test("a long list has a search of its own: by the start of a word, by keyboard, 
   // a built-in view: beyond the first 200 objects of a type
   const types = await open("wide", at("_type", "g:sample:Mail"), "wiki-viewer h2", 60_000);
   const all = types.locator(".wiki-children");
+  await all.locator("li").nth(1005).waitFor();
+  const places = await all.locator("li a").evaluateAll((e) => e.flatMap((a, i) => (a.textContent.startsWith("Row 1004") ? [i] : [])));
+  assert.ok(places.some((i) => i >= 200), `at ${places}`);
   await all.getByRole("searchbox").fill("1004");
   await all.getByRole("status").filter({ hasText: "2 found" }).waitFor();
   // a short list has none

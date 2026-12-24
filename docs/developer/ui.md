@@ -232,7 +232,8 @@ shows; the reader opens it for the rest, and the browser remembers the choice.
 The top line holds two controls side by side, never one inside the other:
 
 - the **toggle**, a button with `aria-expanded` and `aria-controls` that carries the
-  [default views](#default-views) or else the name, the types without one, the room, the version number and its state as text ("object view, folded" or "object view, open");
+  [default views](#default-views) or else the name, the types without one, the room, the version number, "frozen" for a frozen object and its state as
+  text ("object view, folded" or "object view, open");
 - the button **"Versions"** (only for an object that has a version), which stays visible and usable
   while the object view is closed. The version list opens in an area of its own below the line.
 
@@ -242,6 +243,7 @@ The top line holds two controls side by side, never one inside the other:
 | types | `_type` | one chip per type with the type name as text; all types of an object with several |
 | room | `_room`, name from `GET /v1/rooms/{id}/path` (last element) | the room's name. The kernel returns an empty name for a room the reader may not read; then the first 8 characters of the id appear, with no further hint; the same for a request answered 403 or 404. Any other failure shows "not loaded". |
 | version | `_version` | the number in the top line; the button "Versions" next to the toggle |
+| frozen | `frozen` from `GET /v1/objects/{id}`, asked next to the default views | "frozen" in the top line; nothing when it is not frozen, when the request fails, or for an earlier version |
 | id | `_id` | opened: the id as a link to the object's lasting address (the view `_id`, see [stable addresses](#stable-addresses-for-links)), with a "Copy" button |
 | attributes | other keys not starting with `_` | opened: a table name/value, in the order of the type descriptions (first type first), then alphabetically. Values by kind: text, localised number, localised date or time (when the type description marks the attribute as one), yes/no, list separated by commas, nested object indented |
 | system values | keys starting with `_` | opened: a group, collapsed |
@@ -531,6 +533,7 @@ content, until the frame offers one that modules can use.
 | no connection | error bar "No connection." and "Load again" |
 | the search fails | in place of the hits, see [Search](#search); the node is not affected |
 | the default views fail | the top line with name and types, no message |
+| whether the object is frozen cannot be read | the top line without the mark, no message |
 | breadcrumbs, children or a Markdown file fail | the rest of the page, with "not loaded" and "Load again" in the place of the part |
 | the name of the room fails (other than 403 or 404) | "not loaded" in place of the room's name |
 | a download fails | the page stays; the error bar reports it |

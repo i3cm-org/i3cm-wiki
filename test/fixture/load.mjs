@@ -49,6 +49,8 @@ for (const o of fixture.objects) {
   }
 }
 for (const u of fixture.updates) await call("PATCH", `/v1/objects/${ids[u.ref]}`, { types: u.types });
+// after every change to these objects: a frozen object takes no more
+for (const ref of fixture.freeze) await call("POST", `/v1/objects/${ids[ref]}/freeze`);
 for (const r of fixture.repeat) {
   const op = (n) => ({ op: "create", ref: `r${n}`, room: ids[r.room], types: JSON.parse(JSON.stringify(r.types).replaceAll("{{n}}", String(n))) });
   for (let from = 1; from <= r.count; from += 100) {

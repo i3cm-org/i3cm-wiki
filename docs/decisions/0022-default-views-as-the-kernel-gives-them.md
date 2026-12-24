@@ -18,7 +18,7 @@ puts this together per object. The top line of the object view was built from th
    application and stand under "Open in the application". Other addresses are left out.
 4. The object view waits for the answer, so that the line does not change under the reader.
 5. No default view, a failed request and an older version show the line with name and types, without a
-   message.
+   message. The mark "frozen" next to them is left out in the same way.
 
 ## Alternatives considered
 

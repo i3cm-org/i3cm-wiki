@@ -12,6 +12,12 @@ For kernel 0.13.0 or later.
   The kernel searches, so it also finds what the shortened list leaves out. It finds objects, not
   folders, groups or files.
 
+## 0.2.3 (2026-12-24)
+
+**Added**
+
+- The object view says when an object is frozen. This takes one more request per node.
+
 ## 0.2.2 (2026-12-24)
 
 **Fixed**

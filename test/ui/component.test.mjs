@@ -552,6 +552,24 @@ test("without default views, or when they fail, the line shows name and types; n
   assert.ok(!api.calls.some((c) => c.path.endsWith("/default-views")));
 });
 
+test("a frozen object says so in the first line, with and without default views; a failure and a version do not", { skip }, async () => {
+  const index = { "GET /v1/aspects/docs/index?node=o%3A1&name=Plan": { body: FRONT } }, line = (v) => text(byClass(v, "wiki-object-head")[0].children[0]);
+  const own = { body: { entries: [{ type: "mail:Mail", displayName: "Offer" }] } };
+  for (const views of [own, { status: 500, body: {} }]) {
+    const { v } = await page({ ...index, "GET /v1/objects/1/default-views": views, "GET /v1/objects/1": { body: { id: "1", frozen: true, frozenVersion: 4 } } });
+    assert.match(line(v), /wiki-version 4wiki-frozenwiki-object-view/);
+  }
+  for (const answer of [{ body: { id: "1", frozen: false } }, { body: { id: "1" } }, { body: { id: "1", frozen: "true" } }, { status: 500, body: {} }]) {
+    const { v } = await page({ ...index, "GET /v1/objects/1/default-views": own, "GET /v1/objects/1": answer });
+    assert.match(line(v), /wiki-version 4wiki-object-view/);
+    assert.doesNotMatch(text(v), /wiki-frozen|wiki-part-failed|wiki-error/);
+  }
+  const { v, api } = await page({ "GET /v1/aspects/docs/index?node=o%3A1&name=Plan&at=4": { body: FRONT }, "GET /v1/objects/1": { body: { id: "1", frozen: true } } }, "#p=wiki&a=docs&n=o:1&v=4");
+  assert.equal(byClass(v, "wiki-object").length, 1);
+  assert.ok(!api.calls.some((c) => c.path === "/v1/objects/1"));
+  assert.doesNotMatch(text(v), /wiki-frozen/);
+});
+
 test("a node that finishes loading leaves the focus in the search field", { skip }, async () => {
   let give; const wait = new Promise((r) => { give = r; });
   const { v } = await page({ "GET /v1/aspects/docs/children?node=o%3A1&limit=1000": async () => { await wait; return { body: [] }; } });

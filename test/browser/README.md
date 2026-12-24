@@ -16,7 +16,8 @@ are not part of CI, which has no instance; run them before a release and against
 - `playwright-core` and a Chromium.
 
 **Load the data, once per tenant.** [`../fixture/wiki.json`](../fixture/wiki.json) names rooms, people,
-objects and texts; the loader creates them over the public API and prints their ids:
+objects and texts; the loader creates them over the public API, freezes one object and prints their
+ids. A tenant loaded by an older version does not fit newer tests:
 
 ```sh
 export I3CM_TOKEN=<token> I3CM_URL=http://localhost:8090

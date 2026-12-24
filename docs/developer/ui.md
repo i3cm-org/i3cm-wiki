@@ -512,6 +512,7 @@ content, until the frame offers one that modules can use.
 | no connection | error bar "No connection." and "Load again" |
 | the search fails | in place of the hits, see [Search](#search); the node is not affected |
 | the default views fail | the top line with name and types, no message |
+| whether the object is frozen cannot be read | the top line without the mark, no message |
 | breadcrumbs, children or a Markdown file fail | the rest of the page, with "not loaded" and "Load again" in the place of the part |
 | the name of the room fails (other than 403 or 404) | "not loaded" in place of the room's name |
 | a download fails | the page stays; the error bar reports it |

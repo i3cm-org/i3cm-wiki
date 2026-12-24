@@ -61,6 +61,7 @@ wiki-viewer { display: block; padding: 12px 16px; max-width: 72rem; }
 .wiki-object-head { display: flex; align-items: center; gap: 8px; padding-right: 10px; }
 .wiki-object-head > button:first-child { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; width: 100%; text-align: left; padding: 6px 10px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
 .wiki-object-title { font-weight: var(--fontWeightSemibold, 600); }
+.wiki-frozen { font-weight: 600; }
 .wiki-chip { padding: 0 6px; border-radius: 8px; background: var(--colorNeutralBackground3, #f0f0f0); font-size: smaller; }
 .wiki-object-body { padding: 4px 10px 10px; }
 .wiki-object table { border-collapse: collapse; }
@@ -476,7 +477,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     ...(views?.rest ?? m.types).map((ty) => el("span", { class: "wiki-chip" }, ty)),
     m.roomLabel ? el("span", { class: "wiki-muted" }, `${t("wiki-room")}: ${m.roomLabel}`) : null,
     m.version != null ? el("span", { class: "wiki-muted" }, `${t("wiki-version")} ${m.version}`) : null,
-    frozen ? el("span", { class: "wiki-chip" }, t("wiki-frozen")) : null,
+    frozen ? el("span", { class: "wiki-frozen" }, t("wiki-frozen")) : null,
     state);
     const versions = m.id && m.version != null
       ? el("button", { type: "button", class: "wiki-versions-button", onclick: () => this.#versions(m.id!) }, t("wiki-versions")) : null;

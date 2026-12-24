@@ -506,7 +506,7 @@ test("a frozen object says so in the first line, with and without default views;
     const { v } = await page({ ...index, "GET /v1/objects/1/default-views": views, "GET /v1/objects/1": { body: { id: "1", frozen: true, frozenVersion: 4 } } });
     assert.match(line(v), /wiki-version 4wiki-frozenwiki-object-view/);
   }
-  for (const answer of [{ body: { id: "1", frozen: false } }, { body: { id: "1" } }, { status: 500, body: {} }]) {
+  for (const answer of [{ body: { id: "1", frozen: false } }, { body: { id: "1" } }, { body: { id: "1", frozen: "true" } }, { status: 500, body: {} }]) {
     const { v } = await page({ ...index, "GET /v1/objects/1/default-views": own, "GET /v1/objects/1": answer });
     assert.match(line(v), /wiki-version 4wiki-object-view/);
     assert.doesNotMatch(text(v), /wiki-frozen|wiki-part-failed|wiki-error/);
@@ -514,6 +514,7 @@ test("a frozen object says so in the first line, with and without default views;
   const { v, api } = await page({ "GET /v1/aspects/docs/index?node=o%3A1&name=Plan&at=4": { body: FRONT }, "GET /v1/objects/1": { body: { id: "1", frozen: true } } }, "#p=wiki&a=docs&n=o:1&v=4");
   assert.equal(byClass(v, "wiki-object").length, 1);
   assert.ok(!api.calls.some((c) => c.path === "/v1/objects/1"));
+  assert.doesNotMatch(text(v), /wiki-frozen/);
 });
 
 test("a node that finishes loading leaves the focus in the search field", { skip }, async () => {

@@ -36,5 +36,7 @@ browser would ask the frame for a file that is not there.
 Pages with images show text where the image would be; nothing is fetched for them. The order matters:
 the renderer's result belongs to a document of its own, in which no image loads. The browser asks for
 an image as soon as the result enters an element of the page (seen in Chromium on 2026-12-24), so the
-images are replaced before that. Version 0.2.1 and earlier replaced them after it, and the browser
+images are replaced before that. This rests on the frame's renderer: if it returned nodes of the page's
+own document, the browser would ask again. Only the [browser tests](../../test/browser/README.md) notice
+that; run them against every new version of the frame. Version 0.2.1 and earlier replaced them after it, and the browser
 asked the frame's own origin for each image with a relative path.

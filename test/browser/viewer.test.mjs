@@ -52,6 +52,10 @@ test("an object, a folder and the root of a view each show their page without a 
   await page.locator(".wiki-text h1", { hasText: "Guide" }).waitFor();
   assert.equal(await page.locator(".wiki-object-head > button[aria-expanded='false']").count(), 1);
   assert.equal(await page.locator(".wiki-object-body").isVisible(), false);
+  // an image is its text, and nobody is asked for the file
+  assert.match(await page.locator(".wiki-text").first().textContent(), /a picture/);
+  await page.waitForTimeout(300);
+  assert.deepEqual(page.asked.filter((r) => r.includes("picture.png")), []);
   assert.deepEqual([page.failed, page.errors], [[], []]);
   const folder = await open("wide", at(box, "g:2026-11-02"));
   await folder.locator(".wiki-children a", { hasText: "Papaya target" }).waitFor();

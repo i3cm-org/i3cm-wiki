@@ -2,7 +2,7 @@
 
 Release notes of the `wiki` module, newest first.
 
-## Unreleased
+## 0.2.3 (2026-12-24)
 
 **Added**
 

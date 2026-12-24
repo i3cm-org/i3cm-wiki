@@ -10,7 +10,7 @@ here. Who sees the page inside a tenant is described in
 
 ## Package and versions
 
-**Version 0.1.0 is the first release**, the first increment. This section describes how releases
+This section describes how releases
 are delivered by the [release pipeline](../../.github/workflows/ci.yml).
 What is built is listed under [State](../README.md#state).
 

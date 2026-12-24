@@ -79,6 +79,8 @@ API](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md).
 | Order and kind of attributes | `GET /v1/types/{t}` | [Endpoints](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#endpoints) |
 | The object at an older version | `GET /v1/objects/{id}?at=<version>` | [Versions and conflicts](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#versions-and-conflicts) |
 | A file: a download, or a Markdown file of the node as text | `GET /v1/aspects/{a}/file?node=<holding node>&name=<name>`, fetched by script, never opened as a page | [Functions of a node](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#functions-of-a-node) |
+| The search, 20 hits at a time | `GET /v1/search?q=<words>&prefix=true&limit=20&views=declared[&all=true][&after=<marker>]` | [Full-text search](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#full-text-search) |
+| How an object is shown, per type | `GET /v1/objects/{id}/default-views` | [Default views](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#default-views) |
 
 The list of versions is requested by the frame's
 [version
@@ -101,11 +103,13 @@ own files.
 - `I3cmElement` and `el()` for the component and its DOM; the `api`, the texts (`t`) and the
   language the frame hands to the component.
 
-**Used when the frame has it** (the frame of kernel 0.12 has both; an older frame may not):
+**Used when the frame has it** (the frame of kernel 0.12.8 has all; an older frame may not):
 
 - `renderMarkdown(md, { wiki: true, t })`: rendering with the frame's sanitizer and wiki links,
   which hands node targets back to the page as `#link:` addresses. The page looks for the export
   when it runs. Without it, or if it throws, text is shown as plain text.
+- `renderDescription(md)`: the same for the description of a default view, without links and images.
+  Without it the description is plain text.
 -
   [`base-version-history`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#version-history),
   the frame's version list, with the property
@@ -147,23 +151,23 @@ answers to an older step are dropped. A part that fails leaves the rest
 ([decision 0020](decisions/0020-a-part-that-fails-leaves-the-rest.md)). The details are in
 [the wiki page](developer/ui.md#loading-a-node).
 
-## Search (planned for a later version)
+## Search
 
-Nothing of this exists yet, in the kernel or in the module. The plan: the kernel is to index its
-objects, not the Markdown files it generates from them: the texts and the explicit attributes of
-every object, with its types and room, per language and with a rank. It is to keep the index up to
-date in the same transaction as each change and to check the reader's rights for every hit. The
-wiki page is to use that search endpoint:
+The kernel indexes its objects, not the Markdown files it generates from them, and checks the
+reader's rights for every hit. The page builds no index and filters nothing itself; what the reader
+may not read is not found. [`search.ts`](../i3cm/ui/search.ts) builds the request and turns the
+answer into hits, count and notes; [`wiki.ts`](../i3cm/ui/wiki.ts) shows them in place of the node,
+which stays in the page, hidden.
 
-- a search field above the page, searching the current view by default and everything on request;
-- words in the texts and attribute values (for example `status: open`, the same names the front
-  matter shows), combinable;
-- hits as a list with name, type and the matching passage, each a link to the object shown as a wiki
-  page.
+- One request runs at a time. A new one gives up the older one, and a counter of its own drops an
+  answer that arrives all the same. Loading a node and searching do not disturb each other.
+- Hits come with default views as the types declare them (`views=declared`), so typing runs no code of
+  modules. The full default view is asked for when the object is opened.
+- For each page of hits one `locate` request finds their nodes in the view shown; until it is
+  answered, and for objects outside that view, a hit leads to its lasting address.
 
-The module will build no index of its own and filter nothing itself; what the reader may not read
-will not be found. The page address already carries the query (`&q=`), which the page does not
-evaluate yet.
+The reasons are in [decision 0021](decisions/0021-one-search-over-everything.md), the behaviour in
+[the wiki page](developer/ui.md#search).
 
 ## Later
 

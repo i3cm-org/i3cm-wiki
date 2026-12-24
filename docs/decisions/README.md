@@ -35,3 +35,6 @@ New records start from [the template](0000-template.md).
 | [0018](0018-names-in-paths-from-the-kernel.md) | Names in paths: the kernel's `pathName` is preferred when it is there | accepted | |
 | [0019](0019-only-objects-have-a-page.md) | Only objects have a page; the root, groups and folders show their children | accepted | |
 | [0020](0020-a-part-that-fails-leaves-the-rest.md) | A part that fails leaves the rest of the page | accepted | |
+| [0021](0021-one-search-over-everything.md) | One search over everything, in place of the node | accepted | |
+| [0022](0022-default-views-as-the-kernel-gives-them.md) | Default views are shown as the kernel gives them | accepted | |
+| [0023](0023-icons-only-as-a-mask.md) | Icons of other modules only as a mask | accepted | |

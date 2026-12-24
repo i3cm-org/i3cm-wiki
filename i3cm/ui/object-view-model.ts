@@ -106,3 +106,49 @@ export function showValue(r: Row, lang: string, yesNo: [string, string] = ["yes"
     default: return String(v);
   }
 }
+
+/** One default view of an object: what the top line and its block show. */
+export type Entry = {
+  type: string; name: string; icon: string | null; description: string;
+  fields: { label: string; value: string }[];
+  views: { label: string; href: string }[];
+};
+
+// exactly the addresses the kernel gives icons: no `%` and no further `/`, so that the address can
+// leave neither the icon directory nor the CSS value it is put in
+const ICON = /^\/v1\/ui\/modules\/[A-Za-z0-9_-]+\/icons\/[A-Za-z0-9][A-Za-z0-9_.-]*\.svg$/;
+const VIEW_HREF = /^#a=[^&\s]+&n=[^\s]*$/;
+
+/** The address of an icon of a default view, or null when it is none. */
+export const iconPath = (v: unknown): string | null => (typeof v === "string" && ICON.test(v) ? v : null);
+
+/** An entry of the kernel's default views; null without a type. */
+export function entryOf(raw: unknown): Entry | null {
+  const e = raw as Record<string, unknown> | null;
+  if (!e || typeof e !== "object" || typeof e.type !== "string" || !e.type) return null;
+  const list = (v: unknown) => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object") as Record<string, unknown>[] : []);
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
+  return {
+    type: e.type,
+    name: str(e.displayName).trim(),
+    icon: iconPath(e.icon),
+    description: str(e.description),
+    fields: list(e.fields).filter((f) => f.label != null && f.label !== "" && f.value != null)
+      .map((f) => ({ label: String(f.label), value: String(f.value) })),
+    views: list(e.views).filter((v) => typeof v.href === "string" && VIEW_HREF.test(v.href))
+      .map((v) => ({ label: String(v.label || v.aspect || ""), href: v.href as string })),
+  };
+}
+
+/**
+ * The top line from the answer of `default-views`: the entries in the kernel's order and the types
+ * without one. Null without any entry; then the line shows name, types, room and version.
+ */
+export function defaultViews(answer: unknown, types: string[]): { entries: Entry[]; rest: string[] } | null {
+  const raw = (answer as { entries?: unknown } | null)?.entries;
+  if (!Array.isArray(raw)) return null;
+  const entries = raw.filter((e) => e?.general !== true).map(entryOf).filter((e): e is Entry => e !== null);
+  if (!entries.length) return null;
+  const shown = new Set(entries.map((e) => e.type));
+  return { entries, rest: types.filter((t) => !shown.has(t)) };
+}

@@ -3,6 +3,7 @@
 - Status: accepted
 - Date: 2026-12-07
 - Amends: [0005](0005-a-page-of-its-own.md)
+- Amended by: [0021](0021-one-search-over-everything.md) (the search in the address and in the history)
 
 ## Context
 

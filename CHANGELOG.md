@@ -2,6 +2,29 @@
 
 Release notes of the `wiki` module, newest first.
 
+## 0.2.0 (2026-12-24)
+
+The search and the default views, for kernel 0.12.8 or later.
+
+**New**
+
+- A search field above the page: words over everything the reader may read, while typing or with
+  Enter; hits with icon, name, type and the matching passage; further pages; types without a default
+  view on request.
+- A search has an address (`&q=`, `&all=1`) that can be shared, and makes one entry in the history.
+- The top line of the object view comes from the default views of the object's types: icon, name and
+  type; opened, the description, fields and links to views of the application.
+- The module names its place in the colour scheme (`color` in the manifest).
+
+**Changed**
+
+- An address with `q` and without a view shows the hits; until now it showed the start.
+
+**Not tested yet**
+
+- The search, the keyboard and the icons in a real browser against a running kernel. The logic and the
+  component are tested without a browser.
+
 ## 0.1.0 (2026-12-20)
 
 First increment of the wiki viewer, for kernel 0.12.8 or later. Details are in

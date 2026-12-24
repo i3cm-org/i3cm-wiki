@@ -4,6 +4,8 @@
 - Date: 2026-12-07
 - Amends: [0010](0010-bounded-lists-little-caching.md),
   [0013](0013-markdown-files-below-the-body.md) (what a failed list or file shows)
+- Amended by: [0022](0022-default-views-as-the-kernel-gives-them.md) (default views fail without a
+  message)
 
 ## Context
 

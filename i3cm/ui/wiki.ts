@@ -3,11 +3,12 @@
 // to agents: the object view from the front matter, the rendered body, the children, and links that
 // lead on. It reads with the reader's session and writes nothing.
 import * as ui from "@i3cm/ui";
-import { parseAddress, formatAddress, objectAddress, PAGE_KEYS, type Address } from "./address.ts";
+import { parseAddress, formatAddress, objectAddress, withoutSearch, PAGE_KEYS, type Address } from "./address.ts";
 import { parseView, get, frontOf, needsOlder, type FrontMatter } from "./frontmatter.ts";
 import { classify, walk, type Child } from "./links.ts";
 import { describe, type Shown } from "./errors.ts";
-import { buildModel, typeInfo, showValue, type TypeInfo, type ObjectModel } from "./object-view-model.ts";
+import { buildModel, defaultViews, typeInfo, showValue, type Entry, type TypeInfo, type ObjectModel } from "./object-view-model.ts";
+import { searchPath, searches, nextMarker, hitsOf, countLine, notesOf, hitTarget, WAIT, type Hit, type Note } from "./search.ts";
 import * as settings from "./settings.ts";
 
 type Api = (path: string, init?: RequestInit) => Promise<Response>;
@@ -20,6 +21,9 @@ const { I3cmElement, el } = ui as unknown as {
 };
 /** The frame's Markdown renderer, once @i3cm/ui exports it; until then the body is shown as text. */
 const renderMarkdown = (ui as Record<string, unknown>).renderMarkdown as ((md: string, o: object) => DocumentFragment) | undefined;
+
+/** The frame's renderer for descriptions of default views; without it they are shown as text. */
+const renderDescription = (ui as Record<string, unknown>).renderDescription as ((md: string) => Node) | undefined;
 
 /** Children: 1,000 per request, at most 5 requests. Links resolved in advance: the first 50. */
 export const PAGE = 1000, MAX_PAGES = 5, AHEAD = 50;
@@ -66,6 +70,19 @@ wiki-viewer { display: block; padding: 12px 16px; max-width: 72rem; }
 .wiki-dead { text-decoration: line-through; }
 .wiki-name-ref { text-decoration: underline dotted; }
 .wiki-children ul { padding-left: 1.2em; }
+.wiki-search input { min-width: 16rem; font: inherit; }
+.wiki-icon { display: inline-block; flex: none; width: 1em; height: 1em; align-self: center; background-color: currentColor; -webkit-mask: var(--wiki-icon) center / contain no-repeat; mask: var(--wiki-icon) center / contain no-repeat; }
+.wiki-icon-none { background: none; }
+.wiki-entry { display: inline-flex; gap: 6px; align-items: baseline; flex-basis: 100%; }
+.wiki-summary { margin: 4px 0 8px; }
+.wiki-summary dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 4px 0; }
+.wiki-summary dd { margin: 0; }
+.wiki-summary-views a { margin-right: 8px; }
+.wiki-hit-list { list-style: none; margin: 8px 0; padding: 0; }
+.wiki-hit-list li { margin: 0 0 10px; }
+.wiki-hit-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.wiki-snippet { margin: 2px 0 0 calc(1em + 6px); }
+.wiki-snippet mark { background: var(--colorPaletteYellowBackground2, #fef7b2); color: var(--colorNeutralForeground1, #242424); }
 .wiki-source { white-space: pre-wrap; background: var(--colorNeutralBackground3, #f3f3f3); padding: 8px; }
 `;
 
@@ -85,7 +102,20 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   /** Names in paths of nodes met in listings (the fallback name when names collide), by node. */
   #names = new Map<string, string>();
   #resolved = new WeakMap<Element, Promise<NodeOut | null>>();
-  #parts = { style: null as HTMLElement | null, bar: null as HTMLElement | null, alert: null as HTMLElement | null, main: null as HTMLElement | null };
+  #parts = { style: null as HTMLElement | null, bar: null as HTMLElement | null, view: null as HTMLElement | null, crumbs: null as HTMLElement | null, alert: null as HTMLElement | null, main: null as HTMLElement | null };
+  /** The address (without a search) whose node was last asked for; "" when none is. */
+  #loaded = "";
+  /** The search shown, null without one; its parts are made once and stay. */
+  #search: { q: string; all: boolean } | null = null;
+  #hits = { region: null as HTMLElement | null, notes: null as HTMLElement | null, count: null as HTMLElement | null, all: null as HTMLElement | null, list: null as HTMLElement | null, foot: null as HTMLElement | null };
+  #input: HTMLInputElement | null = null;
+  #timer: ReturnType<typeof setTimeout> | null = null;
+  /** Counts requests of the search, and searches (first pages); an answer to an older one is dropped. */
+  #asked = 0;
+  #searched = 0;
+  #abort: AbortController | null = null;
+  #next: string | null = null;
+  #listed = new Set<string>();
 
   /** Drops everything seen with the current sign-in. */
   #forget() {
@@ -95,7 +125,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
 
   update() {
     // another api means another sign-in: nothing seen with the old one may show through
-    if (this.#api !== this.api) { this.#api = this.api; this.#forget(); }
+    if (this.#api !== this.api) { this.#api = this.api; this.#forget(); this.#dropHits(); }
     if (this.#started) return;
     this.#started = true;
     this.setAttribute("data-module", "wiki");
@@ -103,7 +133,11 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     this.#parts.bar = el("div", { class: "wiki-bar" });
     this.#parts.alert = el("div", { role: "alert" });
     this.#parts.main = el("div", { class: "wiki-main" });
-    this.replaceChildren(this.#parts.style, this.#parts.bar, this.#parts.alert, this.#parts.main);
+    this.#parts.view = el("div", { class: "wiki-view" });
+    this.#parts.crumbs = el("div", { class: "wiki-crumbs-box" });
+    // the form is made once and never moved, so that the field keeps focus and cursor
+    this.#parts.bar.append(this.#parts.view, this.#searchForm(), this.#parts.crumbs);
+    this.replaceChildren(this.#parts.style, this.#parts.bar, this.#parts.alert, this.#hitRegion(), this.#parts.main);
     // a frame that passes the address to the page tells about changes without rebuilding it
     this.addEventListener("context-change", () => this.#fromHash(location.hash));
     // a link to an address of this page changes the hash; read it before the frame does
@@ -116,7 +150,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     };
     window.addEventListener("hashchange", onHash, true);
     // the address read before the frame rebuilt the page wins; the frame may have shortened it
-    const early = pending && new URLSearchParams(pending.slice(1)).has("a") ? pending : null;
+    const given = new URLSearchParams(pending?.slice(1) ?? "");
+    const early = pending && (given.has("a") || given.has("q")) ? pending : null;
     const hash = early ?? location.hash;
     pending = null;
     if (early && early !== location.hash) history.replaceState(null, "", early);
@@ -127,15 +162,32 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
 
   #fromHash(hash: string) {
     const p = parseAddress(hash);
-    if (!p.ok) return this.#start("wiki-address-invalid");
-    if (!p.address) return this.#start();
+    const back = this.#search !== null;
+    if (!p.ok || !p.address) {
+      this.#closeSearch();
+      this.#address = null;
+      return this.#start(p.ok ? undefined : "wiki-address-invalid");
+    }
     this.#address = p.address;
+    const node = formatAddress(pageKey, withoutSearch(p.address));
+    if (p.address.q) {
+      // the hits stand first; the node of the address is loaded when the search ends
+      if (this.#loaded !== node) { this.#seq++; this.#loaded = ""; this.#crumbs = []; this.#crumbsFailed = false; }
+      this.#input!.value = p.address.q;
+      this.#ask(p.address.q, p.address.all === true);
+      this.#viewsOnly();
+      return;
+    }
+    this.#closeSearch();
+    // back from the hits to the node they stood in for: it is still there
+    if (back && this.#loaded === node) return;
     this.#load();
   }
 
   /** A step to another address: one entry in the history, without the frame rebuilding the page. */
   go(ad: Address) {
     if (this.#address && formatAddress(pageKey, ad) === formatAddress(pageKey, this.#address)) return;
+    this.#closeSearch();
     history.pushState(null, "", formatAddress(pageKey, ad));
     this.#address = ad;
     this.#load();
@@ -157,28 +209,41 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     }
     return this.#views;
   }
-  /** Without an address: open the view remembered, else the first view of a module. */
+  /** The view to open without an address: the one remembered, else the first view of a module. */
+  #pick(views: { name: string; builtin?: boolean }[], keys: { aspect: string }) {
+    return settings.readAspect(keys.aspect, views.map((v) => v.name)) ?? views.find((v) => !v.builtin)?.name ?? views[0]?.name;
+  }
+  /** While hits stand in for a node not loaded yet: the choice of views, without writing the address. */
+  async #viewsOnly() {
+    const seq = this.#seq;
+    try {
+      const [views, keys] = await Promise.all([this.#listViews(), this.#me()]);
+      if (seq === this.#seq && this.#search) this.#renderBar(this.#address?.a || this.#pick(views, keys));
+    } catch { /* the hits have their own errors; the views are asked for again with the node */ }
+  }
+  /** Without an address: open a view. */
   async #start(notice?: string) {
     const seq = ++this.#seq;
     try {
       const [views, keys] = await Promise.all([this.#listViews(), this.#me()]);
       if (seq !== this.#seq) return;
-      const pick = settings.readAspect(keys.aspect, views.map((v) => v.name)) ?? views.find((v) => !v.builtin)?.name ?? views[0]?.name;
+      const pick = this.#pick(views, keys);
       if (!pick) { this.#parts.main!.replaceChildren(el("p", { class: "wiki-muted" }, this.#t("wiki-no-views"))); this.#renderBar(); return; }
-      this.#address = { a: pick, n: "", v: null, q: "" };
+      // a search begun meanwhile stays in the address
+      this.#address = { a: pick, n: "", v: null, q: "", ...this.#searchPart() };
       history.replaceState(null, "", formatAddress(pageKey, this.#address));
       await this.#load(notice);
     } catch (e) { if (seq === this.#seq) this.#fail(e); }
   }
 
-  #renderBar() {
+  #renderBar(chosen = this.#address?.a) {
     const t = this.#t;
     const views = this.#views ?? [];
     const select = el("select", { "aria-label": t("wiki-view"), onchange: (ev: Event) => {
       const a = (ev.target as HTMLSelectElement).value;
       if (this.#keys) settings.writeAspect(this.#keys.aspect, a);
       this.go({ a, n: "", v: null, q: "" });
-    } }, views.map((v) => el("option", { value: v.name, ...(v.name === this.#address?.a ? { selected: true } : {}) }, v.displayName || v.name)));
+    } }, views.map((v) => el("option", { value: v.name, ...(v.name === chosen ? { selected: true } : {}) }, v.displayName || v.name)));
     const crumbs = el("nav", { class: "wiki-crumbs", "aria-label": t("wiki-breadcrumbs") },
       el("ol", {}, this.#crumbs.map((c, i) => {
         const last = i === this.#crumbs.length - 1;
@@ -186,7 +251,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
           ? el("span", { "aria-current": "page" }, c.displayName || c.name || "")
           : this.#link(c.displayName || c.name || "", { a: this.#address!.a, n: c.node, v: null, q: "" }));
       })));
-    this.#parts.bar!.replaceChildren(el("label", {}, t("wiki-view"), " ", select), this.#crumbsFailed ? this.#notLoaded() : crumbs);
+    this.#parts.view!.replaceChildren(el("label", {}, t("wiki-view"), " ", select));
+    this.#parts.crumbs!.replaceChildren(this.#crumbsFailed ? this.#notLoaded() : crumbs);
   }
 
   #link(text: string, ad: Address) {
@@ -198,9 +264,10 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
 
   // ---- loading a node --------------------------------------------------------------------------
   async #load(notice?: string) {
-    const ad = this.#address!;
+    const ad = withoutSearch(this.#address!);
     const seq = ++this.#seq;
     const t = this.#t;
+    this.#loaded = formatAddress(pageKey, ad);
     this.#parts.alert!.replaceChildren();
     this.#folders.clear();
     this.#parts.main!.replaceChildren(el("p", { class: "wiki-muted", role: "status" }, t("wiki-loading")));
@@ -272,7 +339,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
 
   async #show(seq: number, md: string | null, kidsOrNull: (NodeOut[] & { truncated?: boolean }) | null) {
     const kids = kidsOrNull ?? [];
-    const t = this.#t, ad = this.#address!, node = this.#node!;
+    const t = this.#t, ad = withoutSearch(this.#address!), node = this.#node!;
     const out: Node[] = [];
     const heading = el("h2", { tabindex: "-1" }, node.displayName || node.name || ad.a);
     out.push(heading);
@@ -307,7 +374,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       }
       if (front && get(front, "_version") === ad.v) out.push(this.#band(ad, bodyCurrent));
     }
-    if (front) out.push(await this.#objectView(seq, front, node));
+    if (front) out.push(await this.#objectView(seq, front, node, ad.v == null));
     if (seq !== this.#seq) return;
     if (view) out.push(this.#body(view.body, view.source));
     const texts = this.#texts(kids);
@@ -317,7 +384,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     else if (!view && !kids.length) out.push(el("p", { class: "wiki-muted" }, t("wiki-empty")));
     if (!this.isConnected) return;
     this.#parts.main!.replaceChildren(...out);
-    heading.focus();
+    // who is typing a search stays in the field
+    if (!this.#search && document.activeElement !== this.#input) heading.focus();
     this.#resolveAhead(seq);
   }
 
@@ -329,21 +397,25 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   }
 
   // ---- object view ------------------------------------------------------------------------------
-  async #objectView(seq: number, front: FrontMatter, node: NodeOut) {
+  async #objectView(seq: number, front: FrontMatter, node: NodeOut, current: boolean) {
     const t = this.#t;
     const types = get(front, "_type");
     const list = Array.isArray(types) ? types.filter((x): x is string => typeof x === "string") : [];
-    const room = get(front, "_room");
-    const [infos, roomName] = await Promise.all([
+    const room = get(front, "_room"), oid = get(front, "_id");
+    const [infos, roomName, views] = await Promise.all([
       Promise.all(list.map((ty) => this.#type(ty))),
       typeof room === "string" ? this.#roomName(room) : Promise.resolve(null),
+      // only of the current state; when they cannot be had, the line below shows the same object
+      current && typeof oid === "string" && oid
+        ? this.api(`/v1/objects/${enc(oid)}/default-views`).then((r) => r.json()).then((x) => defaultViews(x, list)).catch(() => null)
+        : Promise.resolve(null),
     ]);
     const m = buildModel(front, node, infos, roomName === false ? null : roomName);
     if (roomName === false) m.roomLabel = t("wiki-part-failed");
     const keys = await this.#me();
     const open = settings.readOpen(keys.open);
     const id = `wiki-object-${seq}`;
-    const body = el("div", { class: "wiki-object-body", id, ...(open ? {} : { hidden: true }) }, this.#objectDetails(m));
+    const body = el("div", { class: "wiki-object-body", id, ...(open ? {} : { hidden: true }) }, this.#summaries(views?.entries ?? []), this.#objectDetails(m));
     // the state as text too: "object view, folded" or "object view, open"
     const state = el("span", { class: "wiki-muted" }, `${t("wiki-object-view")}, ${t(open ? "wiki-open" : "wiki-folded")}`);
     const toggle = el("button", { type: "button", "aria-expanded": String(open), "aria-controls": id, onclick: () => {
@@ -353,8 +425,10 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       state.textContent = `${t("wiki-object-view")}, ${t(now ? "wiki-open" : "wiki-folded")}`;
       settings.writeOpen(keys.open, now);
     } },
-    el("span", { class: "wiki-object-title" }, m.title),
-    ...m.types.map((ty) => el("span", { class: "wiki-chip" }, ty)),
+    ...(views
+      ? views.entries.map((e) => el("span", { class: "wiki-entry" }, this.#entryLine(e, el("span", { class: "wiki-object-title" }, e.name))))
+      : [el("span", { class: "wiki-object-title" }, m.title)]),
+    ...(views?.rest ?? m.types).map((ty) => el("span", { class: "wiki-chip" }, ty)),
     m.roomLabel ? el("span", { class: "wiki-muted" }, `${t("wiki-room")}: ${m.roomLabel}`) : null,
     m.version != null ? el("span", { class: "wiki-muted" }, `${t("wiki-version")} ${m.version}`) : null,
     state);
@@ -362,6 +436,29 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       ? el("button", { type: "button", class: "wiki-versions-button", onclick: () => this.#versions(m.id!) }, t("wiki-versions")) : null;
     return el("section", { class: "wiki-object", "aria-label": t("wiki-object-view") },
       el("div", { class: "wiki-object-head" }, toggle, versions), el("div", { class: "wiki-versions" }), body);
+  }
+
+  /** Icon, name and type of a default view: a line of the object view, the head of a hit. */
+  #entryLine(e: { icon: string | null; type: string; name: string }, name: HTMLElement) {
+    // the file only gives the shape of the icon: it is a mask, never content of the page
+    const icon = el("span", { class: e.icon ? "wiki-icon" : "wiki-icon wiki-icon-none", "aria-hidden": "true" });
+    if (e.icon) icon.style?.setProperty("--wiki-icon", `url("${e.icon}")`);
+    return [icon, e.name ? name : null, e.type ? el("span", { class: "wiki-chip" }, e.type) : null];
+  }
+
+  /** Per default view its description, its fields and the views of the application it names. */
+  #summaries(entries: Entry[]) {
+    const t = this.#t;
+    return entries.filter((e) => e.description || e.fields.length || e.views.length).map((e) => {
+      let text: Node | string = e.description;
+      if (text && renderDescription) try { text = renderDescription(e.description); } catch { text = e.description; }
+      return el("div", { class: "wiki-summary" },
+        entries.length > 1 ? el("p", { class: "wiki-muted" }, e.type) : null,
+        text ? el("div", { class: "wiki-description" }, text) : null,
+        e.fields.length ? el("dl", {}, e.fields.flatMap((f) => [el("dt", {}, f.label), el("dd", {}, f.value)])) : null,
+        // the frame's own addresses: these links leave the wiki
+        e.views.length ? el("p", { class: "wiki-summary-views" }, t("wiki-open-in-app"), ": ", e.views.map((v) => el("a", { href: v.href }, v.label))) : null);
+    });
   }
 
   #objectDetails(m: ObjectModel) {
@@ -412,7 +509,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     const h = document.createElement("base-version-history") as HTMLElement & Record<string, unknown>;
     h.addEventListener("version-open", (ev: Event) => {
       const v = Number((ev as CustomEvent).detail?.version);
-      if (Number.isInteger(v) && v > 0) this.go({ ...this.#address!, v });
+      if (Number.isInteger(v) && v > 0) this.go({ ...withoutSearch(this.#address!), v });
     });
     Object.assign(h, { api: this.api, t: this.#t, lang: this.lang, selectOnly: true });
     host.append(h);
@@ -616,6 +713,182 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
         k.type ? el("span", { class: "wiki-muted" }, ` (${k.type})`) : null))),
       kids.truncated ? el("p", { class: "wiki-muted" }, t("wiki-truncated")) : null);
   }
+
+  // ---- search -----------------------------------------------------------------------------------
+  #searchForm() {
+    const t = this.#t;
+    this.#input = el("input", { type: "search", name: "q", maxlength: "1024", autocomplete: "off",
+      oninput: () => this.#typed(), onkeydown: (ev: KeyboardEvent) => this.#key(ev) }) as HTMLInputElement;
+    return el("form", { class: "wiki-search", role: "search", "aria-label": t("wiki-search"), onsubmit: (ev: Event) => {
+      ev.preventDefault();
+      const q = this.#input!.value;
+      if (searches(q, false)) this.#begin(q);
+    } }, el("label", {}, t("wiki-search"), " ", this.#input));
+  }
+  #hitRegion() {
+    const h = this.#hits;
+    h.notes = el("ul", { class: "wiki-hit-notes wiki-muted", hidden: true });
+    h.count = el("p", { class: "wiki-hit-count", role: "status" });
+    h.all = el("div");
+    h.list = el("ul", { class: "wiki-hit-list", "aria-label": this.#t("wiki-search-hits") });
+    h.foot = el("div");
+    h.region = el("div", { class: "wiki-hits", hidden: true }, h.notes, h.count, h.all, h.list, h.foot);
+    return h.region;
+  }
+  /** The search as part of an address. */
+  #searchPart(): Pick<Address, "q" | "all"> | null {
+    return this.#search && { q: this.#search.q, ...(this.#search.all ? { all: true as const } : {}) };
+  }
+
+  #typed() {
+    this.#stopTimer();
+    const q = this.#input!.value;
+    if (!q.trim()) return this.#endSearch();
+    if (searches(q, true) && q.trim() !== this.#search?.q) this.#timer = setTimeout(() => this.#begin(q), WAIT);
+  }
+  #key(ev: KeyboardEvent) {
+    if (ev.key !== "Escape" || ev.isComposing) return;
+    ev.preventDefault();
+    if (!this.#input!.value) return this.#input!.blur();
+    this.#input!.value = "";
+    this.#endSearch();
+  }
+  #stopTimer() { if (this.#timer != null) clearTimeout(this.#timer); this.#timer = null; }
+
+  /**
+   * Searches and writes the address: one entry in the history per search, however much is typed, so
+   * that Back returns to the node the search was started at.
+   */
+  #begin(text: string, all = text.trim() === this.#search?.q && this.#search.all) {
+    const q = text.trim(), had = !!this.#address?.q;
+    this.#address = { ...(this.#address ? withoutSearch(this.#address) : { a: "", n: "", v: null }), q, ...(all ? { all: true as const } : {}) };
+    const hash = formatAddress(pageKey, this.#address);
+    if (had) history.replaceState(null, "", hash); else history.pushState(null, "", hash);
+    this.#ask(q, all);
+  }
+  /** The first page of a search; the hits shown stay until its answer is there. */
+  #ask(q: string, all: boolean) {
+    this.#stopTimer();
+    this.#search = { q, all };
+    this.#searched++;
+    this.#next = null;
+    this.#parts.main!.hidden = true;
+    this.#hits.region!.hidden = false;
+    this.#hits.all!.replaceChildren();
+    this.#hits.foot!.replaceChildren();
+    return this.#page();
+  }
+  /** Asks for the first page, or for the one after the marker. */
+  async #page() {
+    const search = this.#search!, after = this.#next, h = this.#hits, t = this.#t;
+    this.#abort?.abort();
+    const ctl = this.#abort = new AbortController();
+    const asked = ++this.#asked;
+    h.region!.setAttribute("aria-busy", "true");
+    let body: unknown, next: string | null;
+    try {
+      const r = await this.api(searchPath(search.q, search.all, after), { signal: ctl.signal });
+      next = nextMarker(r.headers);
+      body = await r.json();
+    } catch (e) {
+      // the frame's api reports a request given up like a lost connection
+      if (asked !== this.#asked || ctl.signal.aborted) return;
+      h.region!.setAttribute("aria-busy", "false");
+      const s = describe(e, "search");
+      if (s.where === "none") { this.#forget(); this.#dropHits(); return; }
+      if (!after) this.#clearHits();
+      const again = s.retry && (!after || (e as { error_id?: string }).error_id === "search.bad_cursor");
+      h.foot!.replaceChildren(
+        el("div", { class: "wiki-alert", role: "alert" }, s.text ?? t(s.key), s.hint ? el("div", { class: "wiki-muted" }, s.hint) : null),
+        again ? el("button", { type: "button", onclick: () => { this.#input!.focus(); this.#ask(search.q, search.all); } }, t("wiki-search-again")) : after ? this.#moreButton() : "");
+      return;
+    }
+    if (asked !== this.#asked) return;
+    h.region!.setAttribute("aria-busy", "false");
+    if (!after) this.#clearHits();
+    const found = hitsOf(body);
+    // between two pages objects may move: one listed already is not listed again
+    const fresh = found.filter((x) => !this.#listed.has(x.id) && this.#listed.add(x.id));
+    this.#next = found.length ? next : null;
+    const note = (n: Note) => ("text" in n ? n.text : t(n.key, n.args));
+    const notes = notesOf(body);
+    h.notes!.replaceChildren(...notes.map((n) => el("li", {}, note(n))));
+    h.notes!.hidden = !notes.length;
+    h.count!.replaceChildren(note(countLine(body, search.q, this.#listed.size)) + (search.all ? ` — ${t("wiki-search-in-all")}` : ""));
+    if (!this.#listed.size && !search.all) h.all!.replaceChildren(
+      el("p", { class: "wiki-muted" }, t("wiki-search-only-views"), " ",
+        el("button", { type: "button", onclick: () => { this.#input!.focus(); this.#input!.value = search.q; this.#begin(search.q, true); } }, t("wiki-search-all"))));
+    const links = this.#listHits(fresh);
+    h.foot!.replaceChildren(this.#next ? this.#moreButton() : "");
+    if (after) (links[0] ?? h.foot!.querySelector("button"))?.focus();
+  }
+  #moreButton() { return el("button", { type: "button", onclick: () => this.#page() }, this.#t("wiki-search-more")); }
+
+  /** Adds hits to the list. Each leads to its lasting address, and to its node in the view shown once that is known. */
+  #listHits(hits: Hit[]): HTMLElement[] {
+    const t = this.#t, view = this.#address?.a ?? "";
+    const links = hits.map((x) => {
+      const a = el("a", { class: "wiki-object-title" }, x.name);
+      this.#lead(a, hitTarget(x.id, "", null));
+      this.#hits.list!.append(el("li", {},
+        el("div", { class: "wiki-hit-head" }, this.#entryLine(x, a)),
+        x.snippet.length ? el("p", { class: "wiki-snippet" }, x.snippet.map((p) => (p.mark ? el("mark", {}, p.text) : p.text))) : null,
+        x.truncated ? el("p", { class: "wiki-snippet wiki-muted" }, t("wiki-search-truncated")) : null));
+      return a;
+    });
+    if (hits.length && view && view !== "_id") {
+      const searched = this.#searched;
+      this.api(`/v1/aspects/${enc(view)}/locate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: hits.map((x) => x.id) }) })
+        .then((r) => r.json())
+        .then((chains) => { if (searched === this.#searched) hits.forEach((x, i) => this.#lead(links[i], hitTarget(x.id, view, chains))); })
+        .catch(() => { /* the lasting address stays */ });
+    }
+    return links;
+  }
+  #lead(a: HTMLElement, ad: Address) {
+    a.setAttribute("href", formatAddress(pageKey, ad));
+    a.onclick = (ev: MouseEvent) => {
+      if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
+      ev.preventDefault(); this.go(ad);
+    };
+  }
+
+  #clearHits() {
+    const h = this.#hits;
+    this.#listed.clear();
+    this.#next = null;
+    for (const part of [h.notes, h.count, h.all, h.list, h.foot]) part?.replaceChildren();
+    if (h.notes) h.notes.hidden = true;
+  }
+  /** Gives up what is asked for and empties the list. */
+  #dropHits() {
+    this.#stopTimer();
+    this.#abort?.abort();
+    this.#abort = null;
+    this.#asked++; this.#searched++;
+    this.#clearHits();
+    this.#hits.region?.setAttribute("aria-busy", "false");
+  }
+  /** Ends a search on the page: the node stands in its place again. The address is the caller's. */
+  #closeSearch() {
+    this.#dropHits();
+    this.#search = null;
+    if (this.#input) this.#input.value = "";
+    if (this.#hits.region) this.#hits.region.hidden = true;
+    if (this.#parts.main) this.#parts.main.hidden = false;
+  }
+  /** The field was emptied: back to the node of the address, which is loaded if it was not yet. */
+  #endSearch() {
+    const ad = this.#address, active = this.#search !== null;
+    this.#closeSearch();
+    if (!active) return;
+    this.#address = ad?.a ? withoutSearch(ad) : null;
+    const hash = formatAddress(pageKey, this.#address);
+    history.replaceState(null, "", hash);
+    if (!this.#address) this.#start();
+    else if (this.#loaded !== hash) this.#load();
+  }
+  disconnectedCallback() { this.#dropHits(); }
 
   // ---- errors ----------------------------------------------------------------------------------------
   #fail(e: unknown) {

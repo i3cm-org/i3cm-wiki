@@ -1,8 +1,8 @@
 # The wiki page
 
 This page describes what the wiki page shows and how it behaves: address, loading, object view,
-body, Markdown files, links, children, versions, safety, errors and keyboard use. It describes the
-first increment, version 0.1, and marks as **planned** what waits for a
+body, Markdown files, links, children, versions, safety, errors and keyboard use. It describes
+version 0.2 and marks as **planned** what waits for a
 delivery of the frame or the kernel. "The frame of kernel 0.12" means the frame that comes with
 kernel 0.12, which exports its Markdown renderer to modules; an older frame does not. The frame (the
 browser interface of the kernel) and the rules for module pages are
@@ -36,16 +36,16 @@ itself until the frame delivers more is recorded in
 ## Address
 
 ```
-#p=<page>&a=<aspect>[&n=<node>][&v=<version>][&q=<query>]
+#p=<page>[&a=<aspect>][&n=<node>][&v=<version>][&q=<query>][&all=1]
 ```
 
 - `<page>` is the key the frame shows the page under: `wiki/main` with named pages, `wiki` before.
 - `a` and `n` name the node, as everywhere in the frame. `a` without `n` is the root of the view.
   `_id` with `o:<uuid>` reaches any object. `v` selects an older version and must be a positive
-  whole number (see [Versions](#versions)). `q` is reserved for the
-  [search](#search-planned-for-a-later-version);
-  the page reads and writes it but does not evaluate it yet. An address with `q` and without `a`
-  (meant for a search over everything) shows the start today.
+  whole number (see [Versions](#versions)). `q` holds the words of a
+  [search](#search), with or without `a`; `a`, `n` and `v` then name the node shown when the search
+  ends. `all=1` counts only beside `q` and searches all types. A `q` of blanks and any other `all`
+  are ignored.
 - **Written form.** The page writes values encoded as `encodeURIComponent` does, but leaves `/` and
   `:` as they are: `#p=wiki/main&a=_id&n=o:<uuid>`. That holds for every address it writes,
   including the `href` of its links. It reads both forms, with `/` and `:` encoded or not.
@@ -59,9 +59,9 @@ itself until the frame delivers more is recorded in
   followed by loading: one history entry per step and no `hashchange`, so the frame does not rebuild
   the page and removes no parameter. A step to the address already shown writes nothing and loads
   nothing; "Load again" loads without writing the address.
-- Apart from that, `history.replaceState` is used only when the page started without a usable
-  address and chose a view itself; it then writes that view's address. `replaceState` is never a
-  step.
+- Apart from that, `history.replaceState` is used when the page started without a usable address and
+  chose a view itself (it then writes that view's address), and while a [search](#search) goes on or
+  ends. `replaceState` is never a step.
 - A link elsewhere to an address of this page (same tab, module file already loaded) changes the
   hash; the page sees the change and loads the node named.
 - An address that is not valid (a version that is not a positive whole number, `n` or `v` without
@@ -71,7 +71,7 @@ itself until the frame delivers more is recorded in
 
 **With the frame of kernel 0.12** an address opened as a link or typed in stays as given, and every
 change of the hash builds the page anew. Since kernel 0.12.7 a page opened for a node gets the node
-as `context`; version 0.1 does not use it and reads the address itself, as described.
+as `context`; version 0.2 does not use it and reads the address itself, as described.
 
 **With an older frame** that rewrites the address before the module file is loaded, an address
 opened from outside (new tab, bookmark) can lose parameters. Within the page no parameter is lost.
@@ -79,21 +79,48 @@ opened from outside (new tab, bookmark) can lose parameters. Within the page no 
 **Delivered in the frame of kernel 0.12.7, not yet used by the page.** A node context for pages
 ([addressing a
 page](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser)),
-for a view of any module the reader can read. Version 0.1 still reads the address itself.
+for a view of any module the reader can read. Version 0.2 still reads the address itself.
 
 **Wished of the frame.** That the frame sends a `context-change` event instead of rebuilding the page. The page already listens
 for that event, should the frame send it; reading the address ahead of the frame is then no longer
 needed ([decision 0017](../decisions/0017-no-page-flag-for-other-views.md)).
 
-## Search (planned for a later version)
+## Search
 
-Nothing of this is built yet: there is no search field in the page, and the kernel has no search
-yet. The plan: a search field above the page is to send the query to the kernel's full-text search,
-limited to the current view unless the reader widens it to everything. A query is to combine words
-in the texts of objects with attribute values (named as in the front matter); the index is to work
-on the objects, not on files. Hits are to appear as a list (name, type, matching passage), each a
-link to its node; the address keeps the query (`&q=`), so a search can be shared. The details will
-follow the kernel's search interface; see [architecture](../architecture.md#search-planned-for-a-later-version).
+The field stands above the page, next to the choice of a view. It searches everything the reader may
+read, whatever view is shown ([decision 0021](../decisions/0021-one-search-over-everything.md)).
+
+- **Asking.** Typing searches from three characters on, 150 ms after the last key; the last word also
+  matches as the start of a word. Enter searches at once, from one character on. The words go to the
+  kernel as typed: `invoice may`, `"exact phrase"`, `-without`, `a or b`.
+- **Hits** stand in place of the node, best first: icon, name and type from the object's default view,
+  and the passage with the matches marked. A hit leads to its node in the view shown if it is there,
+  else to its lasting address. "More hits" adds the next 20; an object listed already is not listed
+  again.
+- **Count and notes.** A line above the hits gives their number. Notes say when the index is still
+  being built or a language setting is missing, so that few hits do not read as "nothing there".
+- **Types without a default view** are not searched at first. When nothing is found, the page says so
+  and offers "Search all types".
+- **The end.** An empty field, Escape, a hit, a breadcrumb or another view ends the search. After an
+  empty field or Escape the node is back without loading it again.
+- **Address and history.** The address carries the words (`&q=`) and, for all types, `&all=1`, so a
+  search can be shared. A search makes one entry in the history, however much is typed: Back from the
+  hits returns to the node, Back from an opened hit returns to the hits.
+- **Keyboard and screen readers.** The form is a `search` landmark, the count a status that is
+  announced, an error an alert. An answer never moves the focus; after "More hits" it goes to the first
+  new hit. The first Escape empties the field, a second one leaves it. The page takes no key of its
+  own outside the field.
+
+An error stands in place of the hits, the words stay in the field:
+
+| Case | Shown |
+|---|---|
+| the words are refused (400) | the server's description and hint; the reader changes the words |
+| the marker of the next page no longer fits (400 `search.bad_cursor`) | the same below the hits, with "Search again" from the first page |
+| a kernel without a search (404 `request.unknown_path`) | "This server has no search." |
+| not allowed (403, other 404) | "You may not search here." |
+| not available (503), too many requests (429), other server error, no connection | a message and "Search again" |
+| the next page fails | the hits stay, the message below them, and "More hits" for another try |
 
 ## Stable addresses for links
 
@@ -199,15 +226,14 @@ shows; the reader opens it for the rest, and the browser remembers the choice.
 
 The top line holds two controls side by side, never one inside the other:
 
-- the **toggle**, a button with `aria-expanded` and `aria-controls` that carries the name, the
-  types,
-  the room, the version number and its state as text ("object view, folded" or "object view, open");
+- the **toggle**, a button with `aria-expanded` and `aria-controls` that carries the
+  [default views](#default-views) or else the name, the types without one, the room, the version number and its state as text ("object view, folded" or "object view, open");
 - the button **"Versions"** (only for an object that has a version), which stays visible and usable
   while the object view is closed. The version list opens in an area of its own below the line.
 
 | Item | Source | Shown as |
 |---|---|---|
-| name | the entry's display name | first in the top line; the first 8 characters of the id if there is none |
+| name | the entry's display name | first in the top line when no type has a default view; the first 8 characters of the id if there is none |
 | types | `_type` | one chip per type with the type name as text; all types of an object with several |
 | room | `_room`, name from `GET /v1/rooms/{id}/path` (last element) | the room's name. The kernel returns an empty name for a room the reader may not read; then the first 8 characters of the id appear, with no further hint; the same for a request answered 403 or 404. Any other failure shows "not loaded". |
 | version | `_version` | the number in the top line; the button "Versions" next to the toggle |
@@ -221,14 +247,27 @@ give the order and the kind of the attributes; the kernel describes no labels, s
 labelled with its name. If a description cannot be read, the attributes appear alphabetically and
 dates as text; the page never stops for it.
 
+### Default views
+
+A type can describe how its objects are shown. The page asks for these default views
+(`GET /v1/objects/{id}/default-views`) together with the type descriptions and shows them as the
+kernel gives them, in its order
+([decision 0022](../decisions/0022-default-views-as-the-kernel-gives-them.md)):
+
+- **Top line:** one line per default view with its [icon](#safety), its name and its type; then one
+  chip per type without a default view, the room and the version.
+- **Opened**, before the id: per default view the description, rendered by the frame's
+  `renderDescription` (no links, no images); its fields as a list of label and value, text only; and
+  under "Open in the application" links to the views it names. These links leave the wiki page for the
+  application.
+
+An object without default views, a request that fails and an older version (the kernel describes only
+the current state) show the line with name and types, without a message: it shows the same object.
+
 **Planned or wished.**
 
 - Wished of the frame: an object view component that replaces the page's own; the model stays.
-- Once the kernel offers a standard view per type (planned for a later version, see
-  [State](../README.md#state)), the top line is built from it: one line per type that has one, with
-  that type's icon and label; opened, it shows the description and links to the type's most
-  important views, then the attributes.
-- Type icons in the chips, and references in the front matter shown as links once the kernel puts
+- Type icons in the chips and in the list of children, and references in the front matter shown as links once the kernel puts
   them there. Today references are sections of the body and appear there as links.
 
 ## Body
@@ -367,6 +406,10 @@ more rights, in their own origin.
 2. Files are never opened as a page in the reader's origin, see [Files](#files).
 3. No image is fetched for a page: every `img` in the renderer's result is replaced by text, see
    [Body](#body).
+4. The icon of a default view, a file of another module, is only the mask of an empty element; an
+   address outside the icon directory of a module is not used
+   ([decision 0023](../decisions/0023-icons-only-as-a-mask.md)). Names, fields and passages of hits
+   are plain text.
 
 **What the frame's renderer does (the frame of kernel 0.12).** The renderer and its fixed sanitizer
 configuration belong to the frame, are tested there and are described in the kernel's
@@ -459,6 +502,8 @@ content, until the frame offers one that modules can use.
 | too many requests (429) | error bar "Too many requests, please try again in a moment." and "Load again" |
 | other server error | error bar "Server error." with the server's hint below it, and "Load again" |
 | no connection | error bar "No connection." and "Load again" |
+| the search fails | in place of the hits, see [Search](#search); the node is not affected |
+| the default views fail | the top line with name and types, no message |
 | breadcrumbs, children or a Markdown file fail | the rest of the page, with "not loaded" and "Load again" in the place of the part |
 | the name of the room fails (other than 403 or 404) | "not loaded" in place of the room's name |
 | a download fails | the page stays; the error bar reports it |
@@ -481,6 +526,7 @@ The page never stays empty without a message and never uses a dialog box.
   and says "(not found)" as visible text, not only in a tooltip.
 - The error bar is announced (`role="alert"`), the version band and "Loading …" are a status
   (`role="status"`). Neither takes the focus away.
+- After a step the focus stays in the search field if it is there. See [Search](#search) for its keys.
 - Colour is never the only carrier of information.
 
 ## Colours
@@ -501,11 +547,11 @@ its object view and error bar.
   too large. A message may also name the usual way there, but never only describes it. The room and
   the types in the object view are text, not links.
 - [`test/ui/logic.test.mjs`](../../test/ui/logic.test.mjs) tests the logic without DOM: address,
-  view file, link paths and names in paths, error mapping, object view model, settings, older
-  versions.
+  view file, link paths and names in paths, error mapping, object view model, default views, icon
+  addresses, search, settings, older versions.
 - [`test/ui/component.test.mjs`](../../test/ui/component.test.mjs) tests the component against the
-  frame's browser code (start page, object view, partial failures, Markdown files, downloads,
-  another sign-in). It needs the frame's `ui/` directory in `I3CM_FRAME_UI` and is skipped without
+  frame's browser code (start page, object view, default views, search, partial failures, Markdown
+  files, downloads, another sign-in). It needs the frame's `ui/` directory in `I3CM_FRAME_UI` and is skipped without
   it.
 - [`test/static/static.test.mjs`](../../test/static/static.test.mjs) makes sure the template holds
   only the component, there is no fixed colour, no dialog box, no other HTML assignment, no import

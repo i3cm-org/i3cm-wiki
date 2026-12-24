@@ -218,3 +218,255 @@ test("Markdown files: a folded one loads when opened, a failed one offers to loa
   assert.ok(!files().some((p) => p.endsWith("big.md")));
   assert.match(text(big), /wiki-too-large|too large/);
 });
+
+// ---- search and default views ----------------------------------------------------------------
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const rest = async () => { for (let i = 0; i < 10; i++) await settle(); };
+const fire = (e, type, ev = {}) => {
+  const x = { type, button: 0, prevented: false, preventDefault() { this.prevented = true; }, target: e, ...ev };
+  if (typeof e[`on${type}`] === "function") e[`on${type}`](x);
+  for (const f of e.listeners[type] ?? []) f(x);
+  return x;
+};
+const byClass = (v, c) => walk(v).filter((e) => (e.getAttribute?.("class") ?? "").split(" ").includes(c));
+const byRole = (v, r) => walk(v).find((e) => e.getAttribute?.("role") === r);
+const field = (v) => walk(v).find((e) => e.localName === "input");
+const button = (v, key) => walk(v).find((e) => e.localName === "button" && text(e) === key);
+const type = (v, s) => { field(v).value = s; fire(field(v), "input"); };
+const enter = async (v, s) => { field(v).value = s; const ev = fire(byRole(v, "search"), "submit"); await rest(); return ev; };
+const S = (q, more = "") => `GET /v1/search?q=${q}&prefix=true&limit=20&views=declared${more}`;
+const ID = (n) => `0000000${n}-0000-4000-8000-000000000000`;
+const hit = (n, more = {}) => ({ id: ID(n), types: ["docs:Page"], displayName: `Hit ${n}`, snippet: "a **b** c", defaultViews: [{ type: "docs:Page", displayName: `Hit ${n}`, icon: null }], ...more });
+const searched = (api) => api.calls.filter((c) => c.path.startsWith("/v1/search"));
+/** The page at a node of the view docs; `log` holds what is written to the history. */
+async function page(routes = {}, hash = "#p=wiki&a=docs&n=o:1") {
+  const log = [];
+  history.pushState = (_s, _t, h) => { log.push(["push", h]); location.hash = h; };
+  history.replaceState = (_s, _t, h) => { log.push(["replace", h]); location.hash = h; };
+  const { v, api } = await open(hash, {
+    "GET /v1/aspects/docs/entry?node=o%3A1": { body: { node: "o:1", id: "1", displayName: "Plan", name: "Plan" } },
+    "GET /v1/aspects/docs/path?node=o%3A1": { body: [{ node: "g:1", displayName: "Folder", name: "Folder" }, { node: "o:1", displayName: "Plan", name: "Plan" }] },
+    "GET /v1/aspects/docs/children?node=o%3A1&limit=1000": { body: [] },
+    "GET /v1/aspects/docs/index?node=o%3A1&name=Plan": { body: "The plan." },
+    "GET /v1/aspects/docs/entry?node=": { body: { node: "", displayName: "Docs", name: "docs" } },
+    "GET /v1/aspects/docs/path?node=": { body: [] },
+    "GET /v1/aspects/docs/children?node=&limit=1000": { body: [] },
+    ...routes,
+  });
+  await rest();
+  return { v, api, log, main: byClass(v, "wiki-main")[0], region: byClass(v, "wiki-hits")[0] };
+}
+
+test("search: typing asks once after the wait, from three characters; the node stays behind the hits", { skip }, async () => {
+  const { v, api, log, main, region } = await page({ [S("plan")]: { body: { hits: [hit(1)], total: 1 } } });
+  const form = byRole(v, "search");
+  type(v, "pl"); await pause(200);
+  assert.equal(searched(api).length, 0);
+  for (const s of ["pla", "plan"]) type(v, s);
+  assert.equal(searched(api).length, 0, "not before the wait");
+  await pause(200); await rest();
+  assert.equal(searched(api).length, 1);
+  assert.equal(main.hidden, true); assert.equal(region.hidden, false);
+  assert.match(text(region), /wiki-search-one/);
+  assert.deepEqual(log, [["push", "#p=wiki&a=docs&n=o:1&q=plan"]]);
+  assert.equal(byRole(v, "search"), form);
+  type(v, "");
+  assert.equal(main.hidden, false); assert.equal(region.hidden, true);
+  assert.deepEqual(log.at(-1), ["replace", "#p=wiki&a=docs&n=o:1"]);
+  assert.equal(api.calls.filter((c) => c.path.includes("/entry?")).length, 1, "the node is not loaded again");
+  // ending within the wait asks nothing
+  type(v, "plan"); type(v, ""); await pause(200);
+  assert.equal(searched(api).length, 1);
+});
+
+test("search: one entry in the history per search; Enter at once; Escape empties, then leaves", { skip }, async () => {
+  const { v, log, main } = await page({ [S("a")]: { body: { hits: [], total: 0 } }, [S("ab")]: { body: { hits: [hit(1)], total: 1 } } });
+  assert.equal((await enter(v, "a")).prevented, true);
+  const status = byRole(v, "status");
+  await enter(v, "ab");
+  assert.deepEqual(log.map(([k]) => k), ["push", "replace"]);
+  assert.equal(byClass(v, "wiki-hit-count")[0].getAttribute("role"), "status");
+  assert.ok(status);
+  let left = 0; field(v).blur = () => { left++; };
+  fire(field(v), "keydown", { key: "Escape" });
+  assert.equal(field(v).value, ""); assert.equal(main.hidden, false); assert.equal(left, 0);
+  assert.equal(location.hash, "#p=wiki&a=docs&n=o:1");
+  fire(field(v), "keydown", { key: "Escape" });
+  assert.equal(left, 1);
+  await enter(v, "ab");
+  assert.equal(log.at(-1)[0], "push");
+});
+
+test("search: hits lead to their node in the view shown, else to their lasting address", { skip }, async () => {
+  let give; const wait = new Promise((r) => { give = r; });
+  const { v, api, log } = await page({
+    [S("plan")]: { body: { hits: [hit(1), hit(2, { truncated: true })], total: 2 } },
+    "POST /v1/aspects/docs/locate": async () => { await wait; return { body: { [ID(1)]: [{ node: "g:1" }, { node: "o:1" }], [ID(2)]: null } }; },
+  });
+  await enter(v, "plan");
+  const links = byClass(v, "wiki-hit-list")[0].children.map((li) => walk(li).find((e) => e.localName === "a"));
+  assert.deepEqual(links.map((a) => a.getAttribute("href")), [1, 2].map((n) => `#p=wiki&a=_id&n=o:${ID(n)}`));
+  give(); await rest();
+  assert.deepEqual(links.map((a) => a.getAttribute("href")), ["#p=wiki&a=docs&n=o:1", `#p=wiki&a=_id&n=o:${ID(2)}`]);
+  const located = api.calls.filter((c) => c.path.endsWith("/locate"));
+  assert.equal(located.length, 1); assert.deepEqual(located[0].body, { ids: [ID(1), ID(2)] });
+  assert.deepEqual(walk(v).filter((e) => e.localName === "mark").map(text), ["b", "b"]);
+  assert.match(text(v), /wiki-search-truncated/);
+  assert.equal(fire(links[0], "click", { ctrlKey: true }).prevented, false);
+  // also to the node already shown: the search ends and the step is written
+  const before = api.calls.filter((c) => c.path.includes("/entry?")).length;
+  fire(links[0], "click"); await rest();
+  assert.deepEqual(log.at(-1), ["push", "#p=wiki&a=docs&n=o:1"]);
+  assert.equal(field(v).value, ""); assert.equal(byClass(v, "wiki-hits")[0].hidden, true);
+  assert.equal(api.calls.filter((c) => c.path.includes("/entry?")).length, before + 1);
+});
+
+test("search: a breadcrumb and the choice of a view end it", { skip }, async () => {
+  const routes = { [S("plan")]: { body: { hits: [hit(1)], total: 1 } } };
+  let { v, region } = await page(routes);
+  await enter(v, "plan");
+  fire(walk(byClass(v, "wiki-crumbs")[0]).find((e) => e.localName === "a"), "click"); await rest();
+  assert.equal(region.hidden, true); assert.equal(location.hash, "#p=wiki&a=docs&n=g:1");
+  ({ v, region } = await page(routes));
+  await enter(v, "plan");
+  fire(walk(v).find((e) => e.localName === "select"), "change", { target: { value: "_id" } }); await rest();
+  assert.equal(region.hidden, true); assert.equal(location.hash, "#p=wiki&a=_id");
+});
+
+test("search: an address with q asks at once and loads the node only when the search ends", { skip }, async () => {
+  const { v, api, log, main } = await page({ [S("pl", "&all=true")]: { body: { hits: [hit(1)], total: 1 } } }, "#p=wiki&a=docs&n=o:1&q=pl&all=1");
+  assert.equal(field(v).value, "pl"); assert.equal(searched(api).length, 1);
+  assert.deepEqual(log, []);
+  assert.ok(!api.calls.some((c) => c.path.includes("/entry?")));
+  assert.ok(walk(v).some((e) => e.localName === "select"));
+  assert.match(text(v), /wiki-search-in-all/);
+  type(v, ""); await rest();
+  assert.equal(main.hidden, false); assert.match(text(main), /The plan\./);
+  // without a view the page starts as usual after it
+  const second = await page({ [S("pl")]: { body: { hits: [], total: 0 } } }, "#p=wiki&q=pl");
+  assert.ok(walk(second.v).some((e) => e.localName === "select"));
+  assert.ok(!second.api.calls.some((c) => c.path.endsWith("/locate")));
+  type(second.v, ""); await rest();
+  assert.equal(location.hash, "#p=wiki&a=docs");
+});
+
+test("search: a newer request gives up the older one, whose answer or failure shows nothing", { skip }, async () => {
+  let give; const wait = new Promise((r) => { give = r; });
+  const { v, api, region } = await page({
+    [S("first")]: { body: { hits: [hit(1)], total: 21 }, headers: { "i3cm-next": "m1" } },
+    [S("slow")]: async () => { await wait; return { body: { hits: [hit(2)], total: 1 } }; },
+    [S("last")]: { body: { hits: [hit(3)], total: 1 } },
+  });
+  await enter(v, "first");
+  const signals = [];
+  const wrapped = (p, init) => {
+    if (!p.startsWith("/v1/search")) return api(p, init);
+    signals.push(init.signal);
+    if (p.includes("q=gone")) return new Promise((_, no) => init.signal.addEventListener("abort", () => no(Object.assign(new Error("x"), { name: "NetworkError" }))));
+    return api(p, init);
+  };
+  v.__frame.api = wrapped; v.update();
+  assert.equal(region.children[3].children.length, 0, "another api empties the list");
+  await enter(v, "first");
+  await enter(v, "slow");
+  assert.match(text(region), /Hit 1/, "the old hits stay until the answer");
+  assert.equal(button(v, "wiki-search-more"), undefined);
+  assert.equal(region.getAttribute("aria-busy"), "true");
+  await enter(v, "gone");
+  await enter(v, "last");
+  // (the first was answered; giving it up changes nothing)
+  assert.deepEqual(signals.slice(1).map((s) => s.aborted), [true, true, false]);
+  give(); await rest();
+  assert.match(text(region), /Hit 3/); assert.doesNotMatch(text(region), /Hit 2|offline/);
+  assert.equal(region.getAttribute("aria-busy"), "false");
+});
+
+test("search: further pages are added, none twice; a failed page keeps the hits and the button", { skip }, async () => {
+  let fail = { status: 500, body: { error_id: "x" } };
+  const { v, api, region } = await page({
+    [S("plan")]: { body: { hits: [hit(1), hit(2)], total: 3 }, headers: { "i3cm-next": "m1" } },
+    [S("plan", "&after=m1")]: () => fail ?? { body: { hits: [hit(2), hit(3)], total: 3 } },
+  });
+  await enter(v, "plan");
+  const list = byClass(v, "wiki-hit-list")[0];
+  const more = async () => { fire(button(v, "wiki-search-more"), "click"); await rest(); };
+  await more();
+  assert.equal(list.children.length, 2); assert.match(text(byRole(region, "alert")), /wiki-error-server/); assert.ok(button(v, "wiki-search-more"));
+  fail = { status: 400, body: { error_id: "search.bad_cursor", description: "Bad marker." } };
+  await more();
+  assert.match(text(byRole(region, "alert")), /Bad marker\./); assert.equal(button(v, "wiki-search-more"), undefined);
+  fire(button(v, "wiki-search-again"), "click"); await rest();
+  fail = null;
+  await more();
+  assert.deepEqual(list.children.map((li) => text(walk(li).find((e) => e.localName === "a"))), ["Hit 1", "Hit 2", "Hit 3"]);
+  assert.equal(button(v, "wiki-search-more"), undefined);
+  assert.equal(searched(api).length, 5);
+});
+
+test("search: no hits offers all types; errors stand in place of the hits", { skip }, async () => {
+  let ok = false;
+  const { v, api, region } = await page({
+    [S("none")]: { body: { hits: [], total: 0, complete: false, progress: 5 } },
+    [S("none", "&all=true")]: { body: { hits: [hit(1, { defaultViews: [] })], total: 1 } },
+    [S("many")]: { status: 400, body: { error_id: "search.too_many_terms", description: "Too many words.", hint: "Use fewer." } },
+    [S("off")]: () => (ok ? { body: { hits: [hit(2)], total: 1 } } : { status: 503, body: { error_id: "search.unavailable" } }),
+  });
+  await enter(v, "none");
+  assert.match(text(region), /note-building.*wiki-search-none.*only-views/);
+  fire(button(v, "wiki-search-all"), "click"); await rest();
+  assert.match(location.hash, /&q=none&all=1$/); assert.match(text(region), /Hit 1/);
+  assert.equal(button(v, "wiki-search-all"), undefined);
+  await enter(v, "many");
+  assert.doesNotMatch(location.hash, /all=1/);
+  assert.match(text(byRole(region, "alert")), /Too many words\..*Use fewer\./); assert.doesNotMatch(text(region), /Hit 1/);
+  assert.equal(button(v, "wiki-search-again"), undefined); assert.equal(field(v).value, "many");
+  await enter(v, "off");
+  ok = true; fire(button(v, "wiki-search-again"), "click"); await rest();
+  assert.match(text(region), /Hit 2/); assert.equal(byRole(region, "alert"), undefined);
+  assert.equal(searched(api).length, 5);
+  assert.equal(byClass(v, "wiki-alert").length, 0);
+});
+
+const FRONT = '---\n_id: "1"\n_type: ["mail:Mail", "docs:Doc"]\n_version: 4\n---\nBody';
+test("default views make the top line of the object view; the types without one stay", { skip }, async () => {
+  let give; const wait = new Promise((r) => { give = r; });
+  const icon = "/v1/ui/modules/mail/icons/mail.svg";
+  const { v, api } = await page({
+    "GET /v1/aspects/docs/index?node=o%3A1&name=Plan": { body: FRONT },
+    "GET /v1/objects/1/default-views": async () => { await wait; return { body: { id: "1", entries: [{ type: "mail:Mail", displayName: "Offer", icon, description: "From **B**",
+      fields: [{ label: "Sender", value: "<b>B</b>" }], views: [{ label: "Threads", aspect: "mail:threads", href: "#a=mail:threads&n=o:1" }] }] } }; },
+  });
+  assert.equal(byClass(v, "wiki-object").length, 0, "not before the answer");
+  give(); await rest();
+  const [toggle] = byClass(v, "wiki-object-head")[0].children;
+  assert.match(text(toggle), /Offermail:Maildocs:Doc/);
+  assert.equal(byClass(toggle, "wiki-icon").length, 1);
+  assert.equal(byClass(toggle, "wiki-versions-button").length, 0);
+  const body = byClass(v, "wiki-object-body")[0];
+  assert.match(text(body), /From \*\*B\*\*Sender<b>B<\/b>wiki-open-in-app: Threads/);
+  assert.equal(walk(body).find((e) => e.localName === "a").getAttribute("href"), "#a=mail:threads&n=o:1");
+  assert.ok(!walk(v).some((e) => ["svg", "img", "object", "iframe", "use"].includes(e.localName)));
+  assert.ok(!api.calls.some((c) => c.path.includes("/icons/")));
+});
+
+test("without default views, or when they fail, the line shows name and types; none for a version", { skip }, async () => {
+  for (const answer of [{ body: { entries: [] } }, { status: 404, body: {} }, { status: 500, body: {} }]) {
+    const { v } = await page({ "GET /v1/aspects/docs/index?node=o%3A1&name=Plan": { body: FRONT }, "GET /v1/objects/1/default-views": answer });
+    assert.match(text(byClass(v, "wiki-object-head")[0]), /^Planmail:Maildocs:Doc/);
+    assert.doesNotMatch(text(v), /wiki-part-failed|wiki-error/);
+  }
+  const { api } = await page({ "GET /v1/aspects/docs/index?node=o%3A1&name=Plan&at=4": { body: FRONT } }, "#p=wiki&a=docs&n=o:1&v=4");
+  assert.ok(!api.calls.some((c) => c.path.endsWith("/default-views")));
+});
+
+test("a node that finishes loading leaves the focus in the search field", { skip }, async () => {
+  let give; const wait = new Promise((r) => { give = r; });
+  const { v } = await page({ "GET /v1/aspects/docs/children?node=o%3A1&limit=1000": async () => { await wait; return { body: [] }; } });
+  const P = HTMLElement.prototype, focus = P.focus;
+  const seen = []; P.focus = function () { seen.push(this.localName); };
+  document.activeElement = field(v);
+  give(); await rest();
+  P.focus = focus; delete document.activeElement;
+  assert.match(text(v), /The plan\./);
+  assert.deepEqual(seen, []);
+});

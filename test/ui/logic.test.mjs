@@ -6,7 +6,8 @@ import { parseAddress, formatAddress, objectAddress } from "../../i3cm/ui/addres
 import { parseView, parseFrontMatter, get } from "../../i3cm/ui/frontmatter.ts";
 import { classify, walk, named } from "../../i3cm/ui/links.ts";
 import { describe } from "../../i3cm/ui/errors.ts";
-import { buildModel, typeInfo, showValue } from "../../i3cm/ui/object-view-model.ts";
+import { buildModel, defaultViews, iconPath, typeInfo, showValue } from "../../i3cm/ui/object-view-model.ts";
+import { searchPath, searches, nextMarker, snippetParts, hitsOf, countLine, notesOf, hitTarget } from "../../i3cm/ui/search.ts";
 import { keys, readOpen, writeOpen, readAspect, writeAspect } from "../../i3cm/ui/settings.ts";
 
 test("names in paths: pathName of the kernel wins, else name or fallback name", () => {
@@ -149,4 +150,93 @@ test("version: the object at a version becomes the front matter as the kernel wo
   assert.equal(needsOlder(parseFrontMatter("_version: 9"), 4), true);
   assert.equal(needsOlder(parseFrontMatter("_version: 9"), null), false);
   assert.equal(needsOlder(null, 4), false);
+});
+
+test("address: a search with and without a view, all types only beside it", () => {
+  assert.deepEqual(parseAddress("#p=wiki/main&q=plan"), { ok: true, address: { a: "", n: "", v: null, q: "plan" } });
+  assert.deepEqual(parseAddress("#p=wiki/main&a=docs&n=o:1&q=a%20b&all=1"), { ok: true, address: { a: "docs", n: "o:1", v: null, q: "a b", all: true } });
+  for (const h of ["#p=wiki&q=%20", "#p=wiki&all=1", "#p=wiki&q="]) assert.deepEqual(parseAddress(h), { ok: true, address: null }, h);
+  assert.equal("all" in parseAddress("#a=docs&all=1").address, false);
+  assert.equal("all" in parseAddress("#q=x&all=true").address, false);
+  assert.equal(parseAddress("#q=x&n=o:1").ok, false);
+  for (const ad of [{ a: "", n: "", v: null, q: "a/b & c", all: true }, { a: "docs", n: "o:1", v: 3, q: "x" }])
+    assert.deepEqual(parseAddress(formatAddress("wiki/main", ad)), { ok: true, address: ad });
+  assert.equal(formatAddress("wiki", { a: "docs", q: "", all: true }), "#p=wiki&a=docs");
+});
+
+test("search: the request carries the words as typed and nothing it does not need", () => {
+  const p = new URL(searchPath('  "exact phrase" -not or x ', false), "http://x").searchParams;
+  assert.deepEqual([...p], [["q", '"exact phrase" -not or x'], ["prefix", "true"], ["limit", "20"], ["views", "declared"]]);
+  const more = new URL(searchPath("ä", true, "m/1"), "http://x").searchParams;
+  assert.equal(more.get("q"), "ä"); assert.equal(more.get("all"), "true"); assert.equal(more.get("after"), "m/1");
+  assert.deepEqual([searches("ab ", true), searches("abc", true), searches("a", false), searches("  ", false)], [false, true, true, false]);
+});
+
+test("search: marker, snippet, hits", () => {
+  assert.equal(nextMarker(new Headers({ "I3cm-Next": "m1" })), "m1");
+  assert.equal(nextMarker(new Map([["i3cm-next", "m2"]])), "m2");
+  assert.equal(nextMarker(new Map()), null);
+  assert.deepEqual(snippetParts("The **zucchini** grows"), [{ text: "The ", mark: false }, { text: "zucchini", mark: true }, { text: " grows", mark: false }]);
+  assert.deepEqual(snippetParts("a **b"), [{ text: "a ", mark: false }, { text: "b", mark: true }]);
+  assert.deepEqual(snippetParts(undefined), []);
+  const icon = "/v1/ui/modules/docs/icons/page.svg";
+  const [a, b, c] = hitsOf({ hits: [
+    { id: "11111111-2222", types: ["docs:Page"], displayName: "Hit", snippet: "x", truncated: true, defaultViews: [{ type: "docs:Doc", displayName: "Garden", icon }] },
+    { id: "22222222-3333", types: ["docs:Note"], displayName: "Own name" }, { id: "33333333-4444" }, null] });
+  assert.deepEqual([a.name, a.type, a.icon, a.truncated], ["Garden", "docs:Doc", icon, true]);
+  assert.deepEqual([b.name, b.type, b.icon, b.truncated], ["Own name", "docs:Note", null, false]);
+  assert.deepEqual([c.name, c.type], ["33333333", ""]);
+  assert.deepEqual(hitsOf(null), []);
+});
+
+test("search: the count, what the answer warns about, where a hit leads", () => {
+  assert.equal(countLine({ total: 0 }, "x", 0).key, "wiki-search-none");
+  assert.equal(countLine({ total: 1 }, "x", 1).key, "wiki-search-one");
+  assert.deepEqual(countLine({ total: 7 }, "x", 5), { key: "wiki-search-count", args: { n: 7 } });
+  assert.deepEqual(countLine({ totalAtLeast: 10000 }, "x", 20), { key: "wiki-search-at-least", args: { n: 10000 } });
+  const notes = notesOf({ complete: false, progress: 40, rebuilding: true, warnings: ["config.unknown", { id: "config.fallback", description: "d" }, { id: "config.fallback" },
+    { id: "new.one", description: "Something.", hint: "Do this." }, "new.two", { id: "toString" }] });
+  assert.deepEqual(notes.map((n) => n.key ?? n.text), ["wiki-search-note-building", "wiki-search-note-rebuilding", "wiki-search-note-unknown",
+    "wiki-search-note-fallback", "Something. Do this.", "wiki-search-note-other", "wiki-search-note-other"]);
+  assert.equal(notes[0].args.p, 40);
+  assert.deepEqual(notesOf({ complete: true }), []);
+  const lasting = { a: "_id", n: "o:ab", v: null, q: "" };
+  assert.deepEqual(hitTarget("AB", "docs", { AB: [{ node: "g:1" }, { node: "o:ab" }] }), { a: "docs", n: "o:ab", v: null, q: "" });
+  for (const [view, chains] of [["docs", { AB: null }], ["docs", null], ["", { AB: [{ node: "x" }] }], ["_id", { AB: [{ node: "x" }] }]])
+    assert.deepEqual(hitTarget("AB", view, chains), lasting);
+});
+
+test("errors of the search are shown in place of the hits", () => {
+  const f = (status, error_id, more = {}) => describe({ status, error_id, ...more }, "search");
+  assert.deepEqual(f(400, "search.too_many_terms", { description: "Too many.", hint: "Fewer." }), { key: "wiki-search-refused", where: "search", retry: false, text: "Too many.", hint: "Fewer." });
+  assert.equal(f(400, "search.bad_cursor").retry, true);
+  assert.equal(f(404, "request.unknown_path").key, "wiki-search-missing");
+  assert.equal(f(404, "rights.denied").key, "wiki-search-denied");
+  assert.equal(f(403).key, "wiki-search-denied");
+  assert.deepEqual(f(503, "search.unavailable"), { key: "wiki-search-unavailable", where: "search", retry: true });
+  assert.equal(f(429).key, "wiki-error-busy");
+  assert.equal(f(500).key, "wiki-error-server");
+  assert.equal(f(401).where, "none");
+  assert.deepEqual(describe(new TypeError("x"), "search"), { key: "wiki-error-offline", where: "search", retry: true });
+});
+
+test("default views: entries in the kernel's order, the types without one, only safe addresses", () => {
+  const m = defaultViews({ entries: [
+    { type: "mail:Mail", displayName: "Offer", icon: "/v1/ui/modules/mail/icons/mail-open.svg", description: "From **B**",
+      fields: [{ label: "Sender", value: "B" }, { label: "Empty", value: null }, { value: "x" }],
+      views: [{ aspect: "mail:threads", label: "Threads", href: "#a=mail:threads&n=o:1" }, { aspect: "x", href: "javascript:alert" }, { aspect: "mail:all", href: "#a=mail:all&n=o:1" }] },
+    { type: "tasks:Task", displayName: "", icon: null }, { type: "docs:Doc", general: true }, { displayName: "no type" }] }, ["mail:Mail", "docs:Doc", "tasks:Task"]);
+  assert.deepEqual(m.entries.map((e) => e.type), ["mail:Mail", "tasks:Task"]);
+  assert.deepEqual(m.rest, ["docs:Doc"]);
+  assert.deepEqual(m.entries[0].fields, [{ label: "Sender", value: "B" }]);
+  assert.deepEqual(m.entries[0].views, [{ label: "Threads", href: "#a=mail:threads&n=o:1" }, { label: "mail:all", href: "#a=mail:all&n=o:1" }]);
+  for (const x of [null, {}, { entries: [] }, { entries: [{ type: "a:B", general: true }] }]) assert.equal(defaultViews(x, []), null);
+});
+
+test("icons: only files of a module's icon directory", () => {
+  assert.equal(iconPath("/v1/ui/modules/my-mod/icons/a_b-1.svg"), "/v1/ui/modules/my-mod/icons/a_b-1.svg");
+  for (const x of [null, 1, "", "https://x.example/v1/ui/modules/m/icons/a.svg", "//x/v1/ui/modules/m/icons/a.svg", "data:image/svg+xml,x",
+    '/v1/ui/modules/m/icons/a".svg', "/v1/ui/modules/m/icons/a).svg", "/v1/ui/modules/m/icons/a b.svg", "/v1/ui/modules/m/icons/a\\b.svg",
+    "/v1/ui/modules/m/icons/../a.svg", "/v1/ui/modules/%2e%2e/icons/a.svg", "/v1/ui/modules/../icons/a.svg", "/v1/ui/modules/m/icons/x/a.svg",
+    "/v1/ui/modules/m/icons/a.png", "/v1/ui/modules/m/a.svg", "/v1/ui/modules/m/icons/a.svg\n"]) assert.equal(iconPath(x), null, String(x));
 });

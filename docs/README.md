@@ -38,8 +38,8 @@ The kernel's documentation explains the concepts these pages build on:
 
 ## State
 
-These pages describe version 0.1, the first increment: a working page. The search and the standard
-view per type are not part of 0.1; they are planned for a later version.
+These pages describe version 0.2: the page of version 0.1 with the search and the default views of
+the types.
 
 How to read the words below:
 
@@ -59,7 +59,12 @@ Things that are not decided yet are listed under [Open questions](#open-question
 - the page with its own address, shareable and with a working back button
   ([decision 0012](decisions/0012-the-page-keeps-its-own-address.md));
 - the list of views, the start page of a view, breadcrumbs, the list of children (up to 5,000);
-- the object view from the front matter, collapsed to its top line, with a "Versions" button;
+- a search over everything the reader may read, with its own address
+  ([decision 0021](decisions/0021-one-search-over-everything.md));
+- the object view from the front matter, collapsed to its top line, with a "Versions" button; the top
+  line comes from the default views of the object's types
+  ([decision 0022](decisions/0022-default-views-as-the-kernel-gives-them.md)), with their icons
+  ([decision 0023](decisions/0023-icons-only-as-a-mask.md));
 - the body and the Markdown files of a node below it
   ([decision 0013](decisions/0013-markdown-files-below-the-body.md)), as plain text with every
   frame;
@@ -92,19 +97,13 @@ module carries until then are recorded in
 **Planned in the module:** images shown as images (today as their alternative text,
 [decision 0014](decisions/0014-images-as-alternative-text.md)); a preview for plain text files.
 
-**Planned in the kernel, for a later version:**
-
-- **Standard view per type.** The kernel is to describe, per type, how an object is shown: icon,
-  label, a short description and its most important views. The top line of the object view will be
-  built from it, one line per type that has one; opened, it will show the description and links to
-  those views. Until then the top line shows name, types, room and version.
-- **Search.** The kernel is to build the full-text index over its objects and the search endpoint;
-  the wiki page is to offer a search over the current view, and the frame's main view a search over
-  everything. There is no search in the kernel and no search field in the page yet.
-
 **Delivered in the kernel** (released, see its
 [changelog](https://github.com/i3cm-org/i3cm-base/blob/main/CHANGELOG.md)):
 
+- **Default views (used since 0.2).** Types describe how an object is shown: icon, name, a short
+  description, fields and views
+  ([API](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#default-views)).
+- **Search (used since 0.2).** A full-text index over the objects and `GET /v1/search`.
 - **Files served safely (0.12.0).** Files are served with `nosniff` and a `sandbox`
   content security policy, as a second line of defence behind the page's own rule
   ([kernel decision
@@ -125,8 +124,7 @@ module carries until then are recorded in
   one ([decision 0006](decisions/0006-visible-through-an-empty-room.md),
   [tenant administration](tenant-admin/README.md#who-sees-the-page)).
 
-Not part of version 0.1: the search and the standard view per type (planned for a later version,
-see above); editing, static export, differences between versions, comments.
+Not part of version 0.2: editing, static export, differences between versions, comments.
 
 ## Requires
 
@@ -141,20 +139,20 @@ see above); editing, static export, differences between versions, comments.
   the module
   needs the base class for components (`I3cmElement`), `el()` and the `api`, texts and language the
   frame hands to a component. Nothing else is required to run.
-- **Used when the frame has it** (the frame of kernel 0.12 has all three): the Markdown renderer
-  `renderMarkdown`, the version list
+- **Used when the frame has it** (the frame of kernel 0.12.8 has all of them): the Markdown renderer
+  `renderMarkdown`, the renderer for descriptions `renderDescription`, the version list
 [`base-version-history`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#version-history)
   with its event `version-open`, and, for other
   modules, `pageHref`. With a frame that lacks the renderer, text is plain text; without the event,
   the version list works in its own form.
 
-Version 0.1 was tested with kernel 0.12.8 and its frame; release notes are in the
+Version 0.2 is tested with kernel 0.12.8 and its frame; release notes are in the
 [changelog](../CHANGELOG.md).
 
 ## Open questions
 
 - **A node context for pages (delivered in the frame of kernel 0.12.7, not yet used by the
-  page).** The frame passes the node for a view of any module the reader can read. Version 0.1
+  page).** The frame passes the node for a view of any module the reader can read. Version 0.2
   still reads the address itself; using the context is planned for a later version. Wished beyond
   that: an event on changes instead of rebuilding the page. An earlier wish for a page flag
   in the kernel is withdrawn ([decision 0017](decisions/0017-no-page-flag-for-other-views.md)).
@@ -179,6 +177,8 @@ Version 0.1 was tested with kernel 0.12.8 and its frame; release notes are in th
   it generates, so a node with such a name cannot be reached by its generated link.
 - **Labels for attributes.** The kernel describes no labels; attributes are labelled with their
   names.
+- **Three characters to search while typing.** Provisional, like the wait of 150 ms after the last
+  key ([decision 0021](decisions/0021-one-search-over-everything.md)).
 - **Size limit for Markdown files.** 1 MiB is provisional and is set after measuring
   ([decision 0013](decisions/0013-markdown-files-below-the-body.md)).
 - **A page next to the frame's navigation tree (an idea in the frame, not decided).** The page

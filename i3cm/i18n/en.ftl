@@ -7,6 +7,7 @@ wiki-empty = This node has no page and no children.
 wiki-object-view = object view
 wiki-room = Room
 wiki-version = Version
+wiki-frozen = frozen
 wiki-id = Id
 wiki-copy = Copy
 wiki-versions = Versions

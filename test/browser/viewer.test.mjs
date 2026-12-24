@@ -268,6 +268,9 @@ test("default view: icon, name and type in the first line; description, further 
   const none = await open("wide", at("_id", o("plain")));
   await heading(none, "Notebook");
   assert.equal(await none.locator(".wiki-object .wiki-icon:not(.wiki-icon-none)").count(), 0);
+  // the fixture freezes this one
+  assert.equal(await none.locator(".wiki-object-head .wiki-chip", { hasText: "frozen" }).count(), 1);
+  assert.equal(await page.locator(".wiki-object-head .wiki-chip", { hasText: "frozen" }).count(), 0);
   assert.deepEqual([page.failed, none.failed], [[], []]);
 });
 

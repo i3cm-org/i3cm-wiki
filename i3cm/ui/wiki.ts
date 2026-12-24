@@ -446,13 +446,14 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     const types = get(front, "_type");
     const list = Array.isArray(types) ? types.filter((x): x is string => typeof x === "string") : [];
     const room = get(front, "_room"), oid = get(front, "_id");
-    const [infos, roomName, views] = await Promise.all([
+    const now = current && typeof oid === "string" && oid ? `/v1/objects/${enc(oid)}` : null;
+    const [infos, roomName, views, frozen] = await Promise.all([
       Promise.all(list.map((ty) => this.#type(ty))),
       typeof room === "string" ? this.#roomName(room) : Promise.resolve(null),
       // only of the current state; when they cannot be had, the line below shows the same object
-      current && typeof oid === "string" && oid
-        ? this.api(`/v1/objects/${enc(oid)}/default-views`).then((r) => r.json()).then((x) => defaultViews(x, list)).catch(() => null)
-        : Promise.resolve(null),
+      now ? this.api(`${now}/default-views`).then((r) => r.json()).then((x) => defaultViews(x, list)).catch(() => null) : null,
+      // neither the front matter nor the default views tell; the mark only explains, so a failure is silent
+      now ? this.api(now).then((r) => r.json()).then((x) => x?.frozen === true).catch(() => false) : false,
     ]);
     const m = buildModel(front, node, infos, roomName === false ? null : roomName);
     if (roomName === false) m.roomLabel = t("wiki-part-failed");
@@ -475,6 +476,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     ...(views?.rest ?? m.types).map((ty) => el("span", { class: "wiki-chip" }, ty)),
     m.roomLabel ? el("span", { class: "wiki-muted" }, `${t("wiki-room")}: ${m.roomLabel}`) : null,
     m.version != null ? el("span", { class: "wiki-muted" }, `${t("wiki-version")} ${m.version}`) : null,
+    frozen ? el("span", { class: "wiki-chip" }, t("wiki-frozen")) : null,
     state);
     const versions = m.id && m.version != null
       ? el("button", { type: "button", class: "wiki-versions-button", onclick: () => this.#versions(m.id!) }, t("wiki-versions")) : null;

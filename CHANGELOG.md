@@ -2,6 +2,12 @@
 
 Release notes of the `wiki` module, newest first.
 
+## Unreleased
+
+**Added**
+
+- The object view says when an object is frozen. This takes one more request per node.
+
 ## 0.2.2 (2026-12-24)
 
 **Fixed**

@@ -26,8 +26,8 @@ const P = (q, after) => `GET /v1/aspects/docs/children?node=o%3A1&q=${q}&prefix=
 const node = (n, more = {}) => ({ node: `o:${n}`, id: String(n), displayName: `Entry ${n}`, name: `Entry ${n}`, ...more });
 const ok = (nodes, next) => ({ body: nodes, ...(next ? { headers: { "i3cm-next": next } } : {}) });
 
-function make(routes) {
-  const api = fakeApi(routes), list = el("div", {}, "the list");
+function make(routes, api = fakeApi(routes)) {
+  const list = el("div", {}, "the list");
   let out = 0;
   const s = mod.childSearch({ api, t: (k, a) => (a ? `${k}:${a.n}` : k), aspect: "docs", node: "o:1", list,
     item: (k) => { const a = el("a", {}, k.displayName), li = el("li", {}, a); li.querySelector ??= () => a; return li; },
@@ -70,7 +70,9 @@ test("typing asks once after the wait, from two characters; Escape and an empty 
   const x = make({ [P("pl")]: ok([node(7), node(8, { file: true }), node(9, { name: "_index" })]) });
   x.type("p"); await pause(200); await rest();
   assert.equal(x.api.calls.length, 0);
-  x.type("pl"); x.type("pl"); await pause(200); await rest();
+  x.type("pl"); x.type("pl"); await pause(50);
+  assert.equal(x.api.calls.length, 0, "not before the wait");
+  await pause(150); await rest();
   assert.equal(x.api.calls.length, 1);
   assert.deepEqual([x.found(), x.count(), x.list.hidden, x.busy()], [["Entry 7"], "wiki-find-count:1", true, "false"]);
   x.type("p"); await pause(200); await rest();
@@ -119,6 +121,40 @@ test("a late answer shows nothing: after a new text, after the end, after stop",
   }
 });
 
+test("a new text gives up the old request, and no wait outlives its search", { skip }, async () => {
+  const signals = [], api = async (path, init) => { signals.push([path, init.signal]); return new Promise(() => {}); };
+  const x = make({}, api);
+  await x.enter("old"); await x.enter("new");
+  assert.deepEqual(signals.map(([, s]) => s.aborted), [true, false]);
+  x.s.stop();
+  assert.equal(signals[1][1].aborted, true);
+  for (const end of [(y) => y.enter("pl"), (y) => y.s.stop(), (y) => y.key("Escape")]) {
+    const y = make({ [P("pl")]: ok([node(1)]) });
+    y.type("pl"); await end(y);
+    const n = y.api.calls.length;
+    await pause(200); await rest();
+    assert.equal(y.api.calls.length, n);
+  }
+  const z = make({ [P("pl")]: ok([node(1)]) });
+  await z.enter("pl"); z.s.stop();
+  assert.deepEqual([z.input.value, z.list.hidden, z.found()], ["", false, []]);
+});
+
+test("a button never mixes two searches: it goes with the next one, and a waiting text comes first", { skip }, async () => {
+  let give; const wait = new Promise((r) => { give = r; });
+  const x = make({ [P("aa")]: ok([node(1)], "o:1"), [P("bb")]: async () => { await wait; return ok([node(2)]); } });
+  await x.enter("aa");
+  assert.deepEqual(x.buttons(), ["wiki-find-more"]);
+  await x.enter("bb");
+  assert.deepEqual([x.found(), x.buttons()], [["Entry 1"], []]);
+  give(); await rest();
+  assert.deepEqual(x.found(), ["Entry 2"]);
+
+  const y = make({ [P("aa")]: ok([node(1)], "o:1"), [P("aab")]: ok([node(3)]) });
+  await y.enter("aa"); y.type("aab"); await y.press("wiki-find-more");
+  assert.deepEqual([y.api.calls.length, y.found(), text(document.activeElement)], [2, ["Entry 3"], "Entry 3"]);
+});
+
 test("errors stand in place of the finds; finds stay when a further page fails, and it goes on from there", { skip }, async () => {
   let fail = true;
   const x = make({ [P("a")]: ok([node(1)], "o:1"), [P("a", "o:1")]: () => (fail ? { status: 503, body: { error_id: "search.unavailable" } } : ok([node(2)])) });
@@ -143,4 +179,11 @@ test("the focus stays with whoever went elsewhere while the kernel searched", { 
   x.input.focus(); give(); await rest();
   assert.equal(x.found().length, 2);
   assert.equal(document.activeElement, x.input);
+
+  let go; const later = new Promise((r) => { go = r; });
+  const y = make({ [P("a")]: ok([node(1)], "o:1"), [P("a", "o:1")]: async () => { await later; return ok([node(2)]); } });
+  await y.enter("a"); await y.press("wiki-find-more");
+  document.activeElement = document.body ?? null; go(); await rest();
+  assert.equal(y.found().length, 2);
+  assert.equal(document.activeElement, document.body ?? null, "a click beside every control counts too");
 });

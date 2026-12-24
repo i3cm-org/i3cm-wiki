@@ -1,7 +1,7 @@
 # Tests in a real browser
 
 They open the page in Chromium against a running instance, as three people with different rights. They
-are not part of CI, which has no instance; run them before a release.
+are not part of CI, which has no instance; run them before a release and against every new version of the frame.
 
 **You need**
 

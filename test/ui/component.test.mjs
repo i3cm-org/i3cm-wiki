@@ -556,6 +556,7 @@ test("another sign-in: neither the hits nor the node behind them stay, and a run
   assert.equal(signal.aborted, true);
   assert.ok(asked.some((p) => p.includes("q=other")));
   assert.doesNotMatch(text(region) + text(main), /Hit 1|The plan/);
+  assert.ok(!walk(v).some((e) => e.localName === "option"), "nor the views");
   fire(field(v), "keydown", { key: "Escape" }); await rest();
   assert.ok(asked.some((p) => p.includes("/entry?")), "the node is asked for anew");
   assert.doesNotMatch(text(main), /The plan/);
@@ -568,4 +569,23 @@ test("a page left while it starts does not write its address", { skip }, async (
   v.isConnected = false; v.disconnectedCallback(); location.hash = "#p=other"; log.length = 0;
   give(); await rest();
   assert.deepEqual(log, []); assert.equal(location.hash, "#p=other");
+});
+
+test("search: a further page without a new hit leaves the focus in the field", { skip }, async () => {
+  const { v } = await page({
+    [S("plan")]: { body: { hits: [hit(1)], total: 1 }, headers: { "i3cm-next": "m1" } }, [S("plan", "&after=m1")]: { body: { hits: [hit(1)], total: 1 } },
+  });
+  await enter(v, "plan");
+  let focused = 0; field(v).focus = () => { focused++; };
+  fire(button(v, "wiki-search-more"), "click"); await rest();
+  assert.equal(button(v, "wiki-search-more"), undefined); assert.equal(focused, 1);
+});
+
+test("default views without a view to open say nothing about the application", { skip }, async () => {
+  const { v } = await page({
+    "GET /v1/aspects/docs/index?node=o%3A1&name=Plan": { body: FRONT },
+    "GET /v1/objects/1/default-views": { body: { entries: [{ type: "mail:Mail", displayName: "Offer", description: "Text.", views: [{ label: "X", href: "https://x.example" }] }] } },
+  });
+  assert.match(text(byClass(v, "wiki-object-body")[0]), /Text\./);
+  assert.doesNotMatch(text(v), /wiki-open-in-app/);
 });

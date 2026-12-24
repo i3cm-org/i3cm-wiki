@@ -102,7 +102,8 @@ read, whatever view is shown ([decision 0021](../decisions/0021-one-search-over-
 - **Types without a default view** are not searched at first. When nothing is found, the page says so
   and offers "Search all types".
 - **The end.** An empty field, Escape, a hit, a breadcrumb or another view ends the search. After an
-  empty field or Escape the node is back; it is loaded only if the page began with the search.
+  empty field or Escape the node is back; it is loaded only if that has not happened yet, for
+  example because the page began with the search.
 - **Address and history.** The address carries the words (`&q=`) and, for all types, `&all=1`, so a
   search can be shared. A search makes one entry in the history, however much is typed: Back from the
   hits returns to the node, Back from an opened hit returns to the hits.

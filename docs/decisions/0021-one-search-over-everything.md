@@ -17,7 +17,7 @@ were.
 2. The words go to the kernel as typed. Typing searches from three characters on, 150 ms after the
    last key; Enter searches at once.
 3. The hits stand in place of the node. The node stays in the page, hidden, and is back when
-   the search ends, without a request unless the page began with the search.
+   the search ends, without a request unless the node was not loaded yet.
 4. The address carries the search (`q`, and `all=1` for all types), with or without a view.
 5. The first request of a search writes one entry to the history; every further change of the words,
    "all types" and the end of the search replace it.

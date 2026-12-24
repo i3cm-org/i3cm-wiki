@@ -166,7 +166,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   #again() {
     this.#seq++;
     this.#loaded = ""; this.#crumbs = []; this.#crumbsFailed = false;
-    this.#parts.main!.replaceChildren(); this.#parts.alert!.replaceChildren(); this.#parts.crumbs!.replaceChildren();
+    this.#parts.main!.replaceChildren(); this.#parts.alert!.replaceChildren(); this.#parts.view!.replaceChildren(); this.#parts.crumbs!.replaceChildren();
     if (this.#search) { this.#ask(this.#search.q, this.#search.all); this.#viewsOnly(); }
     else if (this.#address) this.#load();
     else this.#start();

@@ -120,13 +120,13 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   #abort: AbortController | null = null;
   #next: string | null = null;
   #listed = new Set<string>();
-  /** The search among the children shown; stopped when they go. */
+  /** The search among the children shown, kept as long as its field stands there. */
   #find: { stop: () => void } | null = null;
 
   /** Drops everything seen with the current sign-in. */
   #forget() {
     this.#keys = null; this.#views = null;
-    this.#stopFind();
+    this.#find?.stop();
     this.#typeCache.clear(); this.#folders.clear(); this.#names.clear(); this.#kinds.clear();
   }
 
@@ -318,7 +318,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     this.#loaded = formatAddress(pageKey, ad);
     this.#parts.alert!.replaceChildren();
     this.#folders.clear();
-    this.#stopFind();
+    this.#find?.stop();
     this.#parts.main!.replaceChildren(el("p", { class: "wiki-muted", role: "status" }, t("wiki-loading")));
     try {
       const q = (more = "") => `?node=${enc(ad.n)}${more}`;
@@ -753,7 +753,6 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   }
 
   // ---- children ------------------------------------------------------------------------------------
-  #stopFind() { this.#find?.stop(); this.#find = null; }
   #childList(kids: NodeOut[] & { truncated?: boolean }) {
     const t = this.#t, { a, n } = this.#address!;
     // at the root `_index` is the start page
@@ -765,7 +764,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       k.type ? el("span", { class: "wiki-muted" }, ` (${k.type})`) : null);
     const entries = kids.filter(shown);
     const list = el("div", {}, el("ul", {}, entries.map(item)), kids.truncated ? el("p", { class: "wiki-muted" }, t("wiki-truncated")) : null);
-    this.#stopFind();
+    this.#find?.stop();
     const find = hasSearch(entries, kids.truncated)
       ? childSearch({ api: this.api, t, aspect: a, node: n, list, item, shown, signedOut: () => this.#forget() })
       : null;
@@ -948,7 +947,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     if (!this.#address) this.#start();
     else if (this.#loaded !== hash) this.#load();
   }
-  disconnectedCallback() { this.#dropHits(); this.#stopFind(); }
+  disconnectedCallback() { this.#dropHits(); this.#find?.stop(); }
 
   // ---- errors ----------------------------------------------------------------------------------------
   #fail(e: unknown) {

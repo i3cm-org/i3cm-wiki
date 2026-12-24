@@ -219,7 +219,7 @@ test("Markdown files: a folded one loads when opened, a failed one offers to loa
   assert.match(text(big), /wiki-too-large|too large/);
 });
 
-test("a long list of children has its own search; the names of finds are not kept, and a step ends it", { skip }, async () => {
+test("a long list of children has its own search; the names of finds are not kept", { skip }, async () => {
   const kids = Array.from({ length: 20 }, (_, i) => ({ node: `o:k${i}`, id: `k${i}`, displayName: `Kid ${i}`, name: `Kid ${i}`, pathName: `Kid ${i}` }));
   const find = "GET /v1/aspects/docs/children?node=o%3A1&q=far&prefix=true&limit=100";
   const { v, api } = await page({ "GET /v1/aspects/docs/children?node=o%3A1&limit=1000": { body: kids }, [find]: { body: [{ node: "o:far", id: "far", displayName: "Far away", name: "Far away" }] },
@@ -233,6 +233,33 @@ test("a long list of children has its own search; the names of finds are not kep
   fire(link, "click"); await rest();
   assert.ok(api.calls.some((c) => c.path === "/v1/aspects/docs/entry?node=o%3Afar"), "asked without a name");
   assert.equal(byRole(byClass(v, "wiki-children")[0], "search"), undefined, "a short list has none");
+});
+
+test("whatever ends the children ends a search that waits; a 401 there forgets the sign-in", { skip }, async () => {
+  const kids = Array.from({ length: 20 }, (_, i) => ({ node: `o:k${i}`, id: `k${i}`, displayName: `Kid ${i}`, name: `Kid ${i}` }));
+  const routes = { "GET /v1/aspects/docs/children?node=o%3A1&limit=1000": { body: kids }, [S("gone")]: { status: 401, body: {} },
+    "GET /v1/aspects/docs/children?node=o%3A1&q=out&prefix=true&limit=100": { status: 401, body: {} } };
+  const find = (api) => api.calls.filter((c) => c.path.includes("/children?") && c.path.includes("&q="));
+  const own = (v) => byClass(v, "wiki-children")[0];
+  for (const [name, end] of Object.entries({
+    step: (v) => v.go({ a: "docs", n: "", v: null, q: "" }),
+    removed: (v) => v.disconnectedCallback(),
+    "signed out in the other search": (v) => enter(v, "gone"),
+  })) {
+    const { v, api } = await page(routes);
+    type(own(v), "far"); await end(v); await pause(200); await rest();
+    assert.equal(find(api).length, 0, name);
+  }
+  // put back into the page, the field still belongs to it
+  const { v, api } = await page(routes);
+  v.disconnectedCallback(); type(own(v), "far"); v.go({ a: "docs", n: "", v: null, q: "" }); await pause(200); await rest();
+  assert.equal(find(api).length, 0);
+
+  const x = await page(routes), views = () => x.api.calls.filter((c) => c.path === "/v1/aspects").length, before = views();
+  await enter(own(x.v), "out");
+  assert.equal(find(x.api).length, 1);
+  x.v.go({ a: "docs", n: "", v: null, q: "" }); await rest();
+  assert.equal(views(), before + 1, "nothing is kept of the old sign-in");
 });
 
 // ---- search and default views ----------------------------------------------------------------

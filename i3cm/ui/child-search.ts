@@ -85,7 +85,7 @@ export function childSearch(o: Options): { element: HTMLElement; stop: () => voi
     timer = null;
     const q = input.value.trim();
     if (!q) return end();
-    if ([...q].length >= TYPED_CHILDREN && q !== sent) timer = setTimeout(begin, WAIT);
+    if ([...q].length >= TYPED_CHILDREN && q !== sent) timer = setTimeout(() => begin(), WAIT);
   };
   const key = (ev: KeyboardEvent) => {
     if (ev.key !== "Escape" || ev.isComposing) return;
@@ -94,7 +94,13 @@ export function childSearch(o: Options): { element: HTMLElement; stop: () => voi
     input.value = "";
     end();
   };
-  const begin = () => { sent = input.value.trim(); ask(true, null, false); };
+  const begin = (clicked = false) => { sent = input.value.trim(); ask(true, null, clicked); };
+  /** A button goes on with what was asked, unless another text is waiting: then that one is asked. */
+  const goOn = (from: string | null) => {
+    // the button goes; whoever moves the focus from here on keeps it
+    count.focus();
+    if (timer != null) begin(true); else ask(false, from, true);
+  };
 
   /**
    * Asks from `from` on until something new is found, the listing ends or IN_A_ROW requests ran: a page
@@ -104,7 +110,8 @@ export function childSearch(o: Options): { element: HTMLElement; stop: () => voi
     giveUp();
     const run = asked, ctl = abort = new AbortController();
     box.setAttribute("aria-busy", "true");
-    if (clicked) foot.replaceChildren();
+    // a button left there would mix this search with the last one
+    foot.replaceChildren();
     const fresh: Child[] = [], seen = new Set(first ? [] : listed);
     let marker = from, state: "end" | "more" | "stuck" = "end", failed: unknown = null;
     try {
@@ -133,7 +140,7 @@ export function childSearch(o: Options): { element: HTMLElement; stop: () => voi
       // the node itself is gone or may no longer be read; a kernel without the route is something else
       const gone = e.status === 404 && e.error_id !== "request.unknown_path";
       const alert = el("div", { class: "wiki-alert", role: "alert", tabindex: "-1" }, gone ? t("wiki-not-found") : s.text ?? t(s.key), s.hint ? el("div", { class: "wiki-muted" }, s.hint) : null);
-      const again = s.retry ? el("button", { type: "button", onclick: () => ask(false, marker, true) }, t("wiki-search-again")) : null;
+      const again = s.retry ? el("button", { type: "button", onclick: () => goOn(marker) }, t("wiki-search-again")) : null;
       foot.replaceChildren(alert, again ?? "");
       target = again ?? alert;
     } else {
@@ -143,13 +150,12 @@ export function childSearch(o: Options): { element: HTMLElement; stop: () => voi
       found.append(...items);
       const line = foundLine(listed.size, state) as { key: string; args?: Record<string, unknown> };
       count.replaceChildren(t(line.key, line.args));
-      const more = next ? el("button", { type: "button", onclick: () => ask(false, next, true) }, t("wiki-find-more")) : null;
+      const more = next ? el("button", { type: "button", onclick: () => goOn(next) }, t("wiki-find-more")) : null;
       foot.replaceChildren(more ?? "");
       target = items[0]?.querySelector("a") ?? more ?? count;
     }
-    // the button pressed is gone; whoever went elsewhere meanwhile stays there
-    if (clicked && (!document.activeElement || document.activeElement === document.body)) target?.focus();
+    if (clicked && document.activeElement === count) target?.focus();
   }
 
-  return { element: el("div", {}, form, box), stop: end };
+  return { element: el("div", {}, form, box), stop: () => { input.value = ""; end(); } };
 }

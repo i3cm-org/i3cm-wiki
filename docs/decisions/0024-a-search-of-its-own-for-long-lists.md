@@ -12,7 +12,8 @@ the kernel can cut the children of a node down to those its full-text search fin
 
 ## Decision
 
-1. Long and shortened lists of children have a search field of their own. Short ones have none.
+1. Long and shortened lists of children that hold an object have a search field of their own. Short
+   ones have none.
 2. The kernel searches; the page does not filter what it has loaded.
 3. The finds stand in place of the list. The search is not part of the address.
 4. The page follows the kernel's marker by itself until it has something to show, but only a bounded

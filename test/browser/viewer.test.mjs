@@ -197,7 +197,7 @@ test("a long list has a search of its own: by the start of a word, by keyboard, 
     assert.ok(page.asked.slice(before).every((r) => /\/children\?.*&q=\d+&prefix=true/.test(r)), page.asked.slice(before).join("\n"));
     // the start of a word finds more than one page
     await own.fill("ro");
-    await list.getByRole("button", { name: "Go on searching" }).click();
+    await list.getByRole("button", { name: "Go on searching" }).press("Enter");
     await list.locator(".wiki-found li").nth(199).waitFor();
     const names = await list.locator(".wiki-found li a").evaluateAll((all) => all.map((a) => a.getAttribute("href")));
     assert.equal(new Set(names).size, 200);

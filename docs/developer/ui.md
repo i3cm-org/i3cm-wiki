@@ -99,7 +99,8 @@ read, whatever view is shown ([decision 0021](../decisions/0021-one-search-over-
   of only the object itself. The page takes such a chain only for an object of the view's entry type or
   of a type below it (`GET /v1/types`, asked only in doubt and once per view); when that cannot be told,
   the lasting address stays. For a link by id only the type named in the chain is known, so an object
-  of several types may open at its lasting address although the view holds it. "More hits" adds the next 20; an object listed already is not listed again.
+  of several types may open at its lasting address although the view holds it. "More hits" adds the
+  next 20; an object listed already is not listed again.
 - **Count and notes.** A line above the hits gives their number. Notes say when the index is still
   being built or a language setting is missing, so that few hits do not read as "nothing there".
 - **Types without a default view** are not searched at first. When nothing is found, the page says so

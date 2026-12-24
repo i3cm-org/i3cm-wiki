@@ -224,7 +224,7 @@ test("default views: entries in the kernel's order, the types without one, only 
   const m = defaultViews({ entries: [
     { type: "mail:Mail", displayName: "Offer", icon: "/v1/ui/modules/mail/icons/mail-open.svg", description: "From **B**",
       fields: [{ label: "Sender", value: "B" }, { label: "Empty", value: null }, { value: "x" }],
-      views: [{ aspect: "mail:threads", label: "Threads", href: "#a=mail:threads&n=o:1" }, { aspect: "x", href: "javascript:alert" }, { aspect: "mail:all", href: "#a=mail:all&n=o:1" }] },
+      views: [{ aspect: "mail:threads", label: "Threads", href: "#a=mail:threads&n=o:1" }, { aspect: "x", href: "javascript:alert" }, { href: "#a=no:label&n=o:1" }, { aspect: "mail:all", href: "#a=mail:all&n=o:1" }] },
     { type: "tasks:Task", displayName: "", icon: null }, { type: "docs:Doc", general: true }, { displayName: "no type" }] }, ["mail:Mail", "docs:Doc", "tasks:Task"]);
   assert.deepEqual(m.entries.map((e) => e.type), ["mail:Mail", "tasks:Task"]);
   assert.deepEqual(m.rest, ["docs:Doc"]);

@@ -17,9 +17,9 @@ rendered, and the list of its children. Breadcrumbs, wiki links and relative lin
 next node. The page reads through the public API with the reader's own session, so a person sees
 exactly what they may read. The module stores nothing and writes nothing.
 
-This is the first increment. With the frame of kernel 0.12, which exports its Markdown renderer to
+With the frame of kernel 0.12, which exports its Markdown renderer to
 modules, text is rendered as Markdown and links can be followed; with an older frame the same module
-shows text as plain text. The table of contents, images and the search are planned. What is built
+shows text as plain text. A table of contents and images are planned. What is built
 and what waits for whom is listed under [State](#state) and [Requires](#requires).
 
 | You want to | Read |
@@ -146,7 +146,8 @@ Not part of version 0.2: editing, static export, differences between versions, c
   modules, `pageHref`. With a frame that lacks the renderer, text is plain text; without the event,
   the version list works in its own form.
 
-Version 0.2 is tested with kernel 0.12.8 and its frame; release notes are in the
+Version 0.2 is built for kernel 0.12.8. Its logic and its component are tested without a browser, the
+component against the code of that kernel's frame; release notes are in the
 [changelog](../CHANGELOG.md).
 
 ## Open questions
@@ -177,6 +178,9 @@ Version 0.2 is tested with kernel 0.12.8 and its frame; release notes are in the
   it generates, so a node with such a name cannot be reached by its generated link.
 - **Labels for attributes.** The kernel describes no labels; attributes are labelled with their
   names.
+- **Icons where the API has another address.** The kernel names an icon by its path, which counts from
+  the address of the page. Where the API is served under another address, icons stay empty; the frame
+  does not hand its own base to modules.
 - **Three characters to search while typing.** Provisional, like the wait of 150 ms after the last
   key ([decision 0021](decisions/0021-one-search-over-everything.md)).
 - **Size limit for Markdown files.** 1 MiB is provisional and is set after measuring

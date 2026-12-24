@@ -39,7 +39,8 @@ export function describe(err: unknown, during: "node" | "version" | "search" = "
 /** A failed search: said in place of the hits, the node is not affected. */
 function describeSearch(e: Failure, status: number | null): Shown {
   const hint = e?.hint ? { hint: e.hint } : {};
-  if (status == null) return { key: "wiki-error-offline", where: "search", retry: true };
+  // an answer that is no JSON arrived all the same
+  if (status == null) return { key: e?.name === "SyntaxError" ? "wiki-error-server" : "wiki-error-offline", where: "search", retry: true };
   if (status === 401) return { key: "wiki-error-signed-out", where: "none", retry: false };
   // the query is refused in the server's words; the reader changes it. A marker that no longer fits
   // starts again from the first page

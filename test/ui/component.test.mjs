@@ -18,7 +18,7 @@ if (ui) {
   P.hasAttribute ??= function (k) { return this.attributes.has(k); };
   globalThis.location = { hash: "" };
   globalThis.history = { pushState: (_s, _t, h) => { location.hash = h; }, replaceState: (_s, _t, h) => { location.hash = h; } };
-  globalThis.window = { addEventListener() {} };
+  globalThis.window = { heard: {}, addEventListener(t, f) { (this.heard[t] ??= []).push(f); }, removeEventListener(t, f) { this.heard[t] = this.heard[t].filter((x) => x !== f); } };
   globalThis.localStorage = { getItem: () => null, setItem() {} };
 }
 
@@ -274,8 +274,11 @@ test("search: typing asks once after the wait, from three characters; the node s
   assert.equal(main.hidden, false); assert.equal(region.hidden, true);
   assert.deepEqual(log.at(-1), ["replace", "#p=wiki&a=docs&n=o:1"]);
   assert.equal(api.calls.filter((c) => c.path.includes("/entry?")).length, 1, "the node is not loaded again");
-  // ending within the wait asks nothing
+  // ending within the wait asks nothing, however it ends
   type(v, "plan"); type(v, ""); await pause(200);
+  type(v, "plan"); fire(field(v), "keydown", { key: "Escape" }); await pause(200);
+  type(v, "plan"); v.go({ a: "_id", n: "o:9", v: null, q: "" }); await pause(200);
+  type(v, "plan"); v.disconnectedCallback(); await pause(200);
   assert.equal(searched(api).length, 1);
 });
 
@@ -283,10 +286,10 @@ test("search: one entry in the history per search; Enter at once; Escape empties
   const { v, log, main } = await page({ [S("a")]: { body: { hits: [], total: 0 } }, [S("ab")]: { body: { hits: [hit(1)], total: 1 } } });
   assert.equal((await enter(v, "a")).prevented, true);
   const status = byRole(v, "status");
+  assert.equal(status, byClass(v, "wiki-hit-count")[0]);
   await enter(v, "ab");
   assert.deepEqual(log.map(([k]) => k), ["push", "replace"]);
-  assert.equal(byClass(v, "wiki-hit-count")[0].getAttribute("role"), "status");
-  assert.ok(status);
+  assert.equal(byRole(v, "status"), status, "the line that is announced stays the same element");
   let left = 0; field(v).blur = () => { left++; };
   fire(field(v), "keydown", { key: "Escape" });
   assert.equal(field(v).value, ""); assert.equal(main.hidden, false); assert.equal(left, 0);
@@ -355,6 +358,7 @@ test("search: a newer request gives up the older one, whose answer or failure sh
   const { v, api, region } = await page({
     [S("first")]: { body: { hits: [hit(1)], total: 21 }, headers: { "i3cm-next": "m1" } },
     [S("slow")]: async () => { await wait; return { body: { hits: [hit(2)], total: 1 } }; },
+    [S("broken")]: async () => { await wait; return { status: 500, body: {} }; },
     [S("last")]: { body: { hits: [hit(3)], total: 1 } },
   });
   await enter(v, "first");
@@ -366,17 +370,22 @@ test("search: a newer request gives up the older one, whose answer or failure sh
     return api(p, init);
   };
   v.__frame.api = wrapped; v.update();
-  assert.equal(region.children[3].children.length, 0, "another api empties the list");
-  await enter(v, "first");
+  assert.equal(byClass(region, "wiki-hit-list")[0].children.length, 0, "another api empties the list");
+  await rest();
+  assert.match(text(region), /Hit 1/, "and asks again with the new one");
   await enter(v, "slow");
   assert.match(text(region), /Hit 1/, "the old hits stay until the answer");
   assert.equal(button(v, "wiki-search-more"), undefined);
   assert.equal(region.getAttribute("aria-busy"), "true");
   await enter(v, "gone");
+  await enter(v, "slow");
+  assert.equal(byRole(region, "alert"), undefined, "a request given up says nothing");
+  assert.match(text(region), /Hit 1/);
+  await enter(v, "broken");
   await enter(v, "last");
-  // (the first was answered; giving it up changes nothing)
-  assert.deepEqual(signals.slice(1).map((s) => s.aborted), [true, true, false]);
+  assert.deepEqual(signals.map((s) => s.aborted), [true, true, true, true, true, false]);
   give(); await rest();
+  assert.equal(byRole(region, "alert"), undefined, "nor does a late failure");
   assert.match(text(region), /Hit 3/); assert.doesNotMatch(text(region), /Hit 2|offline/);
   assert.equal(region.getAttribute("aria-busy"), "false");
 });
@@ -440,10 +449,11 @@ test("default views make the top line of the object view; the types without one 
   give(); await rest();
   const [toggle] = byClass(v, "wiki-object-head")[0].children;
   assert.match(text(toggle), /Offermail:Maildocs:Doc/);
-  assert.equal(byClass(toggle, "wiki-icon").length, 1);
+  assert.deepEqual(byClass(toggle, "wiki-icon").map((e) => [e.getAttribute("class"), e.getAttribute("aria-hidden")]), [["wiki-icon", "true"]]);
   assert.equal(byClass(toggle, "wiki-versions-button").length, 0);
   const body = byClass(v, "wiki-object-body")[0];
-  assert.match(text(body), /From \*\*B\*\*Sender<b>B<\/b>wiki-open-in-app: Threads/);
+  assert.match(text(body), /From \*\*B\*\*Sender<b>B<\/b>wiki-open-in-appThreads/);
+  assert.deepEqual(walk(body).filter((e) => ["dl", "dt", "dd"].includes(e.localName)).map((e) => e.localName), ["dl", "dt", "dd"]);
   assert.equal(walk(body).find((e) => e.localName === "a").getAttribute("href"), "#a=mail:threads&n=o:1");
   assert.ok(!walk(v).some((e) => ["svg", "img", "object", "iframe", "use"].includes(e.localName)));
   assert.ok(!api.calls.some((c) => c.path.includes("/icons/")));
@@ -469,4 +479,93 @@ test("a node that finishes loading leaves the focus in the search field", { skip
   P.focus = focus; delete document.activeElement;
   assert.match(text(v), /The plan\./);
   assert.deepEqual(seen, []);
+});
+
+test("search: the form has a label and limits, and stays the same element while nodes load", { skip }, async () => {
+  const { v } = await page();
+  const form = byRole(v, "search");
+  assert.equal(form.getAttribute("aria-label"), "wiki-search");
+  const label = form.children.find((e) => e.localName === "label");
+  assert.match(text(label), /wiki-search/); assert.ok(label.children.includes(field(v)));
+  assert.deepEqual(["type", "maxlength", "autocomplete"].map((k) => field(v).getAttribute(k)), ["search", "1024", "off"]);
+  v.go({ a: "docs", n: "", v: null, q: "" }); await rest();
+  assert.equal(byRole(v, "search"), form);
+});
+
+test("search: hits without an icon keep an empty place; no locate under _id, and a failed one changes nothing", { skip }, async () => {
+  const routes = { [S("plan")]: { body: { hits: [hit(1)], total: 1 } }, "POST /v1/aspects/docs/locate": { status: 500, body: {} } };
+  const first = await page(routes, "#p=wiki&a=docs&n=o:1&q=plan");
+  const link = (v) => walk(byClass(v, "wiki-hit-list")[0]).find((e) => e.localName === "a").getAttribute("href");
+  assert.equal(link(first.v), `#p=wiki&a=_id&n=o:${ID(1)}`);
+  assert.deepEqual(byClass(first.region, "wiki-icon").map((e) => [e.getAttribute("class"), e.getAttribute("aria-hidden")]), [["wiki-icon wiki-icon-none", "true"]]);
+  const second = await page(routes, "#p=wiki&a=_id&n=o:1&q=plan");
+  assert.equal(link(second.v), `#p=wiki&a=_id&n=o:${ID(1)}`);
+  assert.ok(!second.api.calls.some((c) => c.path.endsWith("/locate")));
+});
+
+test("search: a late locate answer does not touch the hits of a newer search", { skip }, async () => {
+  let give; const wait = new Promise((r) => { give = r; });
+  let n = 0;
+  const { v } = await page({
+    [S("one")]: { body: { hits: [hit(1)], total: 1 } }, [S("two")]: { body: { hits: [hit(1)], total: 1 } },
+    "POST /v1/aspects/docs/locate": async () => { if (n++) return { body: {} }; await wait; return { body: { [ID(1)]: [{ node: "o:old" }] } }; },
+  });
+  await enter(v, "one");
+  const old = walk(byClass(v, "wiki-hit-list")[0]).find((e) => e.localName === "a");
+  await enter(v, "two");
+  give(); await rest();
+  assert.match(old.getAttribute("href"), /a=_id/);
+  assert.match(walk(byClass(v, "wiki-hit-list")[0]).find((e) => e.localName === "a").getAttribute("href"), /a=_id/);
+});
+
+test("search: Back and Forward pass the node, the hits and an opened hit", { skip }, async () => {
+  const { v, api, main, region } = await page({ [S("plan")]: { body: { hits: [hit(1)], total: 1 } } });
+  const travel = async (h) => { location.hash = h; for (const f of window.heard.hashchange) f({}); await rest(); };
+  const entries = () => api.calls.filter((c) => c.path.includes("/entry?")).length;
+  await enter(v, "plan");
+  await travel("#p=wiki&a=docs&n=o:1");
+  assert.equal(main.hidden, false); assert.equal(field(v).value, ""); assert.equal(entries(), 1, "the node is still there");
+  await travel("#p=wiki&a=docs&n=o:1&q=plan");
+  assert.equal(region.hidden, false); assert.equal(field(v).value, "plan"); assert.match(text(region), /Hit 1/);
+  await travel("#p=wiki&a=docs");
+  assert.equal(region.hidden, true); assert.equal(entries(), 2);
+});
+
+test("search: 404, 429, no connection and an answer that is no JSON are said in place of the hits", { skip }, async () => {
+  const { v, api, region } = await page({
+    [S("a")]: { status: 404, body: { error_id: "request.unknown_path" } }, [S("b")]: { status: 429, body: {} }, [S("d")]: { body: "<html>" },
+  });
+  const plain = v.__frame.api;
+  v.__frame.api = Object.assign((p, i) => (p.includes("q=c&") ? Promise.reject(new TypeError("x")) : plain(p, i)), { calls: api.calls });
+  for (const [q, key, again] of [["a", "search-missing", false], ["b", "error-busy", true], ["c", "error-offline", true], ["d", "error-server", true]]) {
+    await enter(v, q);
+    assert.match(text(byRole(region, "alert")), new RegExp(`wiki-${key}`), q);
+    assert.equal(!!button(v, "wiki-search-again"), again, q);
+  }
+});
+
+test("another sign-in: neither the hits nor the node behind them stay, and a running request is given up", { skip }, async () => {
+  const { v, region, main } = await page({ [S("plan")]: { body: { hits: [hit(1)], total: 1 } } });
+  await enter(v, "plan");
+  let signal; const old = v.__frame.api;
+  v.__frame.api = (p, i) => { if (p.startsWith("/v1/search")) { signal = i.signal; return new Promise(() => {}); } return old(p, i); };
+  await enter(v, "other");
+  const asked = [];
+  v.api = async (p) => { asked.push(p); throw Object.assign(new Error("no"), { status: 404 }); };
+  await rest();
+  assert.equal(signal.aborted, true);
+  assert.ok(asked.some((p) => p.includes("q=other")));
+  assert.doesNotMatch(text(region) + text(main), /Hit 1|The plan/);
+  fire(field(v), "keydown", { key: "Escape" }); await rest();
+  assert.ok(asked.some((p) => p.includes("/entry?")), "the node is asked for anew");
+  assert.doesNotMatch(text(main), /The plan/);
+});
+
+test("a page left while it starts does not write its address", { skip }, async () => {
+  let give; const wait = new Promise((r) => { give = r; });
+  const { v, log } = await page({ "GET /v1/aspects": async () => { await wait; return { body: [{ name: "docs" }] }; }, [S("pl")]: { body: { hits: [], total: 0 } } }, "#p=wiki&q=pl");
+  fire(field(v), "keydown", { key: "Escape" });
+  v.isConnected = false; v.disconnectedCallback(); location.hash = "#p=other"; log.length = 0;
+  give(); await rest();
+  assert.deepEqual(log, []); assert.equal(location.hash, "#p=other");
 });

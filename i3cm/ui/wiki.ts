@@ -77,7 +77,8 @@ wiki-viewer { display: block; padding: 12px 16px; max-width: 72rem; }
 .wiki-summary { margin: 4px 0 8px; }
 .wiki-summary dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 4px 0; }
 .wiki-summary dd { margin: 0; }
-.wiki-summary-views a { margin-right: 8px; }
+.wiki-summary p { margin: 4px 0; }
+.wiki-summary ul { margin: 0; padding-left: 1.2em; }
 .wiki-hit-list { list-style: none; margin: 8px 0; padding: 0; }
 .wiki-hit-list li { margin: 0 0 10px; }
 .wiki-hit-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
@@ -125,7 +126,10 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
 
   update() {
     // another api means another sign-in: nothing seen with the old one may show through
-    if (this.#api !== this.api) { this.#api = this.api; this.#forget(); this.#dropHits(); }
+    if (this.#api !== this.api) {
+      this.#api = this.api; this.#forget(); this.#dropHits();
+      if (this.#started) return this.#again();
+    }
     if (this.#started) return;
     this.#started = true;
     this.setAttribute("data-module", "wiki");
@@ -156,6 +160,16 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     pending = null;
     if (early && early !== location.hash) history.replaceState(null, "", early);
     this.#fromHash(hash);
+  }
+
+  /** After another sign-in: nothing shown stays, also not the node behind the hits; all is asked for anew. */
+  #again() {
+    this.#seq++;
+    this.#loaded = ""; this.#crumbs = []; this.#crumbsFailed = false;
+    this.#parts.main!.replaceChildren(); this.#parts.alert!.replaceChildren(); this.#parts.crumbs!.replaceChildren();
+    if (this.#search) { this.#ask(this.#search.q, this.#search.all); this.#viewsOnly(); }
+    else if (this.#address) this.#load();
+    else this.#start();
   }
 
   get #t(): T { return this.t ?? ((k: string) => k); }
@@ -226,7 +240,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     const seq = ++this.#seq;
     try {
       const [views, keys] = await Promise.all([this.#listViews(), this.#me()]);
-      if (seq !== this.#seq) return;
+      // a page left meanwhile must not write the address of another
+      if (seq !== this.#seq || !this.isConnected) return;
       const pick = this.#pick(views, keys);
       if (!pick) { this.#parts.main!.replaceChildren(el("p", { class: "wiki-muted" }, this.#t("wiki-no-views"))); this.#renderBar(); return; }
       // a search begun meanwhile stays in the address
@@ -457,7 +472,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
         text ? el("div", { class: "wiki-description" }, text) : null,
         e.fields.length ? el("dl", {}, e.fields.flatMap((f) => [el("dt", {}, f.label), el("dd", {}, f.value)])) : null,
         // the frame's own addresses: these links leave the wiki
-        e.views.length ? el("p", { class: "wiki-summary-views" }, t("wiki-open-in-app"), ": ", e.views.map((v) => el("a", { href: v.href }, v.label))) : null);
+        e.views.length ? el("p", {}, t("wiki-open-in-app")) : null,
+        e.views.length ? el("ul", {}, e.views.map((v) => el("li", {}, el("a", { href: v.href }, v.label)))) : null);
     });
   }
 
@@ -814,13 +830,14 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     const notes = notesOf(body);
     h.notes!.replaceChildren(...notes.map((n) => el("li", {}, note(n))));
     h.notes!.hidden = !notes.length;
-    h.count!.replaceChildren(note(countLine(body, search.q, this.#listed.size)) + (search.all ? ` — ${t("wiki-search-in-all")}` : ""));
+    const count = note(countLine(body, search.q, this.#listed.size));
+    h.count!.replaceChildren(search.all ? t("wiki-search-in-all", { count }) : count);
     if (!this.#listed.size && !search.all) h.all!.replaceChildren(
       el("p", { class: "wiki-muted" }, t("wiki-search-only-views"), " ",
         el("button", { type: "button", onclick: () => { this.#input!.focus(); this.#input!.value = search.q; this.#begin(search.q, true); } }, t("wiki-search-all"))));
     const links = this.#listHits(fresh);
     h.foot!.replaceChildren(this.#next ? this.#moreButton() : "");
-    if (after) (links[0] ?? h.foot!.querySelector("button"))?.focus();
+    if (after) (links[0] ?? h.foot!.querySelector("button") ?? this.#input!).focus();
   }
   #moreButton() { return el("button", { type: "button", onclick: () => this.#page() }, this.#t("wiki-search-more")); }
 

@@ -136,7 +136,7 @@ export function entryOf(raw: unknown): Entry | null {
     fields: list(e.fields).filter((f) => f.label != null && f.label !== "" && f.value != null)
       .map((f) => ({ label: String(f.label), value: String(f.value) })),
     views: list(e.views).filter((v) => typeof v.href === "string" && VIEW_HREF.test(v.href))
-      .map((v) => ({ label: String(v.label || v.aspect || ""), href: v.href as string })),
+      .map((v) => ({ label: String(v.label || v.aspect || ""), href: v.href as string })).filter((v) => v.label),
   };
 }
 

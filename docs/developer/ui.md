@@ -58,7 +58,7 @@ itself until the frame delivers more is recorded in
 - **A step** to another node, view or version is one `history.pushState` with the new address,
   followed by loading: one history entry per step and no `hashchange`, so the frame does not rebuild
   the page and removes no parameter. A step to the address already shown writes nothing and loads
-  nothing; "Load again" loads without writing the address.
+  nothing, unless hits are shown; "Load again" loads without writing the address.
 - Apart from that, `history.replaceState` is used when the page started without a usable address and
   chose a view itself (it then writes that view's address), and while a [search](#search) goes on or
   ends. `replaceState` is never a step.
@@ -102,7 +102,7 @@ read, whatever view is shown ([decision 0021](../decisions/0021-one-search-over-
 - **Types without a default view** are not searched at first. When nothing is found, the page says so
   and offers "Search all types".
 - **The end.** An empty field, Escape, a hit, a breadcrumb or another view ends the search. After an
-  empty field or Escape the node is back without loading it again.
+  empty field or Escape the node is back; it is loaded only if the page began with the search.
 - **Address and history.** The address carries the words (`&q=`) and, for all types, `&all=1`, so a
   search can be shared. A search makes one entry in the history, however much is typed: Back from the
   hits returns to the node, Back from an opened hit returns to the hits.

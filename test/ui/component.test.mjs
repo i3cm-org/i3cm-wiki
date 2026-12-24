@@ -235,6 +235,16 @@ test("a long list of children has its own search; the names of finds are not kep
   assert.equal(byRole(byClass(v, "wiki-children")[0], "search"), undefined, "a short list has none");
 });
 
+test("the start page is neither counted nor found at the root of a view", { skip }, async () => {
+  const kids = (n) => [{ node: "o:i", id: "i", displayName: "Start", name: "_index" }, ...Array.from({ length: n }, (_, i) => ({ node: `o:k${i}`, id: `k${i}`, displayName: `Kid ${i}`, name: `Kid ${i}` }))];
+  const at = (n) => page({ "GET /v1/aspects/docs/children?node=&limit=1000": { body: kids(n) },
+    "GET /v1/aspects/docs/children?node=&q=st&prefix=true&limit=100": { body: [{ node: "o:i", id: "i", displayName: "Start", name: "_index", fallbackName: "Start 1" }, { node: "o:s", id: "s", displayName: "Stone", name: "Stone" }] } }, "#p=wiki&a=docs&n=");
+  assert.equal(byRole(byClass((await at(19)).v, "wiki-children")[0], "search"), undefined);
+  const { v } = await at(20), own = byClass(v, "wiki-children")[0];
+  await enter(own, "st");
+  assert.deepEqual(walk(byClass(own, "wiki-found")[0]).filter((e) => e.localName === "a").map(text), ["Stone"]);
+});
+
 test("whatever ends the children ends a search that waits; a 401 there forgets the sign-in", { skip }, async () => {
   const kids = Array.from({ length: 20 }, (_, i) => ({ node: `o:k${i}`, id: `k${i}`, displayName: `Kid ${i}`, name: `Kid ${i}` }));
   const routes = { "GET /v1/aspects/docs/children?node=o%3A1&limit=1000": { body: kids }, [S("gone")]: { status: 401, body: {} },

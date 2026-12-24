@@ -45,6 +45,7 @@ function make(routes, api = fakeApi(routes)) {
     count: () => text(all().find((e) => e.getAttribute?.("role") === "status")),
     alert: () => { const a = all().find((e) => e.getAttribute?.("role") === "alert"); return a && text(a); },
     busy: () => all().find((e) => e.getAttribute?.("aria-busy"))?.getAttribute("aria-busy"),
+    running: () => !all().find((e) => e.localName === "span" && text(e) === "wiki-find-running").hidden,
     signedOut: () => out };
 }
 
@@ -110,8 +111,9 @@ test("a late answer shows nothing: after a new text, after the end, after stop",
   let give; const wait = new Promise((r) => { give = r; });
   const x = make({ [P("old")]: async () => { await wait; return ok([node(1)]); }, [P("new")]: ok([node(2)]) });
   await x.enter("old");
-  assert.equal(x.busy(), "true");
+  assert.deepEqual([x.busy(), x.running()], ["true", true]);
   await x.enter("new"); give(); await rest();
+  assert.equal(x.running(), false);
   assert.deepEqual(x.found(), ["Entry 2"]);
   for (const stop of [(y) => y.key("Escape"), (y) => y.s.stop()]) {
     let go; const later = new Promise((r) => { go = r; });

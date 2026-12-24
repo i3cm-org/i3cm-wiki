@@ -53,23 +53,26 @@ export function childSearch(o: Options): { element: HTMLElement; stop: () => voi
   const listed = new Set<string>();
 
   const input = el("input", { type: "search", maxlength: "1024", autocomplete: "off", oninput: () => typed(), onkeydown: (ev: KeyboardEvent) => key(ev) }) as HTMLInputElement;
+  // seen only: the status line tells the outcome
+  const running = el("span", { class: "wiki-muted", hidden: true }, t("wiki-find-running"));
   const form = el("form", { class: "wiki-search", role: "search", "aria-label": t("wiki-find"), onsubmit: (ev: Event) => {
     ev.preventDefault();
     if (input.value.trim()) begin();
-  } }, el("label", {}, t("wiki-find"), " ", input));
+  } }, el("label", {}, t("wiki-find"), " ", input), running);
   const count = el("p", { role: "status", tabindex: "-1" });
   const found = el("ul", { "aria-label": t("wiki-search-hits") });
   const foot = el("div");
   const results = el("div", { class: "wiki-found", hidden: true }, count, el("p", { class: "wiki-muted" }, t("wiki-find-only-objects")), found, foot);
   const box = el("div", { "aria-busy": "false" }, results, o.list);
 
+  const busy = (on: boolean) => { box.setAttribute("aria-busy", String(on)); running.hidden = !on; };
   const giveUp = () => {
     if (timer != null) clearTimeout(timer);
     timer = null;
     abort?.abort();
     abort = null;
     asked++;
-    box.setAttribute("aria-busy", "false");
+    busy(false);
   };
   /** Back to the list. */
   const end = () => {
@@ -109,7 +112,7 @@ export function childSearch(o: Options): { element: HTMLElement; stop: () => voi
   async function ask(first: boolean, from: string | null, clicked: boolean) {
     giveUp();
     const run = asked, ctl = abort = new AbortController();
-    box.setAttribute("aria-busy", "true");
+    busy(true);
     // a button left there would mix this search with the last one
     foot.replaceChildren();
     const fresh: Child[] = [], seen = new Set(first ? [] : listed);
@@ -128,7 +131,7 @@ export function childSearch(o: Options): { element: HTMLElement; stop: () => voi
       if (run !== asked || ctl.signal.aborted) return;
       failed = e ?? new Error("failed");
     }
-    box.setAttribute("aria-busy", "false");
+    busy(false);
     const s = failed ? describe(failed, "search") : null;
     if (s?.where === "none") { end(); return o.signedOut(); }
     if (first) { listed.clear(); count.replaceChildren(); found.replaceChildren(); }

@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "../../i3cm");
-const ui = fs.readdirSync(path.join(root, "ui")).map((f) => [f, fs.readFileSync(path.join(root, "ui", f), "utf8")]);
+const ui = fs.readdirSync(path.join(root, "ui"), { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name).map((f) => [f, fs.readFileSync(path.join(root, "ui", f), "utf8")]);
 const keysOf = (f) => new Set(fs.readFileSync(path.join(root, "i18n", f), "utf8").split("\n").map((l) => l.split("=")[0].trim()).filter(Boolean));
 
 test("the template holds only the component", () => {

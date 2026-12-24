@@ -11,6 +11,7 @@ For kernel 0.13.0 or later.
 - A search among the children of a node: a field above lists of 20 or more entries, or shortened ones.
   The kernel searches, so it also finds what the shortened list leaves out. It finds objects, not
   folders, groups or files.
+- The wiki page has an icon.
 
 ## 0.2.2 (2026-12-24)
 

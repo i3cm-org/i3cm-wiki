@@ -227,10 +227,11 @@ test("a long list has a search of its own: by the start of a word, by keyboard, 
   const types = await open("wide", at("_type", "g:sample:Mail"), "wiki-viewer h2", 60_000);
   const all = types.locator(".wiki-children");
   await all.locator("li").nth(1005).waitFor();
-  const places = await all.locator("li a").evaluateAll((e) => e.flatMap((a, i) => (a.textContent.startsWith("Row 1004") ? [i] : [])));
-  assert.ok(places.some((i) => i >= 200), `at ${places}`);
-  await all.getByRole("searchbox").fill("1004");
-  await all.getByRole("status").filter({ hasText: "2 found" }).waitFor();
+  // the order is that of the ids: any row beyond the first 200, by its number
+  const far = await all.locator("li a").evaluateAll((e) => e.slice(200).map((a) => [a.textContent.match(/Row (\d{3,})$/)?.[1], a.getAttribute("href")]).find(([row]) => row));
+  assert.ok(far, "no row beyond the first 200");
+  await all.getByRole("searchbox").fill(far[0]);
+  await all.locator(`.wiki-found li a[href="${far[1]}"]`).waitFor();
   // a short list has none
   const short = await open("wide", at(box, "g:2026-11-02"));
   await short.locator(".wiki-children a").first().waitFor();

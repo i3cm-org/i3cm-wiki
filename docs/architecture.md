@@ -37,7 +37,8 @@ flowchart LR
 |---|---|
 | [`module.ts`](../i3cm/module.ts) | Name `wiki`, `requires: ["base"]`; the room `wiki`; the profile `reader`; `pages`: the page `main` on the level `work`, requiring the profile `reader` |
 | [`ui/wiki.html`](../i3cm/ui/wiki.html) | `<template data-page="wiki">` holding only `<wiki-viewer>`; no code, no inline styles. The template is what makes the page |
-| [`ui/wiki.ts`](../i3cm/ui/wiki.ts) | the component `<wiki-viewer>` |
+| [`ui/wiki.ts`](../i3cm/ui/wiki.ts) | the component `<wiki-viewer>`: address, loading, choice of views, breadcrumbs, children, search |
+| [`ui/content.ts`](../i3cm/ui/content.ts) | the content of one node: heading, bands, object view, body, Markdown files, links, downloads |
 | [`ui/address.ts`](../i3cm/ui/address.ts), [`frontmatter.ts`](../i3cm/ui/frontmatter.ts), [`links.ts`](../i3cm/ui/links.ts), [`object-view-model.ts`](../i3cm/ui/object-view-model.ts), [`errors.ts`](../i3cm/ui/errors.ts), [`settings.ts`](../i3cm/ui/settings.ts) | its logic without DOM, as pure functions |
 | [`ui/reads.ts`](../i3cm/ui/reads.ts) | every request to the views (`/v1/aspects…`), one function per route, without state |
 | [`i18n/de.ftl`](../i3cm/i18n/de.ftl), [`i18n/en.ftl`](../i3cm/i18n/en.ftl) | page title and all messages |

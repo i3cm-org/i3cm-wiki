@@ -30,6 +30,9 @@ itself until the frame delivers more is recorded in
   [`object-view-model.ts`](../../i3cm/ui/object-view-model.ts) (what the object view shows),
   [`errors.ts`](../../i3cm/ui/errors.ts) (what a failed request shows) and
   [`settings.ts`](../../i3cm/ui/settings.ts) (the two browser settings).
+- [`content.ts`](../../i3cm/ui/content.ts) builds the content of one node: heading, bands, object view,
+  body, Markdown files, links and downloads. `wiki.ts` keeps the address, loading, the choice of views, the
+  breadcrumbs, the list of children and the search; it hands over each node and puts the result in its place.
 - All requests to the views (`/v1/aspects…`) stand in [`reads.ts`](../../i3cm/ui/reads.ts), one function
   per route; it builds path, parameters and body and keeps nothing.
 - The component builds its DOM with `el()` and `textContent`, or takes the fragment the frame's
@@ -626,7 +629,8 @@ its object view and error bar.
   children the same way.
 - [`test/static/static.test.mjs`](../../test/static/static.test.mjs) makes sure the template holds
   only the component, there is no fixed colour, no dialog box, no other HTML assignment, no import
-  from outside, the routes of the views are named in `reads.ts` only, every text key exists in both languages, and the repository carries no internal
+  from outside, the routes of the views are named in `reads.ts` only, `content.ts` touches neither address
+  nor navigation, every text key exists in both languages, and the repository carries no internal
   references.
 - All run with Node's test runner, in the [CI](../../.github/workflows/ci.yml) too. Rendering and
   sanitizing are tested where they live, in the frame.

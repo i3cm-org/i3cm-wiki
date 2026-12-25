@@ -43,6 +43,9 @@ export function classify(target: string): Target {
 /** A child as the kernel lists it (the fields the walk needs). */
 export type Child = { node: string; name?: string; pathName?: string; fallbackName?: string; displayName?: string; file?: boolean; id?: string; type?: string };
 
+/** The name of a node or file in paths: the kernel's pathName, else the fallback name, else the name. */
+export const pathOf = (c: { pathName?: string; fallbackName?: string; name?: string }) => c.pathName ?? c.fallbackName ?? c.name;
+
 /**
  * Whether a child carries this name in paths. With `pathName` (the kernel's name in paths, collisions
  * resolved as in FUSE) only that counts; without it, the name or the fallback name used on collisions.

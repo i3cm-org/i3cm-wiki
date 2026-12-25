@@ -68,5 +68,5 @@ test("the icon of the page is drawn for the frame's mask, and the manifest names
   assert.match(svg, /^<svg [^>]*viewBox="0 0 24 24"/);
   const colors = [...svg.matchAll(/(?:fill|stroke)="([^"]*)"/g)].map((m) => m[1]);
   assert.ok(colors.length && colors.every((c) => c === "none" || c === "currentColor"), colors.join(" "));
-  assert.match(manifest, /minKernel: "0\.13\.0"/);
+  assert.match(manifest, /minKernel: "0\.13\.0-alpha\.3"/);
 });

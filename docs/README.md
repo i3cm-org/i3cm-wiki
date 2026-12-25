@@ -4,8 +4,8 @@ The `wiki` module (namespace `wiki:`) lets people read the wiki that agents keep
 Agents work on i3cm through a file system: every node of a view appears as a folder and as a
 Markdown file `<name>.md`, whose front matter carries the object's identity, types, room, version
 and attributes. The module shows exactly that file in the browser, for people, read-only, with the
-Markdown files of the node below it. A search by words and attribute values, through a full-text
-index the kernel is to build over the objects behind the wiki, is planned for a later version.
+Markdown files of the node below it. A search over everything the reader may read and a
+search within long lists use the full-text index of the kernel.
 
 [The frame](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md) is the browser
 interface of the kernel.
@@ -39,7 +39,7 @@ The kernel's documentation explains the concepts these pages build on:
 ## State
 
 These pages describe version 0.3: the page of version 0.2 with a search among the children of a node
-and an icon.
+and an icon of the page for the frame.
 
 How to read the words below:
 
@@ -118,6 +118,10 @@ module carries until then are recorded in
   in the front matter) carry `pathName`, the name of a node in paths with collisions resolved as in
   the file system (for example `Plan ~2`). The page prefers it and falls back to `fallbackName`,
   then `name` ([decision 0018](decisions/0018-names-in-paths-from-the-kernel.md)).
+- **Search and marker in the list of children (0.13.0-alpha.3).** `children` takes words (`q`, `prefix`), and
+  every listing goes on by the header `I3cm-Next`
+  ([decision 0024](decisions/0024-a-search-of-its-own-for-long-lists.md)).
+- **An icon for each `work` page (0.13.0-alpha.3).** The module declares one; the frame does not show it yet.
 - **The frame places the pages from that list (0.12.7).** The frame reads `GET /v1/ui/pages` at its
   start and offers `work` pages as buttons in its header, so the wiki page is offered only to the
   people the kernel lists it for. Guardians and tenant administrators are listed a page that
@@ -129,9 +133,8 @@ Not part of version 0.3: editing, static export, differences between versions, c
 
 ## Requires
 
-- **Kernel.** The module needs kernel 0.13.0 and is built and tested against the pre-release
-  0.13.0-alpha.3. A kernel from 0.12.2 on that is older refuses to install it, except 0.13.0-alpha.1, which counts as 0.13.0
-  but ends some lists of children early: do not use that one. It reads the routes listed under
+- **Kernel.** The module needs kernel 0.13.0, from the pre-release 0.13.0-alpha.3 on, against
+  which it is built and tested. Kernels from 0.12.2 on that are older refuse to install it. It reads the routes listed under
   [what the module reads](architecture.md#what-the-module-reads), which the kernel's
   [REST API](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md) describes.
   For kernel 0.12.8 or later there is version 0.2.4 of the module.
@@ -186,7 +189,7 @@ component against the code of that kernel's frame; release notes are in the
   key ([decision 0021](decisions/0021-one-search-over-everything.md)).
 - **Size limit for Markdown files.** 1 MiB is provisional and is set after measuring
   ([decision 0013](decisions/0013-markdown-files-below-the-body.md)).
-- **A page next to the frame's navigation tree (an idea in the frame, not decided).** The page
+- **A page next to the frame's navigation tree (planned in the frame).** The page
   would get less width and stand beside the frame's tree; the layout of the page assumes full width.
 
 ## Linking to the wiki

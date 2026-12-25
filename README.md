@@ -49,9 +49,10 @@ everything the reader may read, and each hit leads to the object shown as a wiki
 - [`i3cm/ui/wiki.ts`](i3cm/ui/wiki.ts) — the `<wiki-viewer>` component
 - [`address.ts`](i3cm/ui/address.ts), [`frontmatter.ts`](i3cm/ui/frontmatter.ts),
   [`links.ts`](i3cm/ui/links.ts), [`object-view-model.ts`](i3cm/ui/object-view-model.ts),
-  [`search.ts`](i3cm/ui/search.ts), [`errors.ts`](i3cm/ui/errors.ts),
+  [`search.ts`](i3cm/ui/search.ts), [`child-search.ts`](i3cm/ui/child-search.ts), [`errors.ts`](i3cm/ui/errors.ts),
   [`settings.ts`](i3cm/ui/settings.ts) in `i3cm/ui/` — its logic
-  without DOM
+  without DOM (`child-search.ts` also holds the field and its finds)
+- [`i3cm/ui/icons/wiki.svg`](i3cm/ui/icons/wiki.svg) — the icon of the page
 - [`i3cm/i18n/de.ftl`](i3cm/i18n/de.ftl), [`i3cm/i18n/en.ftl`](i3cm/i18n/en.ftl) — texts
 - [`test/ui/`](test/ui/) — tests of the browser code (Node's test runner, no browser; the component
   test needs the frame's `ui/` directory in `I3CM_FRAME_UI`)

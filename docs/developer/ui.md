@@ -488,6 +488,8 @@ by key.
   the kernel no longer knows the marker (400 `after.unknown`), it starts again from the first page.
 - The kernel says nothing here about an index that is still being built, and gives no name in paths, so
   the page keeps no name of a find. The search is not part of the address and ends with the node.
+- Below a frozen object the names are those of the time it was frozen, but the kernel searches by what the
+  objects hold today: an object renamed since is found by its new name only.
 
 **Planned:** type icons next to the type name.
 
@@ -520,7 +522,7 @@ by key.
 (`pinned: true` in the node's entry, node `p:<frozen>:<object>`,
 [Earlier versions](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#earlier-versions)).
 A band then says "As it was when "<name>" was frozen — to the current state"; the link leads to the
-object's lasting address. The name is that of the breadcrumb with the id in `via`; without it the band
+object's lasting address, which is "Not found." when the object has been deleted since. The name is that of the breadcrumb with the id in `via`; without it the band
 says "the object above it". The page asks neither for the default views nor whether the object is frozen,
 as both tell of today, there is no button "Versions", and a `v` in the address is dropped. The room is
 the one of today: the kernel does not keep the earlier one. Such a node has no body, no files and no

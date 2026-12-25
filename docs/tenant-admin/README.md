@@ -34,7 +34,8 @@ the page with nothing in it.
 Assign `wiki:reader` to that group once, and add new people to the group when you create their
 accounts. People outside the group are not offered the page.
 
-Guardians and tenant administrators are offered the page also without `wiki:reader`. Drones and agents a person invited need the profile like everyone else.
+Guardians and tenant administrators are offered the page also without `wiki:reader`.
+Drones and agents a person invited need the profile like everyone else.
 
 The profile is visibility, not a right: it decides who is offered the page and opens no data.
 

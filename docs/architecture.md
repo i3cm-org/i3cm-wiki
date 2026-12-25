@@ -44,7 +44,7 @@ flowchart LR
 **The page in the manifest.** `pages` declares the page `main` on the level `work` (the level of
 pages for everyday work) with `requires: { profiles: ["reader"] }`, following the kernel's
 [rules for pages](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/modules.md#pages). The
-icon of the page needs kernel 0.13.0. The page is declared
+icon of the page needs kernel 0.13.0-alpha.3. The page is declared
 without a flag for views of other modules
 ([decision 0017](decisions/0017-no-page-flag-for-other-views.md)).
 

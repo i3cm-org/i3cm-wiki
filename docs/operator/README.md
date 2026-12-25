@@ -22,10 +22,10 @@ What is built is listed under [State](../README.md#state).
   `wiki-<version>.tar.gz.sig`. It holds the manifest, the page template, the browser code and the
   texts. There is no WebAssembly component. Packages are built from a tag `v<x.y.z>` and signed in
   the release pipeline with the key of i3cm-org.
-- **Kernel and frame.** The module requires `base` and kernel 0.13.0; it is built and tested against the
-  pre-release 0.13.0-alpha.3. Upgrade the kernel first, then the module: an older kernel (from 0.12.2 on)
-  refuses to install it (`module.kernel_too_old`). 0.13.0-alpha.1 counts as 0.13.0 and accepts it, but ends some
-  lists of children early: do not use it there. For kernel 0.12.8 or later stay with version 0.2.4. What it needs of
+- **Kernel and frame.** The module requires `base` and kernel 0.13.0, from the pre-release 0.13.0-alpha.3
+  on, against which it is built and tested. Upgrade the kernel first, then the module: kernels from 0.12.2 to
+  0.13.0-alpha.1 refuse to install it, with the error `module.bad_part`, because they do not know a
+  pre-release as smallest kernel. For kernel 0.12.8 or later stay with version 0.2.4. What it needs of
   the browser frame is listed under [Requires](../README.md#requires). With the frame of these kernels
   wiki text is rendered as Markdown; with an older frame the page shows it as plain text.
 - **Versions.** i3cm is not stable before 1.0: pin exact versions of the kernel and of the module,

@@ -4,16 +4,16 @@ Release notes of the `wiki` module, newest first.
 
 ## Unreleased
 
-For kernel 0.13.0, from the pre-release 0.13.0-alpha.3 on. Upgrade the kernel first: an older one refuses
-to install this version. For kernel 0.12.8 or later stay with 0.2.4. Do not use it with 0.13.0-alpha.1, which
-accepts it but ends some lists of children early.
+For kernel 0.13.0, from the pre-release 0.13.0-alpha.3 on. Upgrade the kernel first: kernels from 0.12.2 on
+that are older refuse to install this version. For kernel 0.12.8 or later stay with 0.2.4.
 
 **New**
 
 - A search among the children of a node: a field above lists of 20 or more entries, or shortened ones.
   The kernel searches, so it also finds what the shortened list leaves out. It finds objects, not
   folders, groups or files.
-- The wiki page has an icon.
+- The wiki page declares an icon, which the kernel requires of such pages from now on. The frame of
+  0.13.0-alpha.3 does not show it yet.
 
 **Changed**
 

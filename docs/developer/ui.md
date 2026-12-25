@@ -483,7 +483,8 @@ by key.
   (`role="status"`). After "Go on searching" the focus goes to the first new find, unless the reader
   went elsewhere meanwhile. A text typed just before the click is searched instead.
 - Errors stand in place of the finds, with the words of the [search](#search); a node that is gone is
-  "Not found." When a further page fails the finds stay, and "Search again" goes on from there.
+  "Not found." When a further page fails the finds stay, and "Search again" goes on from there; when
+  the kernel no longer knows the marker (400 `after.unknown`), it starts again from the first page.
 - The kernel says nothing here about an index that is still being built, and gives no name in paths, so
   the page keeps no name of a find. The search is not part of the address and ends with the node.
 

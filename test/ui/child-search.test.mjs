@@ -203,6 +203,16 @@ test("errors stand in place of the finds; finds stay when a further page fails, 
   assert.deepEqual(await status(401, {}), [undefined, [], 1]);
 });
 
+test("a marker the kernel no longer knows: the search starts again from the first page", { skip }, async () => {
+  let lost = true;
+  const x = make({ [P("a")]: () => (lost ? ok([node(1)], "m") : ok([node(3)])), [P("a", "m")]: { status: 400, body: { error_id: "after.unknown", description: "Unknown marker." } } });
+  await x.enter("a"); await x.press("wiki-find-more");
+  assert.deepEqual([x.found(), x.alert(), x.buttons()], [["Entry 1"], "Unknown marker.", ["wiki-search-again"]]);
+  lost = false; await x.press("wiki-search-again");
+  assert.deepEqual([x.found(), x.alert(), x.count(), x.buttons()], [["Entry 3"], undefined, "wiki-find-count:1", []], "what is gone since is gone from the finds");
+  assert.deepEqual(x.api.calls.map((c) => /after=/.test(c.path)), [false, true, false]);
+});
+
 test("the focus stays with whoever went elsewhere while the kernel searched", { skip }, async () => {
   let give; const wait = new Promise((r) => { give = r; });
   const x = make({ [P("a")]: ok([node(1)], "o:1"), [P("a", "o:1")]: async () => { await wait; return ok([node(2)]); } });

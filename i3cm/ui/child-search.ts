@@ -1,7 +1,7 @@
 // The search among the children of one node: a field above their list, answered by the kernel, so that
 // it also reaches what the list leaves out. Pure functions first, then the part of the page.
 import * as ui from "@i3cm/ui";
-import { describe } from "./errors.ts";
+import { describe, lostMarker } from "./errors.ts";
 import type { Child } from "./links.ts";
 import { nextMarker, WAIT, type Note } from "./search.ts";
 
@@ -103,10 +103,10 @@ export function childSearch(o: Options): { element: HTMLElement; stop: () => voi
   const begin = (clicked = false) => { sent = input.value.trim(); ask(true, null, clicked); };
   const toCount = () => count.focus({ preventScroll: true });
   /** A button goes on with what was asked, unless another text is waiting: then that one is asked. */
-  const goOn = (from: string | null) => {
+  const goOn = (from: string | null, anew = false) => {
     // the button goes; whoever moves the focus from here on keeps it
     toCount();
-    if (timer != null) begin(true); else ask(false, from, true);
+    if (timer != null) begin(true); else ask(anew, from, true);
   };
 
   /**
@@ -152,7 +152,7 @@ export function childSearch(o: Options): { element: HTMLElement; stop: () => voi
       // the node itself is gone or may no longer be read; a kernel without the route is something else
       const gone = e.status === 404 && e.error_id !== "request.unknown_path";
       const alert = el("div", { class: "wiki-alert", role: "alert", tabindex: "-1" }, gone ? t("wiki-not-found") : s.text ?? t(s.key), s.hint ? el("div", { class: "wiki-muted" }, s.hint) : null);
-      const again = s.retry ? el("button", { type: "button", onclick: () => goOn(marker) }, t("wiki-search-again")) : null;
+      const again = s.retry ? el("button", { type: "button", onclick: () => (lostMarker(failed) ? goOn(null, true) : goOn(marker)) }, t("wiki-search-again")) : null;
       foot.replaceChildren(alert, again ?? "");
       button = again;
       target = again ?? alert;

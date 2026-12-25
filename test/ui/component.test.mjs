@@ -747,6 +747,62 @@ test("below a frozen object: the link to the current state stays unless the kern
   assert.deepEqual(ofToday(plain.api), []);
 });
 
+/** A click on a link of the body; the frame's renderer, which makes these links, needs a real DOM. */
+const follow = async (v, target) => {
+  const a = document.createElement("a");
+  a.setAttribute("href", `#link:${encodeURIComponent(target)}`);
+  fire(byClass(v, "wiki-body")[0], "click", { target: { closest: () => a } }); await rest();
+};
+
+test("the requests of each kind of node and step, in their order", { skip }, async () => {
+  const kids = Array.from({ length: 20 }, (_, i) => ({ node: `o:k${i}`, id: `k${i}`, displayName: `Kid ${i}`, name: `Kid ${i}` }));
+  const start = ["GET /v1/aspects", "GET /v1/aspects/docs/entry?node=o%3A1", "GET /v1/aspects/docs/path?node=o%3A1", "GET /v1/aspects/docs/index?node=o%3A1&name=Plan", "GET /v1/aspects/docs/children?node=o%3A1&limit=1000"];
+  const listed = "GET /v1/aspects/docs/children?node=o%3A1&limit=1000", root = "GET /v1/aspects/docs/children?node=&limit=1000";
+  const found = "GET /v1/aspects/docs/children?node=o%3A1&q=far+off&prefix=true&limit=100", next = (m) => ({ headers: { "i3cm-next": m } });
+  /** What is asked after the page is there. */
+  const asked = async (routes, step = async () => {}, hash = undefined, from = 0) => {
+    const { v, api } = await page(routes, hash);
+    const n = from ?? api.calls.length;
+    await step(v);
+    return api.calls.slice(n).map((c) => `${c.method} ${c.path}${c.body ? ` ${JSON.stringify(c.body)}` : ""}`);
+  };
+  const then = (routes, step) => asked(routes, step, undefined, null);
+  assert.deepEqual(await asked({ "GET /v1/aspects/docs/index?node=o%3A1&name=Plan": { body: '---\n_id: "1"\n_type: ["docs:Page"]\n_room: "r"\n---\nBody' } }),
+    [...start, "GET /v1/types/docs%3APage", "GET /v1/rooms/r/path", "GET /v1/objects/1/default-views", "GET /v1/objects/1", "GET /v1/me"], "an object");
+  assert.deepEqual(await asked({ "GET /v1/aspects/docs/entry?node=f%3A1%3Afiles": { body: { node: "f:1:files", displayName: "files", name: "files" } } }, undefined, "#p=wiki&a=docs&n=f:1:files"),
+    ["GET /v1/aspects", "GET /v1/aspects/docs/entry?node=f%3A1%3Afiles", "GET /v1/aspects/docs/path?node=f%3A1%3Afiles", "GET /v1/aspects/docs/children?node=f%3A1%3Afiles&limit=1000"], "a folder");
+  assert.deepEqual(await asked({ [root]: { body: [{ node: "o:i", id: "i", name: "_index" }] }, "GET /v1/aspects/docs/index?node=o%3Ai&name=_index": { body: "Welcome." } }, undefined, "#p=wiki&a=docs"),
+    ["GET /v1/aspects", "GET /v1/aspects/docs/entry?node=", "GET /v1/aspects/docs/path?node=", root, "GET /v1/aspects/docs/index?node=o%3Ai&name=_index"], "the root with its start page");
+  assert.deepEqual(await asked(pinnedRoutes(), undefined, PINNED.hash),
+    ["GET /v1/aspects", `GET /v1/aspects/docs/entry?node=${PINNED.at}`, `GET /v1/aspects/docs/path?node=${PINNED.at}`, `GET /v1/aspects/docs/index?node=${PINNED.at}&name=Paper%20as%20frozen`,
+      `GET /v1/aspects/docs/children?node=${PINNED.at}&limit=1000`, "GET /v1/objects/bbbb", "GET /v1/types/docs%3APage", "GET /v1/me"], "below a frozen object");
+  assert.deepEqual(await asked({ [listed]: { body: kids, ...next("o:k19#a/b") }, [`${listed}&after=o%3Ak19%23a%2Fb`]: { body: [] } }), [...start, `${listed}&after=o%3Ak19%23a%2Fb`], "a second page of children");
+  // a node listed before is asked for by its name in paths
+  const named = { [listed]: { body: [{ node: "o:2", id: "2", name: "Plan", pathName: "Plan ~2" }] }, "GET /v1/aspects/docs/entry?node=o%3A2&name=Plan%20~2": { body: { node: "o:2", id: "2", name: "Plan", pathName: "Plan ~2" } } };
+  assert.deepEqual(await then(named, async (v) => { v.go({ a: "docs", n: "o:2", v: 3, q: "" }); await rest(); }),
+    ["GET /v1/aspects/docs/entry?node=o%3A2&name=Plan%20~2", "GET /v1/aspects/docs/path?node=o%3A2", "GET /v1/aspects/docs/index?node=o%3A2&name=Plan%20~2&at=3", "GET /v1/aspects/docs/children?node=o%3A2&limit=1000"], "a node listed before, at a version");
+  assert.deepEqual((await then({}, (v) => follow(v, `/_id/${ID(1)}`)))[0], `POST /v1/aspects/docs/locate {"ids":["${ID(1)}"]}`, "a link by id");
+  const folder = "GET /v1/aspects/docs/children?node=g%3A9&limit=1000";
+  assert.deepEqual((await then({ [root]: { body: [{ node: "g:9", name: "Folder" }] }, [folder]: { body: [{ node: "o:2", id: "2", name: "x" }] } }, (v) => follow(v, "/Folder/x"))).slice(0, 3),
+    [root, folder, "GET /v1/aspects/docs/entry?node=o%3A2&name=x"], "a link by path");
+  const files = { [listed]: { body: [{ node: "o:1", id: "1", file: true, name: "a b.md" }, { node: "o:1", id: "1", file: true, name: "c.pdf", displayName: "c.pdf" }] }, "GET /v1/aspects/docs/file?node=o%3A1&name=a%20b.md": { body: "Text" } };
+  assert.deepEqual(await asked(files, async (v) => { fire(button(v, "c.pdf"), "click"); await rest(); }),
+    [...start, "GET /v1/aspects/docs/file?node=o%3A1&name=a%20b.md", "GET /v1/aspects/docs/file?node=o%3A1&name=c.pdf"], "files");
+  assert.deepEqual(await then({ [S("plan")]: { body: { hits: [hit(1), hit(2)], total: 2 } } }, (v) => enter(v, "plan")),
+    [S("plan"), `POST /v1/aspects/docs/locate {"ids":["${ID(1)}","${ID(2)}"]}`], "hits");
+  assert.deepEqual(await then({ [listed]: { body: kids }, [found]: { body: [], ...next("m/1") }, [`${found}&after=m%2F1`]: { body: [] } }, async (v) => {
+    const own = byClass(v, "wiki-children")[0]; field(own).value = "far off"; fire(byRole(own, "search"), "submit"); await rest();
+  }), [found, `${found}&after=m%2F1`], "the search among the children");
+});
+
+test("a node of the address goes to the kernel as it is", { skip }, async () => {
+  for (const n of ["x".repeat(2000), "g:a/b/c", "50%", "a%2Fb", "%zz", "a+b", "two words", "a&b=c", "a#b?c", "Übergröße", "📎"]) {
+    const { api } = await page({ [`GET /v1/aspects/docs/entry?node=${encodeURIComponent(n)}`]: { body: { node: n, id: "1", name: "Plan" } } }, `#p=wiki&a=docs&n=${encodeURIComponent(n)}`);
+    const nodes = api.calls.filter((c) => c.path.startsWith("/v1/aspects/docs/")).map((c) => new URL(c.path, "http://x").searchParams.get("node"));
+    assert.deepEqual(nodes, [n, n, n, n], n);
+  }
+});
+
 test("a node that finishes loading leaves the focus in the search field", { skip }, async () => {
   let give; const wait = new Promise((r) => { give = r; });
   const { v } = await page({ "GET /v1/aspects/docs/children?node=o%3A1&limit=1000": async () => { await wait; return { body: [] }; } });

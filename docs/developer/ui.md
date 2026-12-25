@@ -30,6 +30,8 @@ itself until the frame delivers more is recorded in
   [`object-view-model.ts`](../../i3cm/ui/object-view-model.ts) (what the object view shows),
   [`errors.ts`](../../i3cm/ui/errors.ts) (what a failed request shows) and
   [`settings.ts`](../../i3cm/ui/settings.ts) (the two browser settings).
+- All requests to the views (`/v1/aspects…`) stand in [`reads.ts`](../../i3cm/ui/reads.ts), one function
+  per route; it builds path, parameters and body and keeps nothing.
 - The component builds its DOM with `el()` and `textContent`, or takes the fragment the frame's
   Markdown renderer returns; it never assigns other HTML and never opens a dialog box.
 
@@ -614,17 +616,17 @@ its object view and error bar.
   too large. A message may also name the usual way there, but never only describes it. The room and
   the types in the object view are text, not links.
 - [`test/ui/logic.test.mjs`](../../test/ui/logic.test.mjs) tests the logic without DOM: address,
-  view file, link paths and names in paths, error mapping, object view model, default views, icon
+  nodes of any spelling, view file, link paths and names in paths, error mapping, object view model, default views, icon
   addresses, search, settings, older versions.
 - [`test/ui/component.test.mjs`](../../test/ui/component.test.mjs) tests the component against the
   frame's browser code (start page, object view, default views, search, partial failures, Markdown
-  files, downloads, another sign-in). It needs the frame's `ui/` directory in `I3CM_FRAME_UI` and is skipped without
+  files, downloads, another sign-in, the exact requests of each kind of node and step). It needs the frame's `ui/` directory in `I3CM_FRAME_UI` and is skipped without
   it.
 - [`test/ui/child-search.test.mjs`](../../test/ui/child-search.test.mjs) tests the search among the
   children the same way.
 - [`test/static/static.test.mjs`](../../test/static/static.test.mjs) makes sure the template holds
   only the component, there is no fixed colour, no dialog box, no other HTML assignment, no import
-  from outside, every text key exists in both languages, and the repository carries no internal
+  from outside, the routes of the views are named in `reads.ts` only, every text key exists in both languages, and the repository carries no internal
   references.
 - All run with Node's test runner, in the [CI](../../.github/workflows/ci.yml) too. Rendering and
   sanitizing are tested where they live, in the frame.

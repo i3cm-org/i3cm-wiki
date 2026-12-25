@@ -23,6 +23,10 @@ test("no other HTML assignment, no dialog boxes, imports only @i3cm/ui and own f
   }
 });
 
+test("the routes of the views are named in one file", () => {
+  assert.deepEqual(ui.filter(([f, src]) => f.endsWith(".ts") && src.includes("/v1/aspects")).map(([f]) => f), ["reads.ts"]);
+});
+
 test("colours only as fallbacks of the frame's variables", () => {
   for (const [f, src] of ui) {
     const bare = src.replace(/var\(--[A-Za-z0-9-]+,\s*#[0-9a-f]{3,8}\)/gi, "");

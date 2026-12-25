@@ -62,9 +62,10 @@ test("which lists have the field", { skip }, () => {
   assert.equal(mod.hasSearch(groups.map((g) => ({ ...g, id: "1", file: true }))), false, "files carry an id too");
 });
 
-test("the request and the line above the finds", { skip }, () => {
-  assert.equal(mod.childSearchPath("a b", "g:x&y", " two words "), "/v1/aspects/a%20b/children?node=g%3Ax%26y&q=two+words&prefix=true&limit=100");
-  assert.match(mod.childSearchPath("docs", "", "x", "o:9"), /\?node=&q=x&.*&after=o%3A9$/);
+test("the request and the line above the finds", { skip }, async () => {
+  const x = make({ [P("two+words")]: ok([]) });
+  await x.enter(" two words ");
+  assert.deepEqual(x.api.calls.map((c) => `GET ${c.path}`), [P("two+words")]);
   const line = (n, s) => mod.foundLine(n, s).key;
   assert.deepEqual([line(2, "end"), line(0, "end"), line(2, "more"), line(0, "more"), line(2, "stuck"), line(0, "stuck")],
     ["wiki-find-count", "wiki-find-none", "wiki-find-count-more", "wiki-find-none-yet", "wiki-find-count-stuck", "wiki-find-stuck"]);

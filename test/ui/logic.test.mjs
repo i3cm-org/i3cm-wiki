@@ -49,6 +49,17 @@ test("address: formatted round trip and the lasting address of an object", () =>
   assert.equal(formatAddress("wiki", null), "#p=wiki");
 });
 
+// a node is opaque: whatever the kernel names it comes back as it was
+const NODES = ["x".repeat(2000), "g:a/b/c", "o:1", "50%", "a%2Fb", "%zz", "a+b", "two words", "a&b=c", "a=b", "a#b", "a?b", "Übergröße ß", "📎 file"];
+
+test("address: a node is read as it was written, whatever it holds", () => {
+  for (const n of NODES) assert.equal(parseAddress(formatAddress("wiki/main", { a: "docs", n })).address.n, n, n);
+  assert.equal(parseAddress(formatAddress("wiki/main", { a: "docs", n: NODES.join("") })).address.n, NODES.join(""));
+  // written by others: as the frame reads it, by the rules of URLSearchParams
+  for (const [raw, n] of [["a+b", "a b"], ["a%2Bb", "a+b"], ["%zz", "%zz"], ["50%", "50%"], ["a%252Fb", "a%2Fb"], ["%C3%BC", "ü"]])
+    assert.equal(parseAddress(`#p=wiki/main&a=docs&n=${raw}`).address.n, n, raw);
+});
+
 test("view file: front matter line by line as JSON, broken lines kept", () => {
   const v = parseView('---\n_id: "6f1c"\n_type: ["mail:Message"]\n_version: 42\nsubject: "Offer"\nbroken line\nx: {nope\n---\n# Offer\n');
   assert.equal(v.body, "# Offer\n");

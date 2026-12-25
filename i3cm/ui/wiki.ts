@@ -5,16 +5,16 @@
 import * as ui from "@i3cm/ui";
 import { parseAddress, formatAddress, objectAddress, withoutSearch, PAGE_KEYS, type Address } from "./address.ts";
 import { parseView, get, frontOf, needsOlder, type FrontMatter } from "./frontmatter.ts";
-import { kindsOf, placed, classify, walk, type Child } from "./links.ts";
+import { kindsOf, placed, classify, walk } from "./links.ts";
 import { describe, lostMarker, type Shown } from "./errors.ts";
 import { buildModel, defaultViews, typeInfo, showValue, type Entry, type TypeInfo, type ObjectModel } from "./object-view-model.ts";
 import { searchPath, searches, nextMarker, hitsOf, countLine, notesOf, hitTarget, WAIT, type Hit, type Note } from "./search.ts";
 import { childSearch, hasSearch } from "./child-search.ts";
+import * as reads from "./reads.ts";
+import type { Api, NodeOut, View } from "./reads.ts";
 import * as settings from "./settings.ts";
 
-type Api = (path: string, init?: RequestInit) => Promise<Response>;
 type T = (key: string, args?: Record<string, unknown>) => string;
-type NodeOut = Child & { displayName?: string; count?: number; size?: number; pinned?: boolean; via?: string };
 
 const { I3cmElement, el } = ui as unknown as {
   I3cmElement: typeof HTMLElement;
@@ -98,7 +98,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   #seq = 0;
   #started = false;
   #address: Address | null = null;
-  #views: { name: string; displayName?: string; builtin?: boolean; entry?: string }[] | null = null;
+  #views: View[] | null = null;
   #keys: { open: string; aspect: string } | null = null;
   /** Type descriptions as the signed-in account sees them; dropped when the context changes. */
   #typeCache = new Map<string, Promise<TypeInfo>>();
@@ -231,7 +231,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   async #listViews() {
     if (!this.#views) {
       const api = this.api;
-      const all = (await (await this.api("/v1/aspects")).json()) as { name: string; displayName?: string; builtin?: boolean; entry?: string }[];
+      const all = await reads.views(api);
       const views = [...all.filter((v) => !v.builtin), ...all.filter((v) => v.builtin)];
       // an answer to an earlier sign-in is not kept for the present one
       if (api !== this.api) return views;
@@ -246,7 +246,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
    */
   async #locate(view: string, ids: string[]): Promise<{ chains: Record<string, unknown>; kinds: Set<string> | null }> {
     const [chains, views] = await Promise.all([
-      this.api(`/v1/aspects/${enc(view)}/locate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) }).then((r) => r.json()),
+      reads.locate(this.api, view, ids),
       this.#listViews()]);
     const entry = views.find((v) => v.name === view)?.entry;
     if (!entry) return { chains, kinds: null };
@@ -327,12 +327,11 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     this.#find?.stop();
     this.#parts.main!.replaceChildren(el("p", { class: "wiki-muted", role: "status" }, t("wiki-loading")));
     try {
-      const q = (more = "") => `?node=${enc(ad.n)}${more}`;
       const known = this.#names.get(`${ad.a}\n${ad.n}`);
       const [views, entry, crumbs] = await Promise.all([
         this.#listViews().catch(() => []),
-        this.api(`/v1/aspects/${enc(ad.a)}/entry${q(known ? `&name=${enc(known)}` : "")}`).then((r) => r.json()),
-        this.api(`/v1/aspects/${enc(ad.a)}/path${q()}`).then((r) => r.json()).catch(() => null),
+        reads.entry(this.api, ad.a, ad.n, known),
+        reads.path(this.api, ad.a, ad.n).catch(() => null),
       ]);
       if (seq !== this.#seq || !this.isConnected) return;
       this.#views = views.length ? views : this.#views;
@@ -351,11 +350,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       if (notice) this.#bar({ key: notice, where: "bar", retry: false });
       // only an object has a page of its own; for the root and folders the kernel would make up a
       // heading, so they show their children (the root its child `_index`)
-      const own = pathOf(node);
-      const name = own ? `&name=${enc(own)}` : "";
-      const at = ad.v != null ? `&at=${ad.v}` : "";
       const [md, kids] = await Promise.all([
-        node.id ? this.api(`/v1/aspects/${enc(ad.a)}/index${q(name + at)}`).then((r) => r.text()).catch((e) => (e?.status === 404 ? null : Promise.reject(e))) : Promise.resolve(null),
+        node.id ? reads.index(this.api, ad.a, ad.n, pathOf(node), ad.v).catch((e) => (e?.status === 404 ? null : Promise.reject(e))) : Promise.resolve(null),
         this.#children(ad.n).catch(() => { this.#folders.delete(ad.n); return null; }),
       ]);
       if (seq !== this.#seq) return;
@@ -370,21 +366,19 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       const a = this.#address!.a;
       p = (async () => {
         const out: NodeOut[] & { truncated?: boolean } = [];
-        let next = "";
+        let next: string | null = null;
         for (let i = 0; i < MAX_PAGES; i++) {
-          const r = await this.api(`/v1/aspects/${enc(a)}/children?node=${enc(node)}&limit=${PAGE}${next}`);
           // the kernel leaves out what may not be read after it has cut the page, so a page may be short
           // or empty and not the last: only the marker tells
-          const then = nextMarker(r.headers), page = (await r.json()) as NodeOut[];
+          const { nodes: page, next: then }: reads.Page = await reads.children(this.api, a, node, PAGE, next);
           const seen = new Set(out.map((c) => `${c.node}\n${c.file ? pathOf(c) : ""}`));
           const fresh = page.filter((c) => !seen.has(`${c.node}\n${c.file ? pathOf(c) : ""}`));
           for (const c of fresh) if (!c.file) this.#names.set(`${a}\n${c.node}`, pathOf(c) ?? "");
           out.push(...fresh);
           if (!then) return out;
-          const go = `&after=${enc(then)}`;
           // a marker that comes back, or a page that only repeats what is there, leads nowhere
-          if (go === next || (page.length && !fresh.length)) break;
-          next = go;
+          if (then === next || (page.length && !fresh.length)) break;
+          next = then;
         }
         out.truncated = true;
         return out;
@@ -412,7 +406,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     if (!view && !ad.n) {
       const idx = kids.find((k) => pathOf(k) === "_index" && !k.file);
       if (idx) {
-        const text = await this.api(`/v1/aspects/${enc(ad.a)}/index?node=${enc(idx.node)}&name=${enc(pathOf(idx) ?? "_index")}`).then((r) => r.text()).catch(() => null);
+        const text = await reads.index(this.api, ad.a, idx.node, "_index").catch(() => null);
         if (seq !== this.#seq) return;
         view = text != null ? parseView(text) : null;
       }
@@ -780,7 +774,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       el("button", { type: "button", onclick: () => fill(host, k) }, t("wiki-reload")));
   }
   async #fileText(k: NodeOut): Promise<string> {
-    const r = await this.api(`/v1/aspects/${enc(this.#address!.a)}/file?node=${enc(k.node)}&name=${enc(pathOf(k) ?? "")}`);
+    const r = await reads.file(this.api, this.#address!.a, k.node, pathOf(k) ?? "");
     return r.text();
   }
 
@@ -790,7 +784,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     const ad = this.#address!;
     try {
       // a file is listed with the node that holds it and its own name
-      const r = await this.api(`/v1/aspects/${enc(ad.a)}/file?node=${enc(node.node)}&name=${enc(pathOf(node) ?? "")}`);
+      const r = await reads.file(this.api, ad.a, node.node, pathOf(node) ?? "");
       // never shown by the browser itself: the bytes as a download only
       const url = URL.createObjectURL(new Blob([await r.blob()], { type: "application/octet-stream" }));
       const link = el("a", { href: url, download: pathOf(node) || "file" });

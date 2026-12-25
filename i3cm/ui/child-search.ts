@@ -3,7 +3,8 @@
 import * as ui from "@i3cm/ui";
 import { describe, lostMarker } from "./errors.ts";
 import type { Child } from "./links.ts";
-import { nextMarker, WAIT, type Note } from "./search.ts";
+import { findChildren, type Api } from "./reads.ts";
+import { WAIT, type Note } from "./search.ts";
 
 const { el } = ui as unknown as { el: (tag: string, attrs?: Record<string, unknown> | null, ...kids: unknown[]) => HTMLElement };
 
@@ -18,13 +19,6 @@ export function hasSearch(kids: Child[], truncated = false): boolean {
   return (truncated || kids.length >= FROM) && kids.some((k) => !!k.id && !k.file);
 }
 
-/** The path of one page of finds. */
-export function childSearchPath(aspect: string, node: string, q: string, after: string | null = null): string {
-  const p = new URLSearchParams({ node, q: q.trim(), prefix: "true", limit: String(FOUND) });
-  if (after) p.set("after", after);
-  return `/v1/aspects/${encodeURIComponent(aspect)}/children?${p}`;
-}
-
 /** The line above the finds. "more": the kernel has not read to the end; "stuck": it does not go on. */
 export function foundLine(n: number, state: "end" | "more" | "stuck"): Note {
   if (state === "stuck") return n ? { key: "wiki-find-count-stuck", args: { n } } : { key: "wiki-find-stuck" };
@@ -33,7 +27,7 @@ export function foundLine(n: number, state: "end" | "more" | "stuck"): Note {
 }
 
 type Options = {
-  api: (path: string, init?: RequestInit) => Promise<Response>;
+  api: Api;
   t: (key: string, args?: Record<string, unknown>) => string;
   aspect: string;
   node: string;
@@ -127,8 +121,7 @@ export function childSearch(o: Options): { element: HTMLElement; stop: () => voi
     let marker = from, state: "end" | "more" | "stuck" = "end", failed: unknown = null;
     try {
       for (let i = 0; i < IN_A_ROW; i++) {
-        const r = await o.api(childSearchPath(o.aspect, o.node, sent, marker), { signal: ctl.signal });
-        const then = nextMarker(r.headers), page = (await r.json()) as Child[];
+        const { nodes: page, next: then } = await findChildren(o.api, o.aspect, o.node, sent, FOUND, marker, ctl.signal);
         if (run !== asked) return;
         for (const k of page) if (!k.file && o.shown(k) && !seen.has(k.node)) { seen.add(k.node); fresh.push(k); }
         state = !then ? "end" : then === marker ? "stuck" : "more";

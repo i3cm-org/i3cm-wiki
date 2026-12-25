@@ -204,7 +204,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   /** A step to another address: one entry in the history, without the frame rebuilding the page. */
   go(ad: Address) {
     // the tree may have moved the address and not said so yet
-    const from = location.hash === this.#at ? this.#address : this.#here();
+    const bar = parseAddress(location.hash);
+    const from = location.hash === this.#at ? this.#address : bar.ok ? bar.address : null;
     if (from && formatAddress(PAGE_KEY, ad) === formatAddress(PAGE_KEY, from)) return;
     this.#closeSearch();
     this.#address = ad;
@@ -269,7 +270,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       const [views, keys] = await Promise.all([this.#listViews(), this.#me()]);
       // a page left meanwhile must not write the address of another, nor one the tree has moved on
       if (seq !== this.#seq || !this.isConnected || location.hash !== this.#at) return;
-      // a node that is not valid is left for the root of its view; a root that is not, for another view
+      // a node that is not valid is left for the root of its view
       const last = this.#address?.n ? this.#address.a : "";
       const pick = views.some((v) => v.name === last) ? last : this.#pick(views, keys);
       if (!pick) { this.#parts.main!.replaceChildren(el("p", { class: "wiki-muted" }, this.#t("wiki-no-views"))); return; }
@@ -579,7 +580,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   #fail(e: unknown) {
     const s = describe(e);
     if (s.where === "none") { this.#forget(); return; }
-    if (s.where === "address") { this.#start(s.key); return; }
+    // only a node leads to the root of a view; a root that is refused would lead to itself again
+    if (s.where === "address" && this.#address?.n) { this.#start(s.key); return; }
     if (s.where === "inline") {
       this.#parts.main!.replaceChildren(el("p", { role: "status" }, this.#t(s.key)));
       return;

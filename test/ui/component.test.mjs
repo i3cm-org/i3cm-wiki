@@ -1440,3 +1440,24 @@ test("another sign-in gets a tree of its own; a state that is no object is not t
   v.go({ a: "docs", n: "g:1", v: null, q: "" }); await rest();
   assert.deepEqual(history.state, OWN);
 });
+
+test("a root the kernel refuses is asked for once and said, also after a node that is not valid", { skip }, async () => {
+  const bad = { status: 400, body: { error_id: "aspect.bad_node" } };
+  for (const [hash, asked] of [["#p=wiki/main", [""]], [AT, [""]], [`${AT}&n=bogus`, ["bogus", ""]]]) {
+    // a loop would never end: the route gives up
+    let n = 0;
+    const root = () => { if (++n > 5) throw Object.assign(new Error("loop"), { status: 500 }); return bad; };
+    const { v, api } = await page({ "GET /v1/aspects/docs/entry?node=": root, "GET /v1/aspects/docs/entry?node=bogus": bad }, hash);
+    assert.deepEqual(entries(api), asked, hash);
+    assert.match(text(byClass(v, "wiki-alert")[0]), /wiki-address-invalid/);
+    assert.doesNotMatch(text(v), /wiki-loading/);
+  }
+});
+
+test("a step to the node the tree has just written leaves its address to an older answer", { skip }, async () => {
+  const entry = held({ body: PINNED.entry });
+  const p = await page({ ...pinnedRoutes(), [`GET /v1/aspects/docs/entry?node=${PINNED.at}`]: entry.route }, `${PINNED.hash}&v=3`);
+  location.hash = `${AT}&n=o:1`;
+  p.v.go({ a: "docs", n: "o:1", v: null, q: "" }); await entry.give();
+  assert.deepEqual([p.log, location.hash], [[], `${AT}&n=o:1`]);
+});

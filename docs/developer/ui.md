@@ -561,6 +561,8 @@ content, until the frame offers one that modules can use.
 | version not found or not visible | band "This version is not visible."; the object view shows the current state |
 | a node the kernel rejects as malformed (400) | a view opens with the notice "The address is not valid; the page opens a view instead." |
 | address not valid | the same |
+| the root of a view is rejected as malformed | the same notice, and no content |
+| the frame has no `<base-aspect-tree>` | "This page needs a newer version of the application." in place of the tree; the node is shown |
 | too many requests (429) | error bar "Too many requests, please try again in a moment." and "Load again" |
 | other server error | error bar "Server error." with the server's hint below it, and "Load again" |
 | no connection | error bar "No connection." and "Load again" |

@@ -25,8 +25,8 @@ What is built is listed under [State](../README.md#state).
 - **Kernel and frame.** The module requires `base` and the kernel version that brings `<base-aspect-tree>`. Upgrade the kernel first, then the module: kernels from 0.12.2 to
   0.13.0-alpha.1 refuse to install it, with the error `module.bad_part`, because they do not know a
   pre-release as smallest kernel. For kernel 0.12.8 or later stay with version 0.2.4. What it needs of
-  the browser frame is listed under [Requires](../README.md#requires). With the frame of these kernels
-  wiki text is rendered as Markdown; with an older frame the page shows it as plain text.
+  the browser frame is listed under [Requires](../README.md#requires). On a frame
+  without the tree the page says "This page needs a newer version of the application." in its place.
 - **Versions.** i3cm is not stable before 1.0: pin exact versions of the kernel and of the module,
   and read the release notes ([CHANGELOG.md](../../CHANGELOG.md)) before an upgrade.
 

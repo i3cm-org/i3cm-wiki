@@ -22,7 +22,9 @@ For the kernel version that brings `<base-aspect-tree>`. Upgrade the kernel firs
 - A folder, a group and the root of a view without a start page say "The entries are in the tree."
 - The search field above the page is called "Search everywhere".
 - The page remembers the view last used in the tree and opens it when the address names none.
-- The focus goes to the heading only after a step in the page itself, no longer when the page opens.
+- The focus goes to the heading after a step in the page itself, after "Close search", and after Back and Forward when
+  it stood in the page, but no longer when the page opens.
+- The root of a view is written as an empty `n=` in addresses.
 
 Addresses shared before stay valid.
 

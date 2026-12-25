@@ -32,6 +32,7 @@ wiki-version-current = back to the current version
 wiki-pinned-band = As it was when “{ $name }” was frozen
 wiki-pinned-band-unnamed = As it was when the object above it was frozen
 wiki-pinned-current = to the current state
+wiki-pinned-unavailable = the current state cannot be read
 wiki-version-not-visible = This version is not visible.
 wiki-error-signed-out = You are signed out. Sign in again to read on.
 wiki-error-busy = Too many requests, please try again in a moment.

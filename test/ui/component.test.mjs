@@ -633,14 +633,18 @@ test("an object can be opened in the application, by the frame's own address", {
   assert.equal(byClass(await none({ [at]: index(uuid) }, undefined, "wiki-old-frame"), "wiki-object").length, 1);
 });
 
+// the object bbbb as the frozen object aaaa shows it
+const PINNED = { at: "p%3Aaaaa%3Abbbb", hash: "#p=wiki&a=docs&n=p:aaaa:bbbb",
+  entry: { node: "p:aaaa:bbbb", id: "bbbb", displayName: "Paper as frozen", name: "Paper as frozen", type: "docs:Page", pinned: true, at: 9, via: "aaaa", end: "concerns" } };
+const pinnedRoutes = (more = {}, crumbs = [{ node: "g:1", displayName: "Folder" }, { node: "o:aaaa", id: "aaaa", displayName: "Frozen task" }, PINNED.entry]) => ({
+  [`GET /v1/aspects/docs/entry?node=${PINNED.at}`]: { body: { ...PINNED.entry, ...more } }, [`GET /v1/aspects/docs/path?node=${PINNED.at}`]: { body: crumbs },
+  [`GET /v1/aspects/docs/children?node=${PINNED.at}&limit=1000`]: { body: [] },
+  [`GET /v1/aspects/docs/index?node=${PINNED.at}&name=Paper%20as%20frozen`]: { body: '---\n_id: "bbbb"\n_type: ["docs:Page"]\n_version: 7\ntitle: "Paper as frozen"\n---\nText' },
+  "GET /v1/objects/bbbb": { body: { id: "bbbb", frozen: true } }, "GET /v1/objects/bbbb/default-views": { body: { entries: [{ type: "docs:Page", displayName: "Paper of today" }] } } });
+const ofToday = (api) => api.calls.filter((c) => c.path.startsWith("/v1/objects/")).map((c) => `${c.method} ${c.path}`);
+
 test("below a frozen object: a node in its state then says so and shows nothing of today", { skip }, async () => {
-  const F = "aaaa", X = "bbbb", at = "p%3Aaaaa%3Abbbb", hash = "#p=wiki&a=docs&n=p:aaaa:bbbb";
-  const entry = { node: `p:${F}:${X}`, id: X, displayName: "Paper as frozen", name: "Paper as frozen", type: "docs:Page", pinned: true, at: 9, via: F, end: "concerns" };
-  const routes = (more = {}, crumbs = [{ node: "g:1", displayName: "Folder" }, { node: `o:${F}`, id: F, displayName: "Frozen task" }, entry]) => ({
-    [`GET /v1/aspects/docs/entry?node=${at}`]: { body: { ...entry, ...more } }, [`GET /v1/aspects/docs/path?node=${at}`]: { body: crumbs },
-    [`GET /v1/aspects/docs/children?node=${at}&limit=1000`]: { body: [] },
-    [`GET /v1/aspects/docs/index?node=${at}&name=Paper%20as%20frozen`]: { body: '---\n_id: "bbbb"\n_type: ["docs:Page"]\n_version: 7\ntitle: "Paper as frozen"\n---\nText' },
-    "GET /v1/objects/bbbb": { body: { id: X, frozen: true } }, "GET /v1/objects/bbbb/default-views": { body: { entries: [{ type: "docs:Page", displayName: "Paper of today" }] } } });
+  const { at, hash, entry } = PINNED, routes = pinnedRoutes;
   const { v, api } = await page(routes(), hash);
   const band = byClass(v, "wiki-band");
   assert.equal(band.length, 1);
@@ -650,12 +654,13 @@ test("below a frozen object: a node in its state then says so and shows nothing 
   assert.match(text(byClass(v, "wiki-object-head")[0]), /Paper as frozen.*wiki-version 7/);
   assert.doesNotMatch(text(v), /Paper of today|wiki-frozen/);
   assert.equal(byClass(v, "wiki-versions-button").length, 0);
-  assert.ok(!api.calls.some((c) => c.path.startsWith("/v1/objects/bbbb")));
+  assert.deepEqual(ofToday(api), ["GET /v1/objects/bbbb"], "only whether it can be read today");
   // a version in the address belongs to the object of today: it goes, and nobody asks for it
   const old = await page(routes(), `${hash}&v=3`);
   assert.equal(byClass(old.v, "wiki-band").length, 1);
   assert.match(text(byClass(old.v, "wiki-object-head")[0]), /wiki-version 7/);
-  assert.ok(!old.api.calls.some((c) => c.path.startsWith("/v1/objects/bbbb") || c.path.includes("&at=")));
+  assert.deepEqual(ofToday(old.api), ["GET /v1/objects/bbbb"]);
+  assert.ok(!old.api.calls.some((c) => c.path.includes("&at=")));
   assert.deepEqual(old.log, [["replace", "#p=wiki&a=docs&n=p:aaaa:bbbb"]]);
   // the frozen object is not among the breadcrumbs, or there are none
   for (const crumbs of [[entry], null]) {
@@ -668,6 +673,78 @@ test("below a frozen object: a node in its state then says so and shows nothing 
   assert.equal(byClass(plain.v, "wiki-band").length, 0);
   assert.equal(byClass(plain.v, "wiki-versions-button").length, 1);
   assert.match(text(plain.v), /Paper of today/);
+});
+
+test("below a frozen object: a target deleted since keeps its state then, its id is no link, its own address is not found", { skip }, async () => {
+  const routes = { ...pinnedRoutes(), "GET /v1/objects/bbbb": { status: 404, body: { error_id: "object.not_found" } }, "GET /v1/aspects/docs/children?node=f%3Aaaaa%3Aconcerns&limit=1000": { body: [PINNED.entry] },
+    "GET /v1/aspects/docs/entry?node=f%3Aaaaa%3Aconcerns": { body: { node: "f:aaaa:concerns", displayName: "concerns", name: "concerns" } }, "GET /v1/aspects/docs/path?node=f%3Aaaaa%3Aconcerns": { body: [] },
+    // listed before, so asked with its name
+    [`GET /v1/aspects/docs/entry?node=${PINNED.at}&name=Paper%20as%20frozen`]: { body: PINNED.entry } };
+  const { v } = await page(routes, "#p=wiki&a=docs&n=f:aaaa:concerns");
+  fire(walk(byClass(v, "wiki-children")[0]).find((e) => e.localName === "a" && text(e) === "Paper as frozen"), "click"); await rest();
+  assert.equal(text(byClass(v, "wiki-band")[0]), "wiki-pinned-band — wiki-pinned-unavailable");
+  assert.equal(walk(byClass(v, "wiki-band")[0]).filter((e) => e.localName === "a").length, 0);
+  assert.match(text(byClass(v, "wiki-object")[0]), /titlePaper as frozen/);
+  assert.equal(byClass(v, "wiki-alert").length, 0);
+  const id = walk(v).find((e) => e.localName === "code" && text(e) === "bbbb").parentNode;
+  assert.deepEqual(id.children.filter((e) => typeof e === "object").map((e) => [e.localName, text(e)]), [["code", "bbbb"], ["button", "wiki-copy"]]);
+  v.go({ a: "_id", n: "o:bbbb", v: null, q: "" }); await rest();
+  assert.equal(text(byClass(v, "wiki-main")[0]), "wiki-not-found");
+});
+
+test("below a frozen object: the link to the current state stays unless the kernel says it cannot be read", { skip }, async () => {
+  const views = (api) => api.calls.filter((c) => c.path === "/v1/aspects").length;
+  const away = async (v) => { v.go({ a: "docs", n: "", v: null, q: "" }); await rest(); };
+  /** The page with the answer held back; `answer` gives it. */
+  const held = async (answer) => {
+    let give; const wait = new Promise((r) => { give = r; });
+    const p = await page({ ...pinnedRoutes(), "GET /v1/objects/bbbb": async () => { await wait; if (answer instanceof Error) throw answer; return answer; } }, PINNED.hash);
+    const band = byClass(p.v, "wiki-band")[0];
+    // all of the node is there before the answer
+    assert.equal(text(band), "wiki-pinned-band — wiki-pinned-current");
+    assert.match(text(p.main), /Paper as frozen.*Text/);
+    const status = walk(band).filter((e) => e.getAttribute("role") === "status");
+    assert.deepEqual([band.getAttribute("role"), status.map(text)], [null, ["wiki-pinned-band"]]);
+    return { ...p, band, answer: async () => { give(); await rest(); } };
+  };
+  const gone = { status: 404, body: { error_id: "object.not_found" } }, link = "wiki-pinned-band — wiki-pinned-current", none = "wiki-pinned-band — wiki-pinned-unavailable";
+  for (const [answer, shown] of [[{ body: {} }, link], [{ body: "no JSON" }, link], [{ status: 429, body: {} }, link], [{ status: 500, body: {} }, link], [{ status: 400, body: { error_id: "aspect.bad_node" } }, link],
+    [new TypeError("Failed to fetch"), link], [{ status: 403, body: {} }, none], [gone, none], [{ status: 401, body: {} }, link]]) {
+    const p = await held(answer), before = views(p.api);
+    await p.answer();
+    assert.equal(text(p.band), shown);
+    assert.deepEqual(ofToday(p.api), ["GET /v1/objects/bbbb"], "asked once");
+    assert.equal(byClass(p.v, "wiki-alert").length, 0); assert.doesNotMatch(text(p.v), /wiki-part-failed/);
+    await away(p.v);
+    assert.equal(views(p.api), before + (answer.status === 401 ? 1 : 0), "only a 401 drops what is kept");
+  }
+  // whoever stands on the link goes on to the text, nobody else is moved
+  for (const on of [true, false]) {
+    const p = await held(gone), focus = HTMLElement.prototype.focus, seen = [];
+    HTMLElement.prototype.focus = function () { seen.push([text(this), this.getAttribute("tabindex")]); };
+    document.activeElement = on ? walk(p.band).find((e) => e.localName === "a") : p.v;
+    await p.answer();
+    HTMLElement.prototype.focus = focus; delete document.activeElement;
+    assert.deepEqual(seen, on ? [["wiki-pinned-unavailable", "-1"]] : []);
+  }
+  // an answer that comes too late changes nothing, a 401 neither
+  for (const answer of [gone, { status: 401, body: {} }]) for (const [what, end] of Object.entries({
+    step: away,
+    "another sign-in": async (v) => { v.api = fakeApi({ "GET /v1/aspects": { body: [{ name: "docs" }] }, ...pinnedRoutes() }); await rest(); },
+    removed: async (v) => { v.isConnected = false; },
+  })) {
+    const p = await held(answer);
+    await end(p.v);
+    const api = p.v.__frame.api, before = views(api);
+    await p.answer();
+    assert.equal(text(p.band), link, what);
+    p.v.isConnected = true; await away(p.v); p.v.go({ a: "docs", n: "g:1", v: null, q: "" }); await rest();
+    assert.equal(views(api), before, what);
+  }
+  // an entry without an id has neither link nor question
+  const plain = await page(pinnedRoutes({ id: undefined }), PINNED.hash);
+  assert.equal(text(byClass(plain.v, "wiki-band")[0]), "wiki-pinned-band");
+  assert.deepEqual(ofToday(plain.api), []);
 });
 
 test("a node that finishes loading leaves the focus in the search field", { skip }, async () => {

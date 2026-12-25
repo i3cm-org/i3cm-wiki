@@ -9,6 +9,13 @@ Release notes of the `wiki` module, newest first.
 - The opened object view has a link "Open object" next to the id. It leads out of the wiki to the object in
   the application.
 
+**Changed**
+
+- What a frozen object points to may have been deleted since. The page then says "the current state cannot be
+  read" in place of the link to the current state, which led to "Not found.". This takes one more request for
+  such a node.
+- The id of such a node is text to copy, no longer a link to the object of today.
+
 ## 0.3.0 (2026-12-25)
 
 For kernel 0.13.0, from the pre-release 0.13.0-alpha.3 on. Upgrade the kernel first: kernels from 0.12.2 on

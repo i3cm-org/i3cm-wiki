@@ -530,9 +530,18 @@ by key.
 (`pinned: true` in the node's entry, node `p:<frozen>:<object>`,
 [Earlier versions](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#earlier-versions)).
 A band then says "As it was when "<name>" was frozen — to the current state"; the link leads to the
-object's lasting address, which is "Not found." when the object has been deleted since. The name is that of the breadcrumb with the id in `via`; without it the band
-says "the object above it". The page asks neither for the default views nor whether the object is frozen,
-as both tell of today, there is no button "Versions", and a `v` in the address is dropped. The room is
+object's lasting address. The name is that of the breadcrumb with the id in `via`; without it the band
+says "the object above it".
+
+The kernel shows the object also when it has been deleted since. So the page asks once whether the object
+can be read today (`GET /v1/objects/{id}`) and looks at the status of the answer only. Nothing waits for it.
+On 403 and 404 "the current state cannot be read" takes the place of the link, and the focus if it stood
+there. The kernel does not tell whether the object was deleted, hidden or may no longer be read, so the page
+does not either. The object's own address is "Not found." then, like that of any object that is not there.
+
+The id in the object view is text with "Copy", not a link: only the band leads to today. The page does not
+ask for the default views and does not say whether the object is frozen,
+as both tell of today; there is no button "Versions", and a `v` in the address is dropped. The room is
 the one of today: the kernel does not keep the earlier one. Such a node has no body, no files and no
 children, only the object view.
 
@@ -558,6 +567,8 @@ content, until the frame offers one that modules can use.
 | the search fails | in place of the hits, see [Search](#search); the node is not affected |
 | the default views fail | the top line with name and types, no message |
 | whether the object is frozen cannot be read | the top line without the mark, no message |
+| the current state of what a frozen object points to cannot be read (403, 404) | "the current state cannot be read" in the band, in place of the link |
+| asking for that state fails in any other way | the link stays, no message |
 | breadcrumbs, children or a Markdown file fail | the rest of the page, with "not loaded" and "Load again" in the place of the part |
 | the name of the room fails (other than 403 or 404) | "not loaded" in place of the room's name |
 | a download fails | the page stays; the error bar reports it |
@@ -580,7 +591,8 @@ The page never stays empty without a message and never uses a dialog box.
   left to the browser. A link that leads nowhere has no `href`, so it cannot be focused or followed,
   and says "(not found)" as visible text, not only in a tooltip.
 - The error bar is announced (`role="alert"`), the version band and "Loading …" are a status
-  (`role="status"`). Neither takes the focus away.
+  (`role="status"`). Neither takes the focus away. In the band [below a frozen object](#versions) only the
+  sentence is a status, not the link next to it, so that the band is not read out again when the link gives way.
 - After a step the focus stays in the search field if it is there. See [Search](#search) for its keys.
 - Colour is never the only carrier of information.
 

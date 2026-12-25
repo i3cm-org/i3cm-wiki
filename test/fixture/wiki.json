@@ -254,6 +254,15 @@
    }
   },
   {
+   "ref": "gone",
+   "room": "shared",
+   "types": {
+    "sample:Document": {
+     "title": "Paper deleted later"
+    }
+   }
+  },
+  {
    "ref": "done",
    "room": "shared",
    "types": {
@@ -263,7 +272,10 @@
     }
    },
    "links": {
-    "sample:Task.concerns": "moving",
+    "sample:Task.concerns": [
+     "moving",
+     "gone"
+    ],
     "sample:Task.assignees": "wide"
    }
   }
@@ -324,5 +336,8 @@
     }
    }
   }
+ ],
+ "deleteAfterFreeze": [
+  "gone"
  ]
 }

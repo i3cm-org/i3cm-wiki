@@ -16,7 +16,7 @@ are not part of CI, which has no instance; run them before a release and against
 - `playwright-core` and a Chromium.
 
 **Load the data, once per tenant.** [`../fixture/wiki.json`](../fixture/wiki.json) names rooms, people,
-objects and texts; the loader creates them over the public API, freezes some and prints their
+objects and texts; the loader creates them over the public API, freezes some, deletes one and prints their
 ids. A tenant loaded by an older version does not fit newer tests:
 
 ```sh
@@ -43,7 +43,7 @@ whose tokens are valid for a day.
 - a person's own screen reader (the tests read the accessibility tree) and browsers other than Chromium;
 - errors a healthy instance does not give (tested without a browser in [`../ui/`](../ui/)), and a listing
   shortened after 5,000 entries (not tested at all);
-- the search among the children of a frozen object, and a deleted object that a frozen one points to;
+- the search among the children of a frozen object;
 - the frame's version list, the versions button by keyboard, a hidden object, an object renamed after
   its address was shared;
 - relative links with `../`, and a node and a Markdown file of the same name (tested without a browser).

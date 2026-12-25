@@ -440,7 +440,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     }
     // below a frozen object: the node in its state then, of which the kernel tells nothing of today
     const pinned = node.pinned === true;
-    if (pinned) out.push(this.#pinnedBand(node));
+    if (pinned) out.push(this.#pinnedBand(seq, node));
     if (front) out.push(await this.#objectView(seq, front, node, ad.v == null && !pinned));
     if (seq !== this.#seq) return;
     if (view) out.push(this.#body(view.body, view.source));
@@ -464,12 +464,31 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       ` — ${t("wiki-version-links-current")} — `, this.#link(t("wiki-version-current"), { ...ad, v: null }));
   }
 
-  #pinnedBand(node: NodeOut) {
+  #pinnedBand(seq: number, node: NodeOut) {
     const t = this.#t, by = this.#crumbs.find((c) => !!c.id && c.id === node.via);
     const name = by?.displayName || by?.name;
-    return el("div", { class: "wiki-band", role: "status" },
-      name ? t("wiki-pinned-band", { name }) : t("wiki-pinned-band-unnamed"),
-      node.id ? [" — ", this.#link(t("wiki-pinned-current"), { a: "_id", n: `o:${node.id}`, v: null, q: "" })] : null);
+    // the way to today stands outside the status: when it changes, the band is not announced again
+    return el("div", { class: "wiki-band" },
+      el("span", { role: "status" }, name ? t("wiki-pinned-band", { name }) : t("wiki-pinned-band-unnamed")),
+      node.id ? this.#today(seq, node.id) : null);
+  }
+
+  /** The link to the current state; a text takes its place when the kernel answers that it cannot be read. */
+  #today(seq: number, id: string) {
+    const t = this.#t, link = this.#link(t("wiki-pinned-current"), { a: "_id", n: `o:${id}`, v: null, q: "" });
+    const way = el("span", {}, " — ", link);
+    this.api(`/v1/objects/${enc(id)}`).catch((e) => {
+      if (seq !== this.#seq || !this.isConnected) return;
+      const { where } = describe(e);
+      if (where === "none") return this.#forget();
+      // any other failure tells nothing about the object
+      if (where !== "inline") return;
+      const text = el("span", { tabindex: "-1" }, t("wiki-pinned-unavailable"));
+      const focused = document.activeElement === link;
+      way.replaceChildren(" — ", text);
+      if (focused) text.focus();
+    });
+    return way;
   }
 
   // ---- object view ------------------------------------------------------------------------------
@@ -549,7 +568,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       el("td", {}, r.kind === "object" ? el("pre", {}, showValue(r, lang, yesNo)) : showValue(r, lang, yesNo))));
     const parts: Node[] = [];
     if (m.id) parts.push(el("p", {}, `${t("wiki-id")}: `,
-      el("a", { href: objectAddress(pageKey, m.id), onclick: (ev: MouseEvent) => {
+      // below a frozen object only the band leads to the object of today
+      pinned ? el("code", {}, m.id) : el("a", { href: objectAddress(pageKey, m.id), onclick: (ev: MouseEvent) => {
         if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
         ev.preventDefault(); this.go({ a: "_id", n: `o:${m.id!.toLowerCase()}`, v: null, q: "" });
       } }, el("code", {}, m.id)), " ",

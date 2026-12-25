@@ -362,7 +362,10 @@ test("below a frozen object: what it points to in its state then, with the way t
   assert.match(await page.locator(".wiki-object").textContent(), /Paper as frozen.*Version/s);
   assert.ok(!(await page.locator(".wiki-main").textContent()).includes("Paper of today"));
   assert.equal(await page.locator(".wiki-versions-button, .wiki-frozen").count(), 0);
-  assert.ok(!page.asked.some((r) => r.includes(`/v1/objects/${ids.moving}`)));
+  // only whether it can be read today; it can, so the link stays
+  const today = () => page.asked.filter((r) => r.includes(`/v1/objects/${ids.moving}`));
+  await page.waitForTimeout(300);
+  assert.deepEqual(today(), [`GET /v1/objects/${ids.moving}`]);
   await band.getByRole("link", { name: "to the current state" }).click();
   await heading(page, "Paper of today");
   assert.equal(await page.locator(".wiki-band").count(), 0);
@@ -376,6 +379,55 @@ test("below a frozen object: what it points to in its state then, with the way t
   assert.match(await mail.locator(".wiki-band").textContent(), /As it was when .*Held mail. was frozen/);
   assert.match(await mail.locator(".wiki-object").textContent(), /enclosed\.txt.*sample:MailAttachment/s);
   assert.deepEqual([mail.failed, mail.errors], [[], []]);
+});
+
+test("below a frozen object: a target deleted since keeps its state then, and a text stands in place of the link", async () => {
+  const today = `/v1/objects/${ids.gone}`, unavailable = "the current state cannot be read";
+  /** The node, reached from the folder that lists it, with the answer about today held back until `answer`. */
+  const visit = async () => {
+    const page = await open("wide", at("_type", o("done")));
+    await page.locator(".wiki-children a", { hasText: "concerns" }).click();
+    await heading(page, "concerns");
+    let answer; const wait = new Promise((r) => { answer = r; });
+    await page.route((url) => url.pathname === today, async (route) => { await wait; await route.continue(); });
+    await page.locator(".wiki-children a", { hasText: "Paper deleted later" }).click();
+    await heading(page, "Paper deleted later");
+    return { page, answer, band: page.locator(".wiki-band"), link: page.getByRole("link", { name: "to the current state" }) };
+  };
+  const { page, answer, band, link } = await visit();
+  assert.match(await band.textContent(), /As it was when .Frozen task. was frozen — to the current state/);
+  assert.match(await page.locator(".wiki-object").textContent(), /Paper deleted later.*Version/s);
+  await link.focus();
+  answer();
+  await band.getByText(unavailable).waitFor();
+  assert.equal(await link.count(), 0);
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent), unavailable);
+  assert.doesNotMatch(await band.textContent(), /deleted/i);
+  assert.deepEqual([page.failed, page.errors], [[`404 ${today}`], []]);
+  // the id is text to copy, not a link
+  const head = page.locator(".wiki-object-head > button").first();
+  if (await head.getAttribute("aria-expanded") === "false") await head.click();
+  assert.equal(await page.locator(".wiki-object-body code", { hasText: ids.gone }).count(), 1);
+  assert.equal(await page.locator(".wiki-object-body a").count(), 0);
+  // whoever stands elsewhere is not moved
+  const other = await visit();
+  await other.page.waitForFunction(() => document.activeElement?.tagName === "H2");
+  other.answer();
+  await other.band.getByText(unavailable).waitFor();
+  assert.equal(await other.page.evaluate(() => document.activeElement?.tagName), "H2");
+  // its own address says no more than that of any object that is not there
+  const own = await open("wide", at("_id", o("gone")), "wiki-viewer");
+  await own.getByText("Not found.").waitFor();
+});
+
+test("a folder opened by its address in a new tab is shown; what the frame says above it is reported", async (t) => {
+  const page = await open("wide", at("_type", `f:${ids.done}:concerns`), ".wiki-children");
+  await heading(page, "concerns");
+  await page.locator(".wiki-children a", { hasText: "Paper as frozen" }).waitFor();
+  await page.waitForTimeout(500);
+  assert.deepEqual(page.errors, []);
+  // the frame asks for the node of an address too, and a folder is none to it: no fault of the page
+  t.diagnostic(`failed requests: ${page.failed.join(", ") || "none"}; error bar of the frame: ${(await page.locator("#module-errors").textContent()).trim() || "empty"}`);
 });
 
 test("drones are listed the page only with the profile of the wiki", async () => {

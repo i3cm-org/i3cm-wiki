@@ -32,6 +32,7 @@ wiki-version-current = zur aktuellen Version
 wiki-pinned-band = Stand beim Einfrieren von „{ $name }“
 wiki-pinned-band-unnamed = Stand beim Einfrieren des übergeordneten Objekts
 wiki-pinned-current = zum aktuellen Stand
+wiki-pinned-unavailable = der aktuelle Stand ist nicht abrufbar
 wiki-version-not-visible = Diese Version ist nicht sichtbar.
 wiki-error-signed-out = Du bist abgemeldet. Melde dich wieder an, um weiterzulesen.
 wiki-error-busy = Zu viele Anfragen, bitte gleich erneut versuchen.

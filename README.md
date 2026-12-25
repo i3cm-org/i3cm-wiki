@@ -1,6 +1,6 @@
 # i3cm-wiki
 
-This repository is the wiki viewer 0.3 for i3cm, for kernel 0.13.0 (from the pre-release 0.13.0-alpha.3 on). For kernel 0.12.8 or later use version 0.2.4.
+This repository is the wiki viewer 0.4 for i3cm, for the kernel version that brings `<base-aspect-tree>`. For kernel 0.12.8 or later use version 0.2.4.
 
 **i3cm brings agentic work to systems of record.** AI agents are fast, flexible and productive. Business software has to be traceable, true to its data and reliable. i3cm joins the two. Every change is a transaction and creates a new version, nothing is overwritten, and every state can be traced and restored. That makes it safe to let agents work directly on the data a business depends on. The same base scales from one person's knowledge store to replacing an ERP.
 
@@ -23,13 +23,13 @@ This repository is the wiki viewer 0.3 for i3cm, for kernel 0.13.0 (from the pre
 The module's namespace is `wiki:`. It lets people read, in the browser, the wiki that agents keep
 on i3cm objects through the file system. A page shows one node as the kernel presents it to agents:
 a collapsible view of the object at the top (types, attributes, room, version), the Markdown below
-(the body of the kernel's view file and the Markdown files of the node), the node's children, and
-links that lead on to the next object. Pages are read-only.
+(the body of the kernel's view file and the Markdown files of the node), the node's files, and
+links that lead on to the next object. The frame's tree of all views stands beside it. Pages are read-only.
 
 The module brings no types and no storage of its own. It reads the same Markdown view with front
 matter that the file system shows, through the public API and with the reader's own rights.
 
-**State.** This is version 0.3: the viewer with a search over everything, a search in long lists and the
+**State.** This is version 0.4: the viewer beside the frame's tree, with a search over everything and the
 default views of the types. With the browser frame of kernel 0.12 or later, which exports its Markdown renderer to modules, text is rendered and
 links can be followed; with an older frame the same module shows text as plain text. For parts the
 frame does not offer to this page, the module carries small fallbacks of its own. What is built and
@@ -52,9 +52,9 @@ everything the reader may read, and each hit leads to the object shown as a wiki
 - [`i3cm/ui/reads.ts`](i3cm/ui/reads.ts) — every request to the views, one function per route, without state
 - [`address.ts`](i3cm/ui/address.ts), [`frontmatter.ts`](i3cm/ui/frontmatter.ts),
   [`links.ts`](i3cm/ui/links.ts), [`object-view-model.ts`](i3cm/ui/object-view-model.ts),
-  [`search.ts`](i3cm/ui/search.ts), [`child-search.ts`](i3cm/ui/child-search.ts), [`errors.ts`](i3cm/ui/errors.ts),
+  [`search.ts`](i3cm/ui/search.ts), [`errors.ts`](i3cm/ui/errors.ts),
   [`settings.ts`](i3cm/ui/settings.ts) in `i3cm/ui/` — its logic
-  without DOM (`child-search.ts` also holds the field and its finds)
+  without DOM
 - [`i3cm/ui/icons/wiki.svg`](i3cm/ui/icons/wiki.svg) — the icon of the page
 - [`i3cm/i18n/de.ftl`](i3cm/i18n/de.ftl), [`i3cm/i18n/en.ftl`](i3cm/i18n/en.ftl) — texts
 - [`test/ui/`](test/ui/) — tests of the browser code (Node's test runner, no browser; the component

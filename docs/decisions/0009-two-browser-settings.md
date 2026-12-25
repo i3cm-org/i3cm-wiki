@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-06
+- Amended by: [0025](0025-the-tree-of-the-frame.md) (the last view is the one last used in the tree)
 
 ## Context
 

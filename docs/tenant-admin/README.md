@@ -53,7 +53,7 @@ something the person may not read look the same: struck through, with "(not foun
 
 When another person signs in in the same browser tab, the page drops everything it had read before
 ([decision 0016](../decisions/0016-caches-bound-to-the-sign-in.md)). The browser remembers only two
-conveniences per tenant and account: whether the object view is open and the view last chosen
+conveniences per tenant and account: whether the object view is open and the view last used
 ([decision 0009](../decisions/0009-two-browser-settings.md)).
 
 ## What people cannot do

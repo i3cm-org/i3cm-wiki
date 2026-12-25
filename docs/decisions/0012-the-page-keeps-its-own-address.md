@@ -3,7 +3,8 @@
 - Status: accepted
 - Date: 2026-12-07
 - Amends: [0005](0005-a-page-of-its-own.md)
-- Amended by: [0021](0021-one-search-over-everything.md) (the search in the address and in the history)
+- Amended by: [0021](0021-one-search-over-everything.md) (the search in the address and in the history),
+  [0025](0025-the-tree-of-the-frame.md) (points 2, 6 and 7 no longer hold)
 
 ## Context
 

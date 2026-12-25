@@ -2,6 +2,29 @@
 
 Release notes of the `wiki` module, newest first.
 
+## 0.4.0 (unreleased)
+
+For the kernel version that brings `<base-aspect-tree>`. Upgrade the kernel first.
+
+**New**
+
+- The frame's tree of all views stands beside the page and leads it: the choice of a view, its entries, groups,
+  folders and files. Back and Forward select the node in the tree again.
+- A file chosen in the tree is shown at its node: a Markdown file is unfolded, any other marked in the list. It is
+  not downloaded by itself.
+- After a choice in the tree the focus stays there, and the name of the new node is announced.
+
+**Changed**
+
+- The page no longer has a choice of views, breadcrumbs, a list of child nodes and a search in long lists of its
+  own. The files of a node stay below its text, now under "Files".
+- A folder, a group and the root of a view without a start page say "The entries are in the tree."
+- The search field above the page is called "Search everywhere".
+- The page remembers the view last used in the tree and opens it when the address names none.
+- The focus goes to the heading only after a step in the page itself, no longer when the page opens.
+
+Addresses shared before stay valid.
+
 ## 0.3.2 (2026-12-25)
 
 For kernel 0.13.0, from the pre-release 0.13.0-alpha.3 on, like 0.3.1.

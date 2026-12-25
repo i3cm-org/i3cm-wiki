@@ -22,8 +22,7 @@ What is built is listed under [State](../README.md#state).
   `wiki-<version>.tar.gz.sig`. It holds the manifest, the page template, the browser code and the
   texts. There is no WebAssembly component. Packages are built from a tag `v<x.y.z>` and signed in
   the release pipeline with the key of i3cm-org.
-- **Kernel and frame.** The module requires `base` and kernel 0.13.0, from the pre-release 0.13.0-alpha.3
-  on, against which it is built and tested. Upgrade the kernel first, then the module: kernels from 0.12.2 to
+- **Kernel and frame.** The module requires `base` and the kernel version that brings `<base-aspect-tree>`. Upgrade the kernel first, then the module: kernels from 0.12.2 to
   0.13.0-alpha.1 refuse to install it, with the error `module.bad_part`, because they do not know a
   pre-release as smallest kernel. For kernel 0.12.8 or later stay with version 0.2.4. What it needs of
   the browser frame is listed under [Requires](../README.md#requires). With the frame of these kernels
@@ -54,7 +53,7 @@ views is asked again if it could not be read.
 
 Opening a node costs:
 
-- one request each for the node's entry, its breadcrumbs and its children, and for an object one for
+- one request each for the node's entry, its path and its children, and for an object one for
   its view file;
 - for an object one request each for its default views and for its state (frozen or not); neither for an
   earlier version;
@@ -65,15 +64,18 @@ Opening a node costs:
 - one request for the first Markdown file of the node, if it has one; further Markdown files are
   fetched only when a reader opens them. A file whose listed size is above 1 MiB is not fetched for
   display; a larger text that was fetched anyway (the list named no size) is not shown;
-- following a link in the body of a node whose breadcrumbs failed asks for them once more;
+- following a link in the body of a node whose path failed asks for it once more;
 - following a link to an object id costs one `locate` request; an older version one request for the
   object at that version.
+
+The frame's tree beside the page makes requests of its own: the node chosen, the path to it, and the entries of
+each opened node, 50 at a time. So the children of a node may be read twice, once for the tree and once for the
+files and links of the page.
 
 The bounds ([decision 0010](../decisions/0010-bounded-lists-little-caching.md),
 [decision 0008](../decisions/0008-bounded-link-resolution.md)):
 
 - a node's children are read in at most 5 requests of 1,000;
-- a search among them sends at most 5 requests in a row; the kernel reads up to 5,000 nodes for each;
 - links are checked in advance only where text is rendered as Markdown, at most 50 per rendered
   text (the body, each Markdown file), walking the path one folder at a time (each folder is
   requested once per opened node);
@@ -93,9 +95,6 @@ None.
   Since kernel 0.12.0 the kernel also serves files with `nosniff` and a
   `sandbox` content security policy ([kernel decision
   0020](https://github.com/i3cm-org/i3cm-base/blob/main/docs/decisions/0020-stored-content-is-never-run-as-a-page.md)).
-- With an older frame that checks views by module or reads a node ahead, the frame may show a notice
-  of its own above the wiki page for views of other modules or for folders. That is a limit of such
-  frame versions, not a fault of the instance.
 
 ## Backups
 

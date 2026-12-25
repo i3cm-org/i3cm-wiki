@@ -21,11 +21,13 @@ flowchart LR
     B["I3cmElement, el, api, texts"]
     MD["renderMarkdown<br/>(used when exported)"]
     V["version list<br/>(used when defined)"]
+    T["&lt;base-aspect-tree&gt;"]
   end
   K["Kernel<br/>views, objects, versions,<br/>rooms, rights"]
   M --> K
   U --> L
   U --> B
+  U --> T
   U -.-> MD
   U -.-> V
   U -->|public API, reader's session| K
@@ -37,7 +39,7 @@ flowchart LR
 |---|---|
 | [`module.ts`](../i3cm/module.ts) | Name `wiki`, `requires: ["base"]`; the room `wiki`; the profile `reader`; `pages`: the page `main` on the level `work`, requiring the profile `reader` |
 | [`ui/wiki.html`](../i3cm/ui/wiki.html) | `<template data-page="wiki">` holding only `<wiki-viewer>`; no code, no inline styles. The template is what makes the page |
-| [`ui/wiki.ts`](../i3cm/ui/wiki.ts) | the component `<wiki-viewer>`: address, loading, choice of views, breadcrumbs, children, search |
+| [`ui/wiki.ts`](../i3cm/ui/wiki.ts) | the component `<wiki-viewer>`: the frame's tree, address, loading, files, search |
 | [`ui/content.ts`](../i3cm/ui/content.ts) | the content of one node: heading, bands, object view, body, Markdown files, links, downloads |
 | [`ui/address.ts`](../i3cm/ui/address.ts), [`frontmatter.ts`](../i3cm/ui/frontmatter.ts), [`links.ts`](../i3cm/ui/links.ts), [`object-view-model.ts`](../i3cm/ui/object-view-model.ts), [`errors.ts`](../i3cm/ui/errors.ts), [`settings.ts`](../i3cm/ui/settings.ts) | its logic without DOM, as pure functions |
 | [`ui/reads.ts`](../i3cm/ui/reads.ts) | every request to the views (`/v1/aspects…`), one function per route, without state |
@@ -69,13 +71,12 @@ API](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md).
 
 | Purpose | Request | Described under |
 |---|---|---|
-| The views to choose from | `GET /v1/aspects` | [Endpoints](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#endpoints) |
+| The views, to choose one at the start and for the entry type of a view | `GET /v1/aspects` | [Endpoints](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#endpoints) |
 | The tenant and the account, for the browser settings | `GET /v1/me` | [Endpoints](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#endpoints) |
 | A node's entry: name, type, id; for the root, groups, folders and objects | `GET /v1/aspects/{a}/entry?node=<node>[&name=<name>]` | [Functions of a node](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#functions-of-a-node) |
 | The Markdown view of an object, as the file system shows it | `GET /v1/aspects/{a}/index?node=<node>&name=<name>[&at=<version>]`. The kernel ignores `at` today and returns the current state; the page sends it for an older version and checks `_version` in the answer ([decision 0007](decisions/0007-versions-attributes-first.md), see [Later](#later)) | [Functions of a node](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#functions-of-a-node) |
 | The children of a node, 1,000 at a time | `GET /v1/aspects/{a}/children?node=<node>&limit=1000[&after=<marker>]`; the next marker in the header `I3cm-Next` | [Functions of a node](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#functions-of-a-node) |
-| The children of a node that a search finds | `GET /v1/aspects/{a}/children?node=<node>&q=<words>&prefix=true&limit=100[&after=<marker>]`; the next marker in the header `I3cm-Next` | [Search slot of lists](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#search-slot-of-lists) |
-| Breadcrumbs | `GET /v1/aspects/{a}/path` | [Functions of a node](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#functions-of-a-node) |
+| The path to a node, for relative links and the band below a frozen object | `GET /v1/aspects/{a}/path` | [Functions of a node](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#functions-of-a-node) |
 | The chain of nodes for an object id | `POST /v1/aspects/{a}/locate` | [Locating objects](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#locating-objects) |
 | The name of a room | `GET /v1/rooms/{id}/path` | [Rooms and placements](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#rooms-and-placements) |
 | Order and kind of attributes | `GET /v1/types/{t}` | [Endpoints](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#endpoints) |
@@ -103,6 +104,10 @@ own files.
 
 **Always used:**
 
+- `<base-aspect-tree>`, the
+  [tree](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#building-blocks) of all views beside the node:
+  it writes the address of a choice and tells the page with `select`; the page tells it with `select()` where a link
+  led ([decision 0025](decisions/0025-the-tree-of-the-frame.md)). Its requests are the frame's.
 - `I3cmElement` and `el()` for the component and its DOM; the `api`, the texts (`t`) and the
   language the frame hands to the component.
 
@@ -137,7 +142,7 @@ address of the page; see [linking to the wiki](README.md#linking-to-the-wiki).
 
 | Part | In the module | Planned or wished elsewhere |
 |---|---|---|
-| page address | read from and written to the browser's address by the page | the frame is to pass `a`, `n` and `v` as the page's context for every view the reader can read, and send `context-change` instead of rebuilding the page. A node context for pages is delivered in the frame since kernel 0.12.7 and not yet used by the page; the rest is wished |
+| page address | read from and written to the browser's address by the page and the tree, each its own steps | stays |
 | view file | split and parsed in [`frontmatter.ts`](../i3cm/ui/frontmatter.ts) | front matter already parsed by the kernel (wished) |
 | object view | built by the page from [`object-view-model.ts`](../i3cm/ui/object-view-model.ts) | an object view component in the frame (wished) |
 | paging of children | a loop in [`wiki.ts`](../i3cm/ui/wiki.ts) | stays |
@@ -149,10 +154,10 @@ None of these parts exists yet.
 
 ## How a node is shown
 
-The component asks for the node's entry and its breadcrumbs, then, in parallel, for the view file
+The component asks for the node's entry and its path, then, in parallel, for the view file
 (objects only) and the children. From these it shows the heading, the object view, the body, the
-Markdown files found among the children, and the list of children. The text of an object does not wait for
-its children: these follow below it. Each step carries a counter;
+Markdown files found among the children, and the list of files. The text of an object does not wait for
+its children: the files follow below it. Each step carries a counter;
 answers to an older step are dropped. A part that fails leaves the rest
 ([decision 0020](decisions/0020-a-part-that-fails-leaves-the-rest.md)). The details are in
 [the wiki page](developer/ui.md#loading-a-node).

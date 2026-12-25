@@ -3,6 +3,7 @@
 - Status: accepted
 - Date: 2026-12-07
 - Amends: [0001](0001-show-the-kernels-view-file.md)
+- Amended by: [0025](0025-the-tree-of-the-frame.md) (the children stand in the tree)
 
 ## Context
 

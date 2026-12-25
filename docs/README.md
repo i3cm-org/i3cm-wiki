@@ -4,8 +4,8 @@ The `wiki` module (namespace `wiki:`) lets people read the wiki that agents keep
 Agents work on i3cm through a file system: every node of a view appears as a folder and as a
 Markdown file `<name>.md`, whose front matter carries the object's identity, types, room, version
 and attributes. The module shows exactly that file in the browser, for people, read-only, with the
-Markdown files of the node below it. A search over everything the reader may read and a
-search within long lists use the full-text index of the kernel.
+Markdown files of the node below it. A search over everything the reader may read uses the
+full-text index of the kernel.
 
 [The frame](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md) is the browser
 interface of the kernel.
@@ -13,8 +13,8 @@ interface of the kernel.
 In short: a page with one component `<wiki-viewer>` asks the kernel for a node of a view. For an
 object it fetches the Markdown view (`GET /v1/aspects/{a}/index`), turns its front matter into a
 collapsible object view and shows the body below; under it come the Markdown files of the node,
-rendered, and the list of its children. Breadcrumbs, wiki links and relative links lead on to the
-next node. The page reads through the public API with the reader's own session, so a person sees
+rendered, and the list of its files. The frame's tree of all views beside it, wiki links and relative links
+lead on to the next node. The page reads through the public API with the reader's own session, so a person sees
 exactly what they may read. The module stores nothing and writes nothing.
 
 With the frame of kernel 0.12, which exports its Markdown renderer to
@@ -38,8 +38,8 @@ The kernel's documentation explains the concepts these pages build on:
 
 ## State
 
-These pages describe version 0.3: the page of version 0.2 with a search among the children of a node
-and an icon of the page for the frame.
+These pages describe version 0.4: the page beside the frame's tree of all views, in place of a navigation of
+its own.
 
 How to read the words below:
 
@@ -58,8 +58,8 @@ Things that are not decided yet are listed under [Open questions](#open-question
 
 - the page with its own address, shareable and with a working back button
   ([decision 0012](decisions/0012-the-page-keeps-its-own-address.md));
-- the list of views, the start page of a view, breadcrumbs, the list of children (up to 5,000), with a search of its
-  own when it is long ([decision 0024](decisions/0024-a-search-of-its-own-for-long-lists.md));
+- the frame's tree of all views, which leads the page ([decision 0025](decisions/0025-the-tree-of-the-frame.md)), and
+  the start page of a view;
 - a search over everything the reader may read, with its own address
   ([decision 0021](decisions/0021-one-search-over-everything.md));
 - the object view from the front matter, collapsed to its top line, with a "Versions" button; the top
@@ -69,7 +69,7 @@ Things that are not decided yet are listed under [Open questions](#open-question
 - the body and the Markdown files of a node below it
   ([decision 0013](decisions/0013-markdown-files-below-the-body.md)), as plain text with every
   frame;
-- files as downloads;
+- files as downloads; a file chosen in the tree is shown at its node;
 - an older version by address (`&v=`), with a band that says what is shown;
 - errors and partial failures with a way to load again;
 - two browser settings; nothing else stored;
@@ -87,10 +87,11 @@ Things that are not decided yet are listed under [Open questions](#open-question
 - `pageHref` for other modules that link to the wiki.
 
 **Delivered in the frame (kernel 0.12.7):** a node context for a page opened for a node, for a view
-of any module the reader can read. The page still reads `a`, `n` and `v` from its own address
+of any module the reader can read. The page does not use it: it reads its address, which also names version,
+search and file
 ([decision 0017](decisions/0017-no-page-flag-for-other-views.md)).
 
-**Wished of the frame:** an event instead of rebuilding the page when the node changes; heading
+**Wished of the frame:** heading
 anchors and a table of contents; an object view component and an error bar for modules, in place of the module's own; "Open in wiki" in the index tab. The fallbacks the
 module carries until then are recorded in
 [decision 0011](decisions/0011-first-increment-with-fallbacks.md).
@@ -119,8 +120,7 @@ module carries until then are recorded in
   the file system (for example `Plan ~2`). The page prefers it and falls back to `fallbackName`,
   then `name` ([decision 0018](decisions/0018-names-in-paths-from-the-kernel.md)).
 - **Search and marker in the list of children (0.13.0-alpha.3).** `children` takes words (`q`, `prefix`), and
-  every listing goes on by the header `I3cm-Next`
-  ([decision 0024](decisions/0024-a-search-of-its-own-for-long-lists.md)).
+  every listing goes on by the header `I3cm-Next`. The page uses the marker; the words are for the tree.
 - **An icon for each `work` page (0.13.0-alpha.3).** The module declares one; the frame does not show it yet.
 - **The frame places the pages from that list (0.12.7).** The frame reads `GET /v1/ui/pages` at its
   start and offers `work` pages as buttons in its header, so the wiki page is offered only to the
@@ -129,12 +129,11 @@ module carries until then are recorded in
   one ([decision 0006](decisions/0006-visible-through-an-empty-room.md),
   [tenant administration](tenant-admin/README.md#who-sees-the-page)).
 
-Not part of version 0.3: editing, static export, differences between versions, comments.
+Not part of version 0.4: editing, static export, differences between versions, comments.
 
 ## Requires
 
-- **Kernel.** The module needs kernel 0.13.0, from the pre-release 0.13.0-alpha.3 on, against
-  which it is built and tested. Kernels from 0.12.2 on that are older refuse to install it. It reads the routes listed under
+- **Kernel.** The module needs the kernel version that brings `<base-aspect-tree>`. It reads the routes listed under
   [what the module reads](architecture.md#what-the-module-reads), which the kernel's
   [REST API](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md) describes.
   For kernel 0.12.8 or later there is version 0.2.4 of the module.
@@ -142,7 +141,9 @@ Not part of version 0.3: editing, static export, differences between versions, c
   [`@i3cm/ui`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser)
   the module
   needs the base class for components (`I3cmElement`), `el()` and the `api`, texts and language the
-  frame hands to a component. Nothing else is required to run.
+  frame hands to a component, and the building block
+  [`<base-aspect-tree>`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#building-blocks), without
+  which there is no navigation. Nothing else is required to run.
 - **Used when the frame has it** (the frame of kernel 0.13.0-alpha.3 has all of them): the Markdown renderer
   `renderMarkdown`, the renderer for descriptions `renderDescription`, the version list
 [`base-version-history`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#version-history)
@@ -150,17 +151,12 @@ Not part of version 0.3: editing, static export, differences between versions, c
   modules, `pageHref`. With a frame that lacks the renderer, text is plain text; without the event,
   the version list works in its own form.
 
-Version 0.3 is built for kernel 0.13.0. Its logic and its component are tested without a browser, the
+Version 0.4 is built for the kernel version that brings `<base-aspect-tree>`. Its logic and its component are tested without a browser, the
 component against the code of that kernel's frame; release notes are in the
 [changelog](../CHANGELOG.md).
 
 ## Open questions
 
-- **A node context for pages (delivered in the frame of kernel 0.12.7, not yet used by the
-  page).** The frame passes the node for a view of any module the reader can read. Version 0.3
-  still reads the address itself; using the context is planned for a later version. Wished beyond
-  that: an event on changes instead of rebuilding the page. An earlier wish for a page flag
-  in the kernel is withdrawn ([decision 0017](decisions/0017-no-page-flag-for-other-views.md)).
 - **Further building blocks of the frame (wished, not delivered).** An object view component, an
   error bar for modules, heading anchors; see
   [architecture](architecture.md#what-the-frame-provides).

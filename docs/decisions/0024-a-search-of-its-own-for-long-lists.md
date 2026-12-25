@@ -1,6 +1,6 @@
 # 0024 — A search of its own for long lists
 
-- Status: accepted
+- Status: superseded by [0025](0025-the-tree-of-the-frame.md)
 - Date: 2026-12-24
 
 ## Context

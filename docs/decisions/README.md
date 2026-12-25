@@ -26,7 +26,7 @@ New records start from [the template](0000-template.md).
 | [0009](0009-two-browser-settings.md) | The page remembers two settings in the browser, and nothing else | accepted | |
 | [0010](0010-bounded-lists-little-caching.md) | Lists are read in bounded batches, and the page caches almost nothing | accepted | |
 | [0011](0011-first-increment-with-fallbacks.md) | The first increment runs on the frame as it is, with fallbacks of its own: body as text where the renderer is missing, own object view, own error bar | accepted | body and version choice replaced at run time by the frame of kernel 0.12 |
-| [0012](0012-the-page-keeps-its-own-address.md) | The page keeps its own address: steps with `history.pushState`, `/` and `:` unencoded | accepted | |
+| [0012](0012-the-page-keeps-its-own-address.md) | The page keeps its own address: steps with `history.pushState`, `/` and `:` unencoded | accepted | points 2, 6 and 7 superseded by [0025](0025-the-tree-of-the-frame.md) |
 | [0013](0013-markdown-files-below-the-body.md) | The Markdown files of a node are rendered below its body: the first open, further ones folded, up to 1 MiB | accepted | |
 | [0014](0014-images-as-alternative-text.md) | Images are shown as their alternative text for now | accepted | |
 | [0015](0015-dead-links-lose-their-href.md) | A link that leads nowhere loses its href | accepted | |
@@ -38,4 +38,5 @@ New records start from [the template](0000-template.md).
 | [0021](0021-one-search-over-everything.md) | One search over everything, in place of the node | accepted | |
 | [0022](0022-default-views-as-the-kernel-gives-them.md) | Default views are shown as the kernel gives them | accepted | |
 | [0023](0023-icons-only-as-a-mask.md) | Icons of other modules only as a mask | accepted | |
-| [0024](0024-a-search-of-its-own-for-long-lists.md) | A search of its own for long lists of children | accepted | |
+| [0024](0024-a-search-of-its-own-for-long-lists.md) | A search of its own for long lists of children | superseded | by [0025](0025-the-tree-of-the-frame.md) |
+| [0025](0025-the-tree-of-the-frame.md) | Navigation is the frame's tree, and the address leads | accepted | |

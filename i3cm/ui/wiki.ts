@@ -326,14 +326,14 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       // heading, so they show their children (the root its child `_index`)
       const [md, kids] = await Promise.all([
         node.id ? reads.index(this.api, ad.a, ad.n, pathOf(node), ad.v).catch((e) => (e?.status === 404 ? null : Promise.reject(e))) : Promise.resolve(null),
-        this.#children(ad.n).catch(() => { this.#folders.delete(ad.n); return null; }),
+        this.#children(ad.n).catch(() => null),
       ]);
       if (seq !== this.#seq) return;
       await this.#show(seq, node, md, kids);
     } catch (e) { if (seq === this.#seq) this.#fail(e); }
   }
 
-  /** The children of a node, paged; kept per folder while this node is shown. */
+  /** The children of a node, paged; kept per folder while this node is shown, unless they fail. */
   #children(node: string): Promise<Kids> {
     let p = this.#folders.get(node);
     if (!p) {
@@ -358,6 +358,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
         return out;
       })();
       this.#folders.set(node, p);
+      p.catch(() => { if (this.#folders.get(node) === p) this.#folders.delete(node); });
     }
     return p;
   }
@@ -372,7 +373,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   /** Puts a node with its children below it into the page, and the focus on it. */
   async #show(seq: number, node: NodeOut, md: string | null, kidsOrNull: Kids | null) {
     const kids = kidsOrNull ?? [];
-    const made = await this.#content.show({ address: withoutSearch(this.#address!), entry: node, path: this.#crumbs, md, kids, shown: () => seq === this.#seq });
+    const made = await this.#content.show({ address: withoutSearch(this.#address!), entry: node, path: this.#crumbsFailed ? null : this.#crumbs, md, kids, shown: () => seq === this.#seq });
     if (!made || seq !== this.#seq || !this.isConnected) return;
     const out = made.parts;
     // shortened before the first entry that may be read: the list says so, and its search goes on

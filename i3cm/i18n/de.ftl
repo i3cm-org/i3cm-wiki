@@ -23,6 +23,7 @@ wiki-download = Herunterladen
 wiki-name-ref = Verweis auf einen Namen, noch nicht auflösbar
 wiki-not-found-short = nicht gefunden
 wiki-target-not-found = Ziel nicht gefunden.
+wiki-target-unknown = Das Ziel kann gerade nicht ermittelt werden.
 wiki-not-found = Nicht gefunden.
 wiki-address-invalid = Die Adresse ist ungültig; die Seite öffnet stattdessen eine Sicht.
 wiki-version-band = Stand der Version { $version }

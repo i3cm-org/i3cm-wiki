@@ -65,6 +65,7 @@ Opening a node costs:
 - one request for the first Markdown file of the node, if it has one; further Markdown files are
   fetched only when a reader opens them. A file whose listed size is above 1 MiB is not fetched for
   display; a larger text that was fetched anyway (the list named no size) is not shown;
+- following a link in the body of a node whose breadcrumbs failed asks for them once more;
 - following a link to an object id costs one `locate` request; an older version one request for the
   object at that version.
 

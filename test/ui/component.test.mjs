@@ -930,12 +930,12 @@ test("default views without a view to open say nothing about the application", {
   assert.match(text(byClass(v, "wiki-object-body")[0]), /Text\./);
   assert.doesNotMatch(text(v), /wiki-open-in-app/);
 });
-test("a link by name starts at the folder above the node; without breadcrumbs at the root of the view", { skip }, async () => {
+test("a link by name starts at the folder above the node; without breadcrumbs these are asked for again", { skip }, async () => {
   const kidsOf = (n) => `GET /v1/aspects/docs/children?node=${encodeURIComponent(n)}&limit=1000`;
   const there = { body: [{ node: "o:7", id: "7", name: "x" }] }, entry = { "GET /v1/aspects/docs/entry?node=o%3A7&name=x": { body: { node: "o:7", id: "7", name: "x" } } };
   const asked = async (routes) => { const { v, api } = await page({ ...entry, ...routes }); const n = api.calls.length; await follow(v, "x"); return api.calls.slice(n).map((c) => `${c.method} ${c.path}`).slice(0, 2); };
   assert.deepEqual(await asked({ [kidsOf("g:1")]: there }), [kidsOf("g:1"), "GET /v1/aspects/docs/entry?node=o%3A7&name=x"]);
-  assert.deepEqual(await asked({ "GET /v1/aspects/docs/path?node=o%3A1": { status: 500, body: {} }, [kidsOf("")]: there }), [kidsOf(""), "GET /v1/aspects/docs/entry?node=o%3A7&name=x"]);
+  assert.deepEqual(await asked({ "GET /v1/aspects/docs/path?node=o%3A1": { status: 500, body: {} }, [kidsOf("")]: there }), ["GET /v1/aspects/docs/path?node=o%3A1"]);
 });
 test("an earlier version that fails otherwise is reported in the bar", { skip }, async () => {
   const { v, main } = await page({ "GET /v1/aspects/docs/index?node=o%3A1&name=Plan&at=3": { body: '---\n_id: "1"\n_type: ["docs:Page"]\n_version: 4\n---\nBody' }, "GET /v1/objects/1?at=3": { status: 500, body: {} } }, "#p=wiki&a=docs&n=o:1&v=3");
@@ -1028,4 +1028,51 @@ test("a link to an object has the lasting address at once; a plain click looks i
   const other = await at(null);
   await other.click(id);
   assert.deepEqual(other.log, [["push", lasting]]);
+});
+
+test("without breadcrumbs a link that begins above the node stays a link, and a click asks for them again", { skip }, async () => {
+  const trail = { body: [{ node: "g:1", name: "Folder" }, { node: "o:1", name: "Plan" }] }, kids = (n) => `GET /v1/aspects/docs/children?node=${encodeURIComponent(n)}&limit=1000`;
+  let path = { status: 500, body: {} };
+  const targets = ["sub/x", "x", "Plan/y", "/z/z"];
+  const { v, api, log, link, click } = await linked(targets, { "GET /v1/aspects/docs/path?node=o%3A1": () => path, [kids("g:1")]: { body: [{ node: "o:7", id: "7", name: "x" }] },
+    [kids("o:1")]: { body: [{ node: "o:8", id: "8", name: "y" }, { node: "o:1", id: "1", file: true, name: "a.md" }] }, "GET /v1/aspects/docs/file?node=o%3A1&name=a.md": { body: "[[y]] [[no]]/[[no/such]]" } });
+  const looks = (a) => [a.getAttribute("href"), a.getAttribute("class")], asked = () => api.calls.filter((c) => c.path.endsWith("/path?node=o%3A1")).length;
+  assert.deepEqual(targets.map((x) => looks(link(x))), [["#link:sub%2Fx", null], ["#link:x", null], ["#p=wiki&a=docs&n=o:8", null], [null, "wiki-dead"]]);
+  assert.deepEqual(walk(byClass(v, "wiki-text")[0]).filter((e) => e.localName === "a").map(looks), [["#p=wiki&a=docs&n=o:8", null], ["#link:no", "wiki-name-ref"], [null, "wiki-dead"]]);
+  assert.equal(asked(), 1);
+  await click("x");
+  assert.equal(asked(), 2); assert.equal(text(byClass(v, "wiki-alert")[0]), "wiki-target-unknown");
+  assert.deepEqual([looks(link("x")), log], [["#link:x", null], []]);
+  path = trail;
+  await click("sub/x");
+  assert.equal(asked(), 3); assert.equal(text(byClass(v, "wiki-alert")[0]), "wiki-target-not-found"); assert.deepEqual(looks(link("sub/x")), [null, "wiki-dead"]);
+  await click("x");
+  assert.equal(asked(), 3, "known by now"); assert.deepEqual(log, [["push", "#p=wiki&a=docs&n=o:7"]]);
+  // a 401 ends the session, and an answer that comes too late leads nowhere
+  path = { status: 401, body: {} };
+  const out = await linked(["x"], { "GET /v1/aspects/docs/path?node=o%3A1": () => path });
+  await out.click("x");
+  assert.equal(byClass(out.v, "wiki-alert").length, 0);
+  out.v.go(ROOT); await rest();
+  assert.equal(out.api.calls.filter((c) => c.path === "/v1/aspects").length, 2);
+  for (const answer of [trail, { status: 500, body: {} }]) {
+    const late = held(answer); let n = 0;
+    const p = await linked(["x"], { "GET /v1/aspects/docs/path?node=o%3A1": () => (n++ ? late.route() : { status: 500, body: {} }), [kids("g:1")]: { body: [{ node: "o:7", id: "7", name: "x" }] } });
+    await p.click("x"); p.v.go(ROOT); await rest(); await late.give();
+    assert.deepEqual(p.log, [["push", "#p=wiki&a=docs"]]); assert.equal(byClass(p.v, "wiki-alert").length, 0);
+  }
+});
+
+test("a folder that fails does not make a link dead, one that may not be read does", { skip }, async () => {
+  const folder = "GET /v1/aspects/docs/children?node=g%3A1&limit=1000";
+  for (const status of [403, 404]) assert.equal((await linked(["a/x"], { [folder]: { status, body: {} } })).link("a/x").getAttribute("class"), "wiki-dead");
+  let answer = { status: 500, body: {} };
+  const { v, api, log, link, click } = await linked(["x", "Folder"], { [folder]: () => answer });
+  const asked = () => api.calls.filter((c) => `GET ${c.path}` === folder).length;
+  assert.deepEqual([link("x").getAttribute("href"), link("x").getAttribute("class"), asked()], ["#link:x", null, 1]);
+  await click("x");
+  assert.equal(asked(), 2); assert.equal(text(byClass(v, "wiki-alert")[0]), "wiki-target-unknown");
+  answer = { body: [{ node: "o:7", id: "7", name: "x" }] };
+  await click("x");
+  assert.deepEqual(log, [["push", "#p=wiki&a=docs&n=o:7"]]);
 });

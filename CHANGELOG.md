@@ -11,6 +11,13 @@ For kernel 0.13.0, from the pre-release 0.13.0-alpha.3 on, like 0.3.1.
 - A link to an object by its id (`/_id/<uuid>`) has the object's lasting address from the start, so a new tab,
   the middle mouse button and "copy address" work. A plain click still looks in the view shown first.
 
+**Fixed**
+
+- When the breadcrumbs could not be loaded, a relative link in the body was looked for from the root of the view:
+  it could look dead or lead to another node of the same name. Now it stays a link, and a click asks for the
+  breadcrumbs again. If that fails too, the page says "The target cannot be determined right now."
+- A link is no longer shown as "not found" only because a request on the way to its target failed.
+
 ## 0.3.1 (2026-12-25)
 
 For kernel 0.13.0, from the pre-release 0.13.0-alpha.3 on, like 0.3.0.

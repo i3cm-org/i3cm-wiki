@@ -389,6 +389,12 @@ the fallback applies
   start, without a request. A plain click looks for the object in the view shown first.
 - A resolved node link gets the address of its target as `href`, so "open in a new tab", the middle
   mouse button and "copy address" reach the node. A plain click is a step within the page.
+- **What cannot be told is not dead.** Links of the body begin in the folder above the node, which the page
+  knows from the breadcrumbs. If these could not be loaded, such links are not resolved in advance and stay
+  neutral; a click asks for the breadcrumbs again. Links from the root of the view, links that begin with the
+  node's own name and links in its Markdown files do not need them. The same holds when a folder on the way
+  cannot be read for another reason than 403 or 404. If the request fails on the click too, the error bar says
+  "The target cannot be determined right now." and the link stays.
 - **A link that leads nowhere is no link any more**
   ([decision 0015](../decisions/0015-dead-links-lose-their-href.md)): it loses its `href` (the
   target stays in `data-link`), is shown struck through and carries the visible text "(not found)".
@@ -581,6 +587,7 @@ content, until the frame offers one that modules can use.
 | breadcrumbs, children or a Markdown file fail | the rest of the page, with "not loaded" and "Load again" in the place of the part |
 | the name of the room fails (other than 403 or 404) | "not loaded" in place of the room's name |
 | a download fails | the page stays; the error bar reports it |
+| the way to the target of a link cannot be asked for (other than 403 or 404 for a folder) | the link stays; after a click the error bar says "The target cannot be determined right now." |
 | front matter line does not parse | the raw line in the object view |
 | the search among the children fails | in place of the finds, see [Children](#children) |
 | list of children shortened | "Shortened, further entries not shown." |

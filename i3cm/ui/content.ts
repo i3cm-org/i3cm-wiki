@@ -4,7 +4,7 @@
 import * as ui from "@i3cm/ui";
 import { formatAddress, objectAddress, type Address } from "./address.ts";
 import { parseView, get, frontOf, needsOlder, type FrontMatter } from "./frontmatter.ts";
-import { pathOf, placed, classify, walk } from "./links.ts";
+import { pathOf, placed, classify, walk, type Target } from "./links.ts";
 import { describe, type Shown } from "./errors.ts";
 import { buildModel, defaultViews, typeInfo, showValue, type Entry, type TypeInfo, type ObjectModel } from "./object-view-model.ts";
 import * as reads from "./reads.ts";
@@ -37,8 +37,8 @@ export type Viewer = {
 export type Given = {
   address: Address;
   entry: NodeOut;
-  /** The nodes from the top of the view down to this one; empty when they could not be had. */
-  path: NodeOut[];
+  /** The nodes from the top of the view down to this one; null when they could not be had, until a link needs them. */
+  path: NodeOut[] | null;
   /** Its view file, null without one. */
   md: string | null;
   kids: Kids;
@@ -158,7 +158,7 @@ export class Content {
   }
 
   #pinnedBand(at: Given) {
-    const t = this.#t, node = at.entry, by = at.path.find((c) => !!c.id && c.id === node.via);
+    const t = this.#t, node = at.entry, by = at.path?.find((c) => !!c.id && c.id === node.via);
     const name = by?.displayName || by?.name;
     // the way to today stands outside the status: when it changes, the band is not announced again
     return el("div", { class: "wiki-band" },
@@ -353,30 +353,48 @@ export class Content {
     try { return decodeURIComponent(raw); } catch { return ""; }
   }
 
-  /** Resolves a path link; null when it leads nowhere. Kept per link while the node is shown. */
+  /** Where a path link begins; null while the folder above the node is not known. */
+  #start(at: Given, a: Element, c: Extract<Target, { kind: "path" }>) {
+    const { address: { n }, entry, path } = at;
+    if (c.from === "root") return { node: "" };
+    // a link in a Markdown file of the node starts at the node that holds the file
+    if (a.closest?.(".wiki-text")) return { node: n };
+    const self = n ? { node: n, name: pathOf(entry) ?? "" } : undefined;
+    // above the root is nothing, and a link that begins with the node's own name starts at the node
+    if (!path && self && c.segments[0] !== self.name.normalize("NFC")) return null;
+    return { node: path && path.length > 1 ? path[path.length - 2].node : "", self };
+  }
+
+  /**
+   * Resolves a path link; null when it leads nowhere. Kept per link while the node is shown. Fails when
+   * a request fails, as nothing is known of the target then; the next call asks again.
+   */
   #resolve(at: Given, a: Element): Promise<NodeOut | null> {
     let p = this.#resolved.get(a);
     if (!p) {
       const c = classify(this.#target(a));
       if (c.kind !== "path") return Promise.resolve(null);
-      // a link in a Markdown file of the node starts at the node that holds the file
-      const inFile = !!(a as Element).closest?.(".wiki-text");
-      const { address, entry, path } = at;
-      const parent = path.length > 1 ? path[path.length - 2].node : "";
-      const start = c.from === "root" ? "" : inFile ? address.n : parent;
-      const self = !inFile && address.n ? { node: address.n, name: pathOf(entry) ?? "" } : undefined;
-      p = walk(start, c.segments, (n) => this.#page.children(n), c.from === "parent" ? self : undefined, c.md)
-        .then((x) => x as NodeOut | null).catch(() => null);
+      // a folder that may not be read looks like one that is not there
+      const children = (n: string) => this.#page.children(n).catch((e) => (e?.status === 403 || e?.status === 404 ? [] : Promise.reject(e)));
+      p = (async () => {
+        if (!this.#start(at, a, c)) at.path = await reads.path(this.#page.api, at.address.a, at.address.n);
+        const { node, self } = this.#start(at, a, c)!;
+        return walk(node, c.segments, children, self, c.md) as Promise<NodeOut | null>;
+      })();
       this.#resolved.set(a, p);
+      p.catch(() => this.#resolved.delete(a));
     }
     return p;
   }
 
-  /** Resolves up to AHEAD path links of one rendered text in advance (the body, or one Markdown file). */
+  /**
+   * Resolves up to AHEAD path links of one rendered text in advance (the body, or one Markdown file).
+   * What cannot be told stays a link, and a click asks again.
+   */
   #resolveAhead(at: Given, scope: Element) {
     const links = [...scope.querySelectorAll("a[href^='#link:']")]
-      .filter((a) => classify(this.#target(a)).kind === "path").slice(0, AHEAD);
-    for (const a of links) this.#resolve(at, a).then((hit) => { if (at.shown()) this.#mark(at, a, hit); });
+      .filter((a) => { const c = classify(this.#target(a)); return c.kind === "path" && !!this.#start(at, a, c); }).slice(0, AHEAD);
+    for (const a of links) this.#resolve(at, a).then((hit) => { if (at.shown()) this.#mark(at, a, hit); }, () => {});
   }
 
   /** Gives a link the address of its target, for a new tab, the middle button and copying. */
@@ -418,7 +436,12 @@ export class Content {
       if (!at.shown()) return;
       return this.#page.go({ a: "_id", n: `o:${c.id}`, v: null, q: "" });
     }
-    const hit = await this.#resolve(at, a);
+    let hit: NodeOut | null;
+    try { hit = await this.#resolve(at, a); } catch (e) {
+      if (!at.shown()) return;
+      if (describe(e).where === "none") return this.#page.signedOut();
+      return this.#page.message({ key: "wiki-target-unknown", where: "bar", retry: false });
+    }
     if (!at.shown()) return;
     if (!hit) {
       this.#mark(at, a, null);

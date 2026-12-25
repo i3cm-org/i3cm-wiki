@@ -234,7 +234,8 @@ The top line holds two controls side by side, never one inside the other:
 - the **toggle**, a button with `aria-expanded` and `aria-controls` that carries the
   [default views](#default-views) or else the name, the types without one, the room, the version number, "frozen" for a frozen object and its state as
   text ("object view, folded" or "object view, open");
-- the button **"Versions"** (only for an object that has a version), which stays visible and usable
+- the button **"Versions"** (only for an object that has a version, and not [below a frozen
+  object](#versions)), which stays visible and usable
   while the object view is closed. The version list opens in an area of its own below the line.
 
 | Item | Source | Shown as |
@@ -243,7 +244,7 @@ The top line holds two controls side by side, never one inside the other:
 | types | `_type` | one chip per type with the type name as text; all types of an object with several |
 | room | `_room`, name from `GET /v1/rooms/{id}/path` (last element) | the room's name. The kernel returns an empty name for a room the reader may not read; then the first 8 characters of the id appear, with no further hint; the same for a request answered 403 or 404. Any other failure shows "not loaded". |
 | version | `_version` | the number in the top line; the button "Versions" next to the toggle |
-| frozen | `frozen` from `GET /v1/objects/{id}`, asked next to the default views | "frozen" in the top line; nothing when it is not frozen, when the request fails, or for an earlier version |
+| frozen | `frozen` from `GET /v1/objects/{id}`, asked next to the default views | "frozen" in the top line; nothing when it is not frozen, when the request fails, for an earlier version, or below a frozen object |
 | id | `_id` | opened: the id as a link to the object's lasting address (the view `_id`, see [stable addresses](#stable-addresses-for-links)), with a "Copy" button |
 | attributes | other keys not starting with `_` | opened: a table name/value, in the order of the type descriptions (first type first), then alphabetically. Values by kind: text, localised number, localised date or time (when the type description marks the attribute as one), yes/no, list separated by commas, nested object indented |
 | system values | keys starting with `_` | opened: a group, collapsed |
@@ -514,6 +515,16 @@ by key.
   current version", with "body current" in the second case. "Back to the current version" is a link.
 - If the version cannot be read (not found or not visible), the band says "This version is not
   visible." and the object view shows the current state.
+
+**Below a frozen object** the kernel shows what the object points to in its state when it was frozen
+(`pinned: true` in the node's entry, node `p:<frozen>:<object>`,
+[Earlier versions](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#earlier-versions)).
+A band then says "As it was when "<name>" was frozen — to the current state"; the link leads to the
+object's lasting address. The name is that of the breadcrumb with the id in `via`; without it the band
+says "the object above it". The page asks neither for the default views nor whether the object is frozen,
+as both tell of today, there is no button "Versions", and a `v` in the address is dropped. The room is
+the one of today: the kernel does not keep the earlier one. Such a node has no body, no files and no
+children, only the object view.
 
 **Later:** frozen states and states that arrive through git appear in the same list.
 

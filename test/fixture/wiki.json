@@ -26,6 +26,17 @@
    ]
   },
   {
+   "ref": "chief",
+   "login": "chief",
+   "lastName": "Chief",
+   "firstName": "Clara",
+   "assign": [
+    {
+     "profile": "base:admin"
+    }
+   ]
+  },
+  {
    "ref": "narrow",
    "login": "narrow",
    "lastName": "Narrow",
@@ -206,6 +217,55 @@
      "subject": "Row 1004 in private"
     }
    }
+  },
+  {
+   "ref": "held",
+   "room": "shared",
+   "types": {
+    "sample:Mail": {
+     "receivedAt": "2026-11-05T09:00:00Z",
+     "sender": "ada@example.org",
+     "subject": "Held mail"
+    }
+   }
+  },
+  {
+   "ref": "enclosed",
+   "room": "shared",
+   "types": {
+    "sample:MailAttachment": {
+     "filename": "enclosed.txt"
+    }
+   },
+   "links": {
+    "sample:MailAttachment.mail": "held"
+   }
+  },
+  {
+   "ref": "moving",
+   "room": "shared",
+   "types": {
+    "sample:Document": {
+     "title": "Paper as frozen"
+    }
+   },
+   "texts": {
+    "sample:plain": "Text of the moving paper"
+   }
+  },
+  {
+   "ref": "done",
+   "room": "shared",
+   "types": {
+    "sample:Task": {
+     "subject": "Frozen task",
+     "status": "done"
+    }
+   },
+   "links": {
+    "sample:Task.concerns": "moving",
+    "sample:Task.assignees": "wide"
+   }
   }
  ],
  "repeat": [
@@ -251,6 +311,18 @@
   }
  ],
  "freeze": [
-  "plain"
+  "plain",
+  "held",
+  "done"
+ ],
+ "afterFreeze": [
+  {
+   "ref": "moving",
+   "types": {
+    "sample:Document": {
+     "title": "Paper of today"
+    }
+   }
+  }
  ]
 }

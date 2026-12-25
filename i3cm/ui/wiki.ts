@@ -14,7 +14,7 @@ import * as settings from "./settings.ts";
 
 type Api = (path: string, init?: RequestInit) => Promise<Response>;
 type T = (key: string, args?: Record<string, unknown>) => string;
-type NodeOut = Child & { displayName?: string; count?: number; size?: number };
+type NodeOut = Child & { displayName?: string; count?: number; size?: number; pinned?: boolean; via?: string };
 
 const { I3cmElement, el } = ui as unknown as {
   I3cmElement: typeof HTMLElement;
@@ -313,7 +313,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
 
   // ---- loading a node --------------------------------------------------------------------------
   async #load(notice?: string) {
-    const ad = withoutSearch(this.#address!);
+    let ad = withoutSearch(this.#address!);
     const seq = ++this.#seq;
     const t = this.#t;
     this.#loaded = formatAddress(pageKey, ad);
@@ -333,6 +333,13 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       this.#views = views.length ? views : this.#views;
       const node: NodeOut = entry;
       this.#node = node;
+      if (node.pinned === true && ad.v != null) {
+        // a state of its own already: a version would be one of the object of today
+        ad = { ...ad, v: null };
+        this.#address = { ...this.#address!, v: null };
+        this.#loaded = formatAddress(pageKey, ad);
+        history.replaceState(null, "", formatAddress(pageKey, this.#address));
+      }
       this.#crumbs = Array.isArray(crumbs) ? crumbs : [];
       this.#crumbsFailed = crumbs === null;
       this.#renderBar();
@@ -426,7 +433,10 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       }
       if (front && get(front, "_version") === ad.v) out.push(this.#band(ad, bodyCurrent));
     }
-    if (front) out.push(await this.#objectView(seq, front, node, ad.v == null));
+    // below a frozen object: the node in its state then, of which the kernel tells nothing of today
+    const pinned = node.pinned === true;
+    if (pinned) out.push(this.#pinnedBand(node));
+    if (front) out.push(await this.#objectView(seq, front, node, ad.v == null && !pinned));
     if (seq !== this.#seq) return;
     if (view) out.push(this.#body(view.body, view.source));
     const texts = this.#texts(kids);
@@ -447,6 +457,14 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     return el("div", { class: "wiki-band", role: "status" },
       t("wiki-version-band", { version: ad.v }), bodyCurrent ? ` — ${t("wiki-version-body-current")}` : "",
       ` — ${t("wiki-version-links-current")} — `, this.#link(t("wiki-version-current"), { ...ad, v: null }));
+  }
+
+  #pinnedBand(node: NodeOut) {
+    const t = this.#t, by = this.#crumbs.find((c) => !!c.id && c.id === node.via);
+    const name = by?.displayName || by?.name;
+    return el("div", { class: "wiki-band", role: "status" },
+      name ? t("wiki-pinned-band", { name }) : t("wiki-pinned-band-unnamed"),
+      node.id ? [" — ", this.#link(t("wiki-pinned-current"), { a: "_id", n: `o:${node.id}`, v: null, q: "" })] : null);
   }
 
   // ---- object view ------------------------------------------------------------------------------
@@ -487,7 +505,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     m.version != null ? el("span", { class: "wiki-muted" }, `${t("wiki-version")} ${m.version}`) : null,
     frozen ? el("span", { class: "wiki-frozen" }, t("wiki-frozen")) : null,
     state);
-    const versions = m.id && m.version != null
+    // the list of versions belongs to the object of today
+    const versions = m.id && m.version != null && !node.pinned
       ? el("button", { type: "button", class: "wiki-versions-button", onclick: () => this.#versions(m.id!) }, t("wiki-versions")) : null;
     return el("section", { class: "wiki-object", "aria-label": t("wiki-object-view") },
       el("div", { class: "wiki-object-head" }, toggle, versions), el("div", { class: "wiki-versions" }), body);

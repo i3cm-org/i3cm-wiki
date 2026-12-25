@@ -601,6 +601,43 @@ test("a frozen object says so in the first line, with and without default views;
   assert.doesNotMatch(text(v), /wiki-frozen/);
 });
 
+test("below a frozen object: a node in its state then says so and shows nothing of today", { skip }, async () => {
+  const F = "aaaa", X = "bbbb", at = "p%3Aaaaa%3Abbbb", hash = "#p=wiki&a=docs&n=p:aaaa:bbbb";
+  const entry = { node: `p:${F}:${X}`, id: X, displayName: "Paper as frozen", name: "Paper as frozen", type: "docs:Page", pinned: true, at: 9, via: F, end: "concerns" };
+  const routes = (more = {}, crumbs = [{ node: "g:1", displayName: "Folder" }, { node: `o:${F}`, id: F, displayName: "Frozen task" }, entry]) => ({
+    [`GET /v1/aspects/docs/entry?node=${at}`]: { body: { ...entry, ...more } }, [`GET /v1/aspects/docs/path?node=${at}`]: { body: crumbs },
+    [`GET /v1/aspects/docs/children?node=${at}&limit=1000`]: { body: [] },
+    [`GET /v1/aspects/docs/index?node=${at}&name=Paper%20as%20frozen`]: { body: '---\n_id: "bbbb"\n_type: ["docs:Page"]\n_version: 7\ntitle: "Paper as frozen"\n---\nText' },
+    "GET /v1/objects/bbbb": { body: { id: X, frozen: true } }, "GET /v1/objects/bbbb/default-views": { body: { entries: [{ type: "docs:Page", displayName: "Paper of today" }] } } });
+  const { v, api } = await page(routes(), hash);
+  const band = byClass(v, "wiki-band");
+  assert.equal(band.length, 1);
+  assert.match(text(band[0]), /^wiki-pinned-band — wiki-pinned-current$/);
+  const link = walk(band[0]).find((e) => e.localName === "a");
+  assert.equal(link.getAttribute("href"), "#p=wiki&a=_id&n=o:bbbb");
+  assert.match(text(byClass(v, "wiki-object-head")[0]), /Paper as frozen.*wiki-version 7/);
+  assert.doesNotMatch(text(v), /Paper of today|wiki-frozen/);
+  assert.equal(byClass(v, "wiki-versions-button").length, 0);
+  assert.ok(!api.calls.some((c) => c.path.startsWith("/v1/objects/bbbb")));
+  // a version in the address belongs to the object of today: it goes, and nobody asks for it
+  const old = await page(routes(), `${hash}&v=3`);
+  assert.equal(byClass(old.v, "wiki-band").length, 1);
+  assert.match(text(byClass(old.v, "wiki-object-head")[0]), /wiki-version 7/);
+  assert.ok(!old.api.calls.some((c) => c.path.startsWith("/v1/objects/bbbb") || c.path.includes("&at=")));
+  assert.deepEqual(old.log, [["replace", "#p=wiki&a=docs&n=p:aaaa:bbbb"]]);
+  // the frozen object is not among the breadcrumbs, or there are none
+  for (const crumbs of [[entry], null]) {
+    const r = routes({}, crumbs);
+    if (!crumbs) r[`GET /v1/aspects/docs/path?node=${at}`] = { status: 500, body: {} };
+    assert.match(text(byClass((await page(r, hash)).v, "wiki-band")[0]), /^wiki-pinned-band-unnamed — wiki-pinned-current$/);
+  }
+  // only what the kernel says counts, not how the id of the node looks
+  const plain = await page(routes({ pinned: undefined }), hash);
+  assert.equal(byClass(plain.v, "wiki-band").length, 0);
+  assert.equal(byClass(plain.v, "wiki-versions-button").length, 1);
+  assert.match(text(plain.v), /Paper of today/);
+});
+
 test("a node that finishes loading leaves the focus in the search field", { skip }, async () => {
   let give; const wait = new Promise((r) => { give = r; });
   const { v } = await page({ "GET /v1/aspects/docs/children?node=o%3A1&limit=1000": async () => { await wait; return { body: [] }; } });

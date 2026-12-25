@@ -18,6 +18,17 @@ For kernel 0.13.0 or later.
 - The list of children follows the marker of the kernel (`I3cm-Next`). A page the kernel answers short,
   because it leaves out what the reader may not read, no longer ends the list.
 
+## 0.2.4
+
+For kernel 0.12.8 or later.
+
+**Added**
+
+- What a frozen object points to is shown as it was when that object was frozen. The page now says so
+  and links to the current state, and no longer mixes in the default views of today.
+- [Decision 0006](docs/decisions/0006-visible-through-an-empty-room.md) (who is offered the page) is
+  accepted: confirmed on a running instance, and part of the browser tests.
+
 ## 0.2.3 (2026-12-24)
 
 **Added**

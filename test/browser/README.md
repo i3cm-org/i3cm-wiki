@@ -1,6 +1,6 @@
 # Tests in a real browser
 
-They open the page in Chromium against a running instance, as three people with different rights. They
+They open the page in Chromium against a running instance, as four people with different rights. They
 are not part of CI, which has no instance; run them before a release and against every new version of the frame.
 
 **You need**
@@ -16,7 +16,7 @@ are not part of CI, which has no instance; run them before a release and against
 - `playwright-core` and a Chromium.
 
 **Load the data, once per tenant.** [`../fixture/wiki.json`](../fixture/wiki.json) names rooms, people,
-objects and texts; the loader creates them over the public API, freezes one object and prints their
+objects and texts; the loader creates them over the public API, freezes some and prints their
 ids. A tenant loaded by an older version does not fit newer tests:
 
 ```sh
@@ -34,8 +34,9 @@ I3CM_IDS=$PWD/ids.json I3CM_PLAYWRIGHT=/path/to/node_modules/playwright-core \
   I3CM_CHROMIUM=/usr/bin/chromium node --test test/browser/*.test.mjs
 ```
 
-Each run signs the three people in through new invitations; the kernel takes ten a minute and keeps
-twenty devices per person, so use a new tenant after some twenty runs.
+Each run signs the four people in through new invitations; the kernel takes ten a minute and keeps
+twenty devices per person, so use a new tenant after some twenty runs. It also creates two drones
+whose tokens are valid for a day.
 
 **Not covered:**
 

@@ -165,11 +165,11 @@ component against the code of that kernel's frame; release notes are in the
   elements and attributes ([decision 0003](decisions/0003-fixed-rules-for-rendering.md)); the
   frame's configuration works with a profile and a list of forbidden parts. Whether it changes is
   open.
-- **Who sees the page (delivered in the module, the kernel and the frame; not yet confirmed).**
+- **Who sees the page (delivered in the module, the kernel and the frame; confirmed with kernel 0.12.10).**
   The kernel lists the page for people who hold `wiki:reader`, and since kernel 0.12.7 the frame
   offers it only to those listed. Guardians and tenant administrators are listed it without the
   profile; that question is settled. The room `wiki` stays, because a profile counts only if it
-  grants something. Still open: confirmation on a running instance; see
+  grants something; see
   [decision 0006](decisions/0006-visible-through-an-empty-room.md).
 - **"Open in wiki" in the index tab (wished of the frame).**
 - **Front matter already parsed (wished of the kernel).** The kernel could return the front matter

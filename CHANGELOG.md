@@ -2,7 +2,7 @@
 
 Release notes of the `wiki` module, newest first.
 
-## Unreleased
+## 0.3.2 (2026-12-25)
 
 For kernel 0.13.0, from the pre-release 0.13.0-alpha.3 on, like 0.3.1.
 

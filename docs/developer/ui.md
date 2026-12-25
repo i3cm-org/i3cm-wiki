@@ -399,9 +399,9 @@ the fallback applies
 - **What cannot be told is not dead.** Links of the body begin in the folder above the node, which the page
   knows from the breadcrumbs. If these could not be loaded, such links are not resolved in advance and stay
   neutral; a click asks for the breadcrumbs again. Links from the root of the view, links that begin with the
-  node's own name and links in its Markdown files do not need them. The same holds when a folder on the way
-  cannot be read for another reason than 403 or 404. If the request fails on the click too, the error bar says
-  "The target cannot be determined right now." and the link stays.
+  node's own name and links in its Markdown files do not need them. A link whose way leads through a folder
+  that fails for another reason than 403 or 404 stays neutral too, and a click asks again. If the request fails
+  on the click too, the error bar says "The target cannot be determined right now." and the link stays.
 - **A link that leads nowhere is no link any more**
   ([decision 0015](../decisions/0015-dead-links-lose-their-href.md)): it loses its `href` (the
   target stays in `data-link`), is shown struck through and carries the visible text "(not found)".

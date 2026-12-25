@@ -30,8 +30,6 @@ export type Viewer = {
   /** A message in the error bar. */
   message: (s: Shown) => void;
   signedOut: () => void;
-  /** Whether the page is still in the document. */
-  connected: () => boolean;
 };
 /** A node to show. */
 export type Given = {
@@ -172,7 +170,7 @@ export class Content {
     const t = this.#t, link = this.link(t("wiki-pinned-current"), { a: "_id", n: `o:${id}`, v: null, q: "" });
     const way = el("span", {}, " — ", link);
     this.#page.api(`/v1/objects/${enc(id)}`).catch((e) => {
-      if (!at.shown() || !this.#page.connected()) return;
+      if (!at.shown()) return;
       const { where } = describe(e);
       if (where === "none") return this.#page.signedOut();
       // any other failure tells nothing about the object
@@ -378,9 +376,14 @@ export class Content {
       // a folder that may not be read looks like one that is not there
       const children = (n: string) => this.#page.children(n).catch((e) => (e?.status === 403 || e?.status === 404 ? [] : Promise.reject(e)));
       p = (async () => {
-        if (!this.#start(at, a, c)) at.path = await reads.path(this.#page.api, at.address.a, at.address.n);
-        const { node, self } = this.#start(at, a, c)!;
-        return walk(node, c.segments, children, self, c.md) as Promise<NodeOut | null>;
+        let from = this.#start(at, a, c);
+        if (!from) {
+          const path = await reads.path(this.#page.api, at.address.a, at.address.n);
+          if (!Array.isArray(path)) throw new Error("no path");
+          at.path = path;
+          from = this.#start(at, a, c)!;
+        }
+        return walk(from.node, c.segments, children, from.self, c.md) as Promise<NodeOut | null>;
       })();
       this.#resolved.set(a, p);
       p.catch(() => this.#resolved.delete(a));

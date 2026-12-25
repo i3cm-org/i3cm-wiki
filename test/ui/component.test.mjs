@@ -1180,3 +1180,43 @@ test("below a frozen object: the band and the state then do not wait for the chi
   assert.equal(byClass(v, "wiki-band")[0], band); assert.equal(text(band), said);
   assert.doesNotMatch(text(main), /wiki-children|wiki-empty/);
 });
+test("a path link resolved after the page was removed writes no address", { skip }, async () => {
+  const folder = held({ body: [{ node: "o:7", id: "7", name: "x" }] });
+  const { v, log } = await page({ "GET /v1/aspects/docs/children?node=g%3A1&limit=1000": folder.route });
+  await follow(v, "x");
+  v.isConnected = false; await folder.give();
+  assert.deepEqual(log, []);
+});
+test("an id link located after the page was removed writes no address", { skip }, async () => {
+  const where = held({ body: {} });
+  const { v, log } = await page({ "POST /v1/aspects/docs/locate": where.route });
+  await follow(v, "/_id/" + ID(1));
+  v.isConnected = false; await where.give();
+  assert.deepEqual(log, []);
+});
+test("a failing link after removal says nothing", { skip }, async () => {
+  const folder = held({ status: 500, body: {} });
+  const { v, log } = await page({ "GET /v1/aspects/docs/children?node=g%3A1&limit=1000": folder.route });
+  await follow(v, "x");
+  v.isConnected = false; await folder.give();
+  assert.equal(byClass(v, "wiki-alert").length, 0);
+});
+
+test("another sign-in between two pages of children: the old listing does not go on with the new one", { skip }, async () => {
+  const second = held({ body: [{ node: "o:9", id: "9", name: "z" }], headers: { "i3cm-next": "m2" } });
+  const { v, api } = await page({ [LISTED]: { body: [{ node: "o:8", id: "8", name: "y" }], headers: { "i3cm-next": "m" } }, [LISTED + "&after=m"]: second.route, [LISTED + "&after=m2"]: { body: [] } });
+  const fresh = fakeApi({ "GET /v1/me": { body: { id: "b", _tenant: { id: "t1" } } }, "GET /v1/aspects": { body: [{ name: "docs" }] },
+    "GET /v1/aspects/docs/entry?node=o%3A1": { body: { node: "o:1", id: "1", displayName: "Plan", name: "Plan" } }, "GET /v1/aspects/docs/path?node=o%3A1": { body: [] },
+    [LISTED]: { body: [] }, "GET /v1/aspects/docs/index?node=o%3A1&name=Plan": { body: "The plan." } });
+  v.api = fresh; await rest();
+  await second.give();
+  assert.ok(!fresh.calls.some((c) => c.path.includes("after=")), "the new sign-in is not asked with a marker of the old one");
+  assert.ok(api.calls.some((c) => c.path.endsWith("after=m2")));
+});
+test("an object located after the reader went on leads nowhere", { skip }, async () => {
+  const where = held({ body: { [ID(1)]: [{ node: "g:1" }, { node: "o:here" }] } });
+  const { v, log } = await page({ "POST /v1/aspects/docs/locate": where.route });
+  await follow(v, "/_id/" + ID(1));
+  v.go(ROOT); await rest(); await where.give();
+  assert.deepEqual(log, [["push", "#p=wiki&a=docs"]]);
+});

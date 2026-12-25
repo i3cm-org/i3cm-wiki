@@ -108,7 +108,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   #content = ((page) => new Content({
     get api() { return page.api; }, get t() { return page.#t; }, get lang() { return page.lang; }, key: pageKey,
     go: (ad) => page.go(ad), children: (node) => page.#children(node), locate: (view, ids) => page.#locate(view, ids), keys: () => page.#me(),
-    message: (s) => page.#bar(s), signedOut: () => page.#forget(), connected: () => page.isConnected
+    message: (s) => page.#bar(s), signedOut: () => page.#forget()
   }))(this);
 
   /** Drops everything seen with the current sign-in. */
@@ -326,9 +326,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       // heading, so they show their children (the root its child `_index`)
       const text = node.id ? reads.index(this.api, ad.a, ad.n, pathOf(node), ad.v).catch((e) => (e?.status === 404 ? null : Promise.reject(e))) : null;
       const kids = this.#children(ad.n).catch((e) => { if (seq === this.#seq && this.isConnected && describe(e).where === "none") this.#forget(); return null; });
-      const md = await text;
-      if (seq !== this.#seq) return;
-      await this.#show(seq, node, md, kids);
+      await this.#show(seq, node, await text, kids);
     } catch (e) { if (seq === this.#seq) this.#fail(e); }
   }
 
@@ -376,7 +374,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   async #show(seq: number, node: NodeOut, md: string | null, coming: Promise<Kids | null>) {
     const kids = md == null ? await coming ?? [] : [];
     if (seq !== this.#seq) return;
-    const made = await this.#content.show({ address: withoutSearch(this.#address!), entry: node, path: this.#crumbsFailed ? null : this.#crumbs, md, kids, shown: () => seq === this.#seq });
+    const made = await this.#content.show({ address: withoutSearch(this.#address!), entry: node, path: this.#crumbsFailed ? null : this.#crumbs, md, kids, shown: () => seq === this.#seq && this.isConnected });
     if (!made || seq !== this.#seq || !this.isConnected) return;
     const below = el("div", {}, el("p", { class: "wiki-muted", role: "status" }, this.#t("wiki-children-loading")));
     this.#parts.main!.replaceChildren(...made.parts, below);

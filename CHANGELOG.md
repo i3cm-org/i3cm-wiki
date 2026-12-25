@@ -19,6 +19,7 @@ For kernel 0.13.0, from the pre-release 0.13.0-alpha.3 on, like 0.3.1.
   it could look dead or lead to another node of the same name. Now it stays a link, and a click asks for the
   breadcrumbs again. If that fails too, the page says "The target cannot be determined right now."
 - A link is no longer shown as "not found" only because a request on the way to its target failed.
+- A link followed just before the reader left the page no longer changes the address afterwards.
 
 ## 0.3.1 (2026-12-25)
 

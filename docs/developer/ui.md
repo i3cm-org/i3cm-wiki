@@ -454,10 +454,11 @@ A node with children lists them below the body and the Markdown files, under "Co
 node is a link with its name and its type as text, each file a button that downloads it. At the root
 of a view the child `_index` is not listed, because it is the start page.
 
-The page reads the children itself: 1,000 per request (`limit=1000`), going on after the last node
-(`after=<node>`), in at most 5 requests. All files of a node carry the node that holds them, so
-after a request that ends on a file the page goes on by position (`offset`) instead. A request that
-only repeats what is already there ends the loop. When the list stops at its limit it says
+The page reads the children itself: 1,000 per request (`limit=1000`), in at most 5 requests. The header
+`I3cm-Next` alone tells whether there is more, and its marker goes back unchanged as `after`: the
+kernel leaves out what the reader may not read after it has cut a page, so a page may be short or
+empty without being the last. A marker that comes back, or a request that only repeats what is already
+there, ends the loop. When the list stops before its end it says
 "Shortened, further entries not shown."
 ([decision 0010](../decisions/0010-bounded-lists-little-caching.md)).
 

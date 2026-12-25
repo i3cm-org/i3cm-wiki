@@ -360,17 +360,19 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
         const out: NodeOut[] & { truncated?: boolean } = [];
         let next = "";
         for (let i = 0; i < MAX_PAGES; i++) {
-          const page = (await (await this.api(`/v1/aspects/${enc(a)}/children?node=${enc(node)}&limit=${PAGE}${next}`)).json()) as NodeOut[];
+          const r = await this.api(`/v1/aspects/${enc(a)}/children?node=${enc(node)}&limit=${PAGE}${next}`);
+          // the kernel leaves out what may not be read after it has cut the page, so a page may be short
+          // or empty and not the last: only the marker tells
+          const then = nextMarker(r.headers), page = (await r.json()) as NodeOut[];
           const seen = new Set(out.map((c) => `${c.node}\n${c.file ? pathOf(c) : ""}`));
           const fresh = page.filter((c) => !seen.has(`${c.node}\n${c.file ? pathOf(c) : ""}`));
           for (const c of fresh) if (!c.file) this.#names.set(`${a}\n${c.node}`, pathOf(c) ?? "");
           out.push(...fresh);
-          // a page that only repeats what is there leads nowhere
-          if (page.length && !fresh.length) { out.truncated = true; return out; }
-          if (page.length < PAGE) return out;
-          // files carry the node that holds them, so after a file the kernel cannot go on by node
-          const last = page[page.length - 1];
-          next = last.file ? `&offset=${out.length}` : `&after=${enc(last.node)}`;
+          if (!then) return out;
+          const go = `&after=${enc(then)}`;
+          // a marker that comes back, or a page that only repeats what is there, leads nowhere
+          if (go === next || (page.length && !fresh.length)) break;
+          next = go;
         }
         out.truncated = true;
         return out;

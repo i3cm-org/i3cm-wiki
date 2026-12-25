@@ -12,6 +12,11 @@ For kernel 0.13.0 or later.
   The kernel searches, so it also finds what the shortened list leaves out. It finds objects, not
   folders, groups or files.
 
+**Changed**
+
+- The list of children follows the marker of the kernel (`I3cm-Next`). A page the kernel answers short,
+  because it leaves out what the reader may not read, no longer ends the list.
+
 ## 0.2.3 (2026-12-24)
 
 **Added**

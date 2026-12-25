@@ -18,7 +18,7 @@ For kernel 0.13.0 or later.
 - The list of children follows the marker of the kernel (`I3cm-Next`). A page the kernel answers short,
   because it leaves out what the reader may not read, no longer ends the list.
 
-## 0.2.4
+## 0.2.4 (2026-12-25)
 
 For kernel 0.12.8 or later.
 

@@ -2,7 +2,9 @@
 
 Release notes of the `wiki` module, newest first.
 
-## Unreleased
+## 0.3.1 (2026-12-25)
+
+For kernel 0.13.0, from the pre-release 0.13.0-alpha.3 on, like 0.3.0.
 
 **New**
 
@@ -11,9 +13,9 @@ Release notes of the `wiki` module, newest first.
 
 **Changed**
 
-- What a frozen object points to may have been deleted since. The page then says "the current state cannot be
-  read" in place of the link to the current state, which led to "Not found.". For every node below a frozen
-  object the page asks once more whether the object can be read today.
+- For every node below a frozen object the page asks once more whether the object can be read today. If not, it
+  says "the current state cannot be read" in place of a link that would lead to "Not found.". The views of
+  kernel 0.13.0-alpha.3 no longer list an object deleted since, so for now this is rare.
 - The id of a node below a frozen object is text to copy, no longer a link to the object of today.
 
 ## 0.3.0 (2026-12-25)

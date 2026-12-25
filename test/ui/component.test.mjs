@@ -26,7 +26,7 @@ if (ui) {
 const text = (e) => (e.localName === "style" ? "" : (e.children ?? []).map((k) => (typeof k === "object" ? text(k) : String(k))).join("") || (e.children?.length ? "" : e.textContent ?? ""));
 const walk = (e, out = []) => { for (const k of e.children ?? []) if (typeof k === "object") { out.push(k); walk(k, out); } return out; };
 
-async function open(hash, routes) {
+async function open(hash, routes, tag = "wiki-viewer") {
   const { translator } = await import("@i3cm/ui");
   const { WikiViewer } = await import("../../i3cm/ui/wiki.ts");
   if (!customElements.get("wiki-viewer")) customElements.define("wiki-viewer", WikiViewer);
@@ -36,7 +36,7 @@ async function open(hash, routes) {
     "GET /v1/aspects": { body: [{ name: "docs", displayName: "Docs" }, { name: "_id", builtin: true }] },
     ...routes,
   });
-  const v = document.connect(document.createElement("wiki-viewer"));
+  const v = document.connect(document.createElement(tag));
   Object.assign(v, { api, context: null, lang: "en", theme: "light", t: translator({}, "en") });
   for (let i = 0; i < 10; i++) await settle();
   return { v, api };
@@ -323,7 +323,7 @@ const ID = (n) => `0000000${n}-0000-4000-8000-000000000000`;
 const hit = (n, more = {}) => ({ id: ID(n), types: ["docs:Page"], displayName: `Hit ${n}`, snippet: "a **b** c", defaultViews: [{ type: "docs:Page", displayName: `Hit ${n}`, icon: null }], ...more });
 const searched = (api) => api.calls.filter((c) => c.path.startsWith("/v1/search"));
 /** The page at a node of the view docs; `log` holds what is written to the history. */
-async function page(routes = {}, hash = "#p=wiki&a=docs&n=o:1") {
+async function page(routes = {}, hash = "#p=wiki&a=docs&n=o:1", tag = undefined) {
   const log = [];
   history.pushState = (_s, _t, h) => { log.push(["push", h]); location.hash = h; };
   history.replaceState = (_s, _t, h) => { log.push(["replace", h]); location.hash = h; };
@@ -336,7 +336,7 @@ async function page(routes = {}, hash = "#p=wiki&a=docs&n=o:1") {
     "GET /v1/aspects/docs/path?node=": { body: [] },
     "GET /v1/aspects/docs/children?node=&limit=1000": { body: [] },
     ...routes,
-  });
+  }, tag);
   await rest();
   return { v, api, log, main: byClass(v, "wiki-main")[0], region: byClass(v, "wiki-hits")[0] };
 }
@@ -599,6 +599,38 @@ test("a frozen object says so in the first line, with and without default views;
   assert.equal(byClass(v, "wiki-object").length, 1);
   assert.ok(!api.calls.some((c) => c.path === "/v1/objects/1"));
   assert.doesNotMatch(text(v), /wiki-frozen/);
+});
+
+test("an object can be opened in the application, by the frame's own address", { skip }, async () => {
+  const uuid = "6F1C0000-0000-4000-8000-000000000001", href = `#a=_id&n=o:${uuid.toLowerCase()}`;
+  const index = (id) => ({ body: `---\n_id: "${id}"\n_type: ["docs:Page"]\n_version: 4\n---\nBody` });
+  const at = "GET /v1/aspects/docs/index?node=o%3A1&name=Plan", opens = (v) => walk(v).filter((e) => e.localName === "a" && text(e) === "wiki-open-object");
+  const { v } = await page({ [at]: index(uuid) });
+  const [link] = opens(v);
+  assert.equal(link.getAttribute("href"), href); assert.equal(link.getAttribute("target"), null);
+  assert.deepEqual(link.parentNode.children.filter((e) => typeof e === "object").map(text), [uuid, "wiki-copy", "wiki-open-object"]);
+  const click = fire(link, "click");
+  assert.equal(click.prevented, false, "the click is the browser's");
+  // an earlier version leads to the object of today
+  const old = await page({ [`${at}&at=4`]: index(uuid) }, "#p=wiki&a=docs&n=o:1&v=4");
+  assert.deepEqual(opens(old.v).map((a) => a.getAttribute("href")), [href]);
+  // the start page of a view is an object
+  const root = { "GET /v1/aspects/docs/children?node=&limit=1000": { body: [{ node: "o:i", id: "i", name: "_index" }] }, "GET /v1/aspects/docs/index?node=o%3Ai&name=_index": index(uuid) };
+  assert.equal(opens((await page(root, "#p=wiki&a=docs")).v).length, 1);
+
+  const none = async (...given) => { const { v } = await page(...given); assert.equal(opens(v).length, 0); assert.equal(byClass(v, "wiki-alert").length, 0); return v; };
+  for (const node of ["g:1", "f:1:files"]) {
+    const n = encodeURIComponent(node);
+    await none({ [`GET /v1/aspects/docs/entry?node=${n}`]: { body: { node, displayName: "Folder", name: "Folder" } }, [`GET /v1/aspects/docs/path?node=${n}`]: { body: [] },
+      [`GET /v1/aspects/docs/children?node=${n}&limit=1000`]: { body: [] } }, `#p=wiki&a=docs&n=${node}`);
+  }
+  await none({}, "#p=wiki&a=docs");
+  await none({ [at]: index(uuid), "GET /v1/aspects/docs/entry?node=o%3A1": { body: { node: "o:1", id: uuid, name: "Plan", pinned: true } } });
+  assert.equal(byClass(await none({ [at]: index("no-uuid") }), "wiki-object").length, 1);
+  // a frame without the function
+  const { WikiViewer } = await import("../../i3cm/ui/wiki.ts?old-frame");
+  customElements.define("wiki-old-frame", WikiViewer);
+  assert.equal(byClass(await none({ [at]: index(uuid) }, undefined, "wiki-old-frame"), "wiki-object").length, 1);
 });
 
 test("below a frozen object: a node in its state then says so and shows nothing of today", { skip }, async () => {

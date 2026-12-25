@@ -2,6 +2,13 @@
 
 Release notes of the `wiki` module, newest first.
 
+## Unreleased
+
+**New**
+
+- The opened object view has a link "Open object" next to the id. It leads out of the wiki to the object in
+  the application.
+
 ## 0.3.0 (2026-12-25)
 
 For kernel 0.13.0, from the pre-release 0.13.0-alpha.3 on. Upgrade the kernel first: kernels from 0.12.2 on

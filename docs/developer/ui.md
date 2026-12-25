@@ -245,7 +245,7 @@ The top line holds two controls side by side, never one inside the other:
 | room | `_room`, name from `GET /v1/rooms/{id}/path` (last element) | the room's name. The kernel returns an empty name for a room the reader may not read; then the first 8 characters of the id appear, with no further hint; the same for a request answered 403 or 404. Any other failure shows "not loaded". |
 | version | `_version` | the number in the top line; the button "Versions" next to the toggle |
 | frozen | `frozen` from `GET /v1/objects/{id}`, asked next to the default views | "frozen" in the top line; nothing when it is not frozen, when the request fails, for an earlier version, or below a frozen object |
-| id | `_id` | opened: the id as a link to the object's lasting address (the view `_id`, see [stable addresses](#stable-addresses-for-links)), with a "Copy" button |
+| id | `_id` | opened: the id as a link to the object's lasting address (the view `_id`, see [stable addresses](#stable-addresses-for-links)), with a "Copy" button and the link ["Open object"](#open-object) |
 | attributes | other keys not starting with `_` | opened: a table name/value, in the order of the type descriptions (first type first), then alphabetically. Values by kind: text, localised number, localised date or time (when the type description marks the attribute as one), yes/no, list separated by commas, nested object indented |
 | system values | keys starting with `_` | opened: a group, collapsed |
 | lines that do not parse | — | opened: the raw line under "Line not readable:", never dropped silently |
@@ -254,6 +254,14 @@ Type descriptions (`GET /v1/types/{t}`) are requested in parallel, once per type
 give the order and the kind of the attributes; the kernel describes no labels, so an attribute is
 labelled with its name. If a description cannot be read, the attributes appear alphabetically and
 dates as text; the page never stops for it.
+
+### Open object
+
+"Open object" next to the id leads out of the wiki to the object in the application. Its address is that of
+the frame's [`objectHref`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser),
+which stays valid across kernel versions. It is a plain link: the page catches no click on it. For an
+earlier version it leads to the object of today, like the id. It is missing below a frozen object, for an
+id that is none, and with a frame that does not export the function.
 
 ### Default views
 

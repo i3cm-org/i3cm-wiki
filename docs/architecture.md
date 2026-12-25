@@ -111,6 +111,8 @@ own files.
   when it runs. Without it, or if it throws, text is shown as plain text.
 - `renderDescription(md)`: the same for the description of a default view, without links and images.
   Without it the description is plain text.
+- `objectHref(id)`: the address of an object in the application, for the link "Open object". Without it
+  the link is missing.
 -
   [`base-version-history`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#version-history),
   the frame's version list, with the property

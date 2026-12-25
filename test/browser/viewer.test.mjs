@@ -328,6 +328,28 @@ test("default view: icon, name and type in the first line; description, further 
   assert.deepEqual([page.failed, none.failed], [[], []]);
 });
 
+test("an object opens in the application by a link in the object view, Back returns to the wiki", async () => {
+  const page = await open("wide", at(box, o("target")));
+  const head = page.locator(".wiki-object-head > button").first();
+  if (await head.getAttribute("aria-expanded") === "false") await head.click();
+  const link = page.locator(".wiki-object-body").getByRole("link", { name: "Open object" });
+  const href = await link.getAttribute("href");
+  assert.equal(href, `#a=_id&n=o:${ids.target.toLowerCase()}`);
+  await link.click();
+  // the frame's own view of the object, in place of the wiki page
+  await page.locator("#title", { hasText: "Papaya target" }).waitFor();
+  assert.equal(await page.locator("wiki-viewer").isVisible(), false);
+  // a later frame may lead on to an address of its own for objects
+  const shown = [href, `#o=${ids.target.toLowerCase()}`];
+  assert.ok(shown.includes(decodeURIComponent(new URL(page.url()).hash)), page.url());
+  await page.goBack();
+  await heading(page, "Papaya target");
+  assert.ok(page.url().endsWith(`&a=${box}&n=${o("target")}`));
+  const tab = await open("wide", `${base}/${href}`, null);
+  await tab.locator("#title", { hasText: "Papaya target" }).waitFor();
+  assert.deepEqual([page.errors, tab.errors], [[], []]);
+});
+
 test("below a frozen object: what it points to in its state then, with the way to the state of today", async () => {
   const page = await open("wide", at("_type", o("done")));
   await page.locator(".wiki-children a", { hasText: "concerns" }).click();

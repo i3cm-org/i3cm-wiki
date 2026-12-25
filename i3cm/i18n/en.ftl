@@ -10,6 +10,7 @@ wiki-version = Version
 wiki-frozen = frozen
 wiki-id = Id
 wiki-copy = Copy
+wiki-open-object = Open object
 wiki-versions = Versions
 wiki-system = System values
 wiki-line-unreadable = Line not readable:

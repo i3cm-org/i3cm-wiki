@@ -26,6 +26,11 @@ const renderMarkdown = (ui as Record<string, unknown>).renderMarkdown as ((md: s
 /** The frame's renderer for descriptions of default views; without it they are shown as text. */
 const renderDescription = (ui as Record<string, unknown>).renderDescription as ((md: string) => Node) | undefined;
 
+/** The frame's address of an object, outside the wiki; null for what is no object id, or without the export. */
+const appHref = (id: string): string | null => {
+  try { return (ui as unknown as { objectHref?: (id: string) => string }).objectHref?.(id) ?? null; } catch { return null; }
+};
+
 /** Children: 1,000 per request, at most 5 requests. Links resolved in advance: the first 50. */
 export const PAGE = 1000, MAX_PAGES = 5, AHEAD = 50;
 
@@ -487,7 +492,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     const keys = await this.#me();
     const open = settings.readOpen(keys.open);
     const id = `wiki-object-${seq}`;
-    const body = el("div", { class: "wiki-object-body", id, ...(open ? {} : { hidden: true }) }, this.#summaries(views?.entries ?? []), this.#objectDetails(m));
+    const body = el("div", { class: "wiki-object-body", id, ...(open ? {} : { hidden: true }) }, this.#summaries(views?.entries ?? []), this.#objectDetails(m, node.pinned === true));
     // the state as text too: "object view, folded" or "object view, open"
     const state = el("span", { class: "wiki-muted" }, `${t("wiki-object-view")}, ${t(open ? "wiki-open" : "wiki-folded")}`);
     const toggle = el("button", { type: "button", "aria-expanded": String(open), "aria-controls": id, onclick: () => {
@@ -536,8 +541,9 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     });
   }
 
-  #objectDetails(m: ObjectModel) {
+  #objectDetails(m: ObjectModel, pinned: boolean) {
     const t = this.#t, lang = this.lang || "en";
+    const href = m.id && !pinned ? appHref(m.id) : null;
     const yesNo: [string, string] = [t("wiki-yes"), t("wiki-no")];
     const rows = m.attributes.map((r) => el("tr", {}, el("th", { scope: "row" }, r.label),
       el("td", {}, r.kind === "object" ? el("pre", {}, showValue(r, lang, yesNo)) : showValue(r, lang, yesNo))));
@@ -547,7 +553,9 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
         if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
         ev.preventDefault(); this.go({ a: "_id", n: `o:${m.id!.toLowerCase()}`, v: null, q: "" });
       } }, el("code", {}, m.id)), " ",
-      el("button", { type: "button", onclick: () => navigator.clipboard?.writeText(m.id!).catch(() => {}) }, t("wiki-copy"))));
+      el("button", { type: "button", onclick: () => navigator.clipboard?.writeText(m.id!).catch(() => {}) }, t("wiki-copy")),
+      // the frame's own address: this link leaves the wiki, so no click is caught
+      href ? [" ", el("a", { href }, t("wiki-open-object"))] : null));
     if (rows.length) parts.push(el("table", {}, el("tbody", {}, rows)));
     if (m.bad.length) parts.push(el("div", {}, el("p", { class: "wiki-muted" }, t("wiki-line-unreadable")), el("pre", {}, m.bad.join("\n"))));
     if (m.system.length) parts.push(el("details", {}, el("summary", {}, t("wiki-system")),

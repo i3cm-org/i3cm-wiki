@@ -34,13 +34,6 @@ export const index = (api: Api, aspect: string, node: string, name?: string, at:
 export const children = (api: Api, aspect: string, node: string, limit: number, after: string | null = null): Promise<Page> =>
   api(`${route(aspect, "children")}?node=${enc(node)}&limit=${limit}${after ? `&after=${enc(after)}` : ""}`).then(pageOf);
 
-/** One page of the children of a node that hold words beginning with `q`. */
-export function findChildren(api: Api, aspect: string, node: string, q: string, limit: number, after: string | null = null, signal?: AbortSignal): Promise<Page> {
-  const p = new URLSearchParams({ node, q, prefix: "true", limit: String(limit) });
-  if (after) p.set("after", after);
-  return api(`${route(aspect, "children")}?${p}`, { signal }).then(pageOf);
-}
-
 /** A file, by the node that holds it and its own name. */
 export const file = (api: Api, aspect: string, node: string, name: string): Promise<Response> =>
   api(`${route(aspect, "file")}?node=${enc(node)}&name=${enc(name)}`);

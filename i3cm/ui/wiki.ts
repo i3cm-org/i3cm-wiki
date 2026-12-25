@@ -1,14 +1,13 @@
 // Entry of the module's browser code: the frame imports modules/wiki/wiki.js and shows the page
-// template, which holds <wiki-viewer>. The viewer shows one node of a view as the kernel presents it
-// to agents: the object view from the front matter, the rendered body, the children, and links that
-// lead on. It reads with the reader's session and writes nothing.
+// template, which holds <wiki-viewer>. The viewer puts the frame's tree of all views beside the node
+// selected in it, shown as the kernel presents it to agents: the object view from the front matter, the
+// rendered body, the files, and links that lead on. It reads with the reader's session and writes nothing.
 import * as ui from "@i3cm/ui";
-import { parseAddress, formatAddress, withoutSearch, PAGE_KEYS, type Address } from "./address.ts";
+import { parseAddress, formatAddress, nodeOf, withoutSearch, PAGE_KEY, type Address } from "./address.ts";
 import { kindsOf, pathOf } from "./links.ts";
 import { describe, lostMarker, type Shown } from "./errors.ts";
 import { searchPath, searches, nextMarker, hitsOf, countLine, notesOf, hitTarget, WAIT, type Hit, type Note } from "./search.ts";
-import { childSearch, hasSearch } from "./child-search.ts";
-import { Content, entryLine, type Kids, type Made, type T } from "./content.ts";
+import { Content, entryLine, fileName, type Kids, type Made, type T, type Texts } from "./content.ts";
 import * as reads from "./reads.ts";
 import type { Api, NodeOut, View } from "./reads.ts";
 import * as settings from "./settings.ts";
@@ -21,26 +20,17 @@ const { I3cmElement, el } = ui as unknown as {
 /** Children: 1,000 per request, at most 5 requests. */
 const PAGE = 1000, MAX_PAGES = 5;
 
-// The frame may rebuild the page (and drop `a`, `n`, `v` from the address) when the hash changes:
-// the address is read when this file loads and on every step through the history, before the frame
-// reacts. With a frame that passes the address to the page, location.hash keeps it anyway.
-const ours = (hash: string) => PAGE_KEYS.includes(new URLSearchParams(hash.slice(1)).get("p") ?? "");
-let pending: string | null = typeof location !== "undefined" && ours(location.hash) ? location.hash : null;
-const pageKey = (() => {
-  const p = typeof location !== "undefined" ? new URLSearchParams(location.hash.slice(1)).get("p") : null;
-  return p && PAGE_KEYS.includes(p) ? p : PAGE_KEYS[1];
-})();
-if (typeof window !== "undefined") {
-  const keep = () => { pending = ours(location.hash) ? location.hash : null; };
-  window.addEventListener("popstate", keep);
-  window.addEventListener("hashchange", keep, true);
-}
+/** The frame's building block. `select` moves its selection only: the address stays, no event follows. */
+type Tree = HTMLElement & { select(aspect: string, node: string): Promise<boolean> };
+/** Who asks for a node: a step in the page takes the focus along, one in the tree leaves it there and is announced. */
+type By = "step" | "tree" | null;
 
 const CSS = `
-wiki-viewer { display: block; padding: 12px 16px; max-width: 72rem; }
-.wiki-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
-.wiki-crumbs ol { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; }
-.wiki-crumbs li + li::before { content: "›"; margin-right: 4px; color: var(--colorNeutralForeground3, #707070); }
+wiki-viewer { display: grid; grid-template-columns: minmax(200px, 320px) minmax(0, 1fr); gap: 16px; padding: 12px 16px; }
+.wiki-tree { position: sticky; top: 0; align-self: start; min-width: 0; max-height: calc(100vh - 8rem); overflow: auto; }
+.wiki-page { min-width: 0; max-width: 72rem; }
+@media (max-width: 720px) { wiki-viewer { grid-template-columns: minmax(0, 1fr); } .wiki-tree { position: static; max-height: 40vh; } }
+.wiki-said { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .wiki-alert { border-left: 4px solid var(--colorPaletteRedBorderActive, #c50f1f); padding: 6px 10px; margin: 8px 0; background: var(--colorNeutralBackground3, #f3f3f3); }
 .wiki-band { border-left: 4px solid var(--colorBrandStroke1, #0f6cbd); padding: 6px 10px; margin: 8px 0; background: var(--colorNeutralBackground3, #f3f3f3); }
 .wiki-object { border: 1px solid var(--colorNeutralStroke2, #e0e0e0); border-radius: 4px; margin: 8px 0; }
@@ -56,7 +46,8 @@ wiki-viewer { display: block; padding: 12px 16px; max-width: 72rem; }
 .wiki-muted { color: var(--colorNeutralForeground3, #707070); }
 .wiki-dead { text-decoration: line-through; }
 .wiki-name-ref { text-decoration: underline dotted; }
-.wiki-children ul { padding-left: 1.2em; }
+.wiki-files ul { padding-left: 1.2em; }
+.wiki-files [aria-current] { font-weight: 600; outline: 2px solid var(--colorBrandStroke1, #0f6cbd); outline-offset: 2px; }
 .wiki-search input { min-width: 16rem; font: inherit; }
 .wiki-icon { display: inline-block; flex: none; width: 1em; height: 1em; align-self: center; background-color: currentColor; -webkit-mask: var(--wiki-icon) center / contain no-repeat; mask: var(--wiki-icon) center / contain no-repeat; }
 .wiki-icon-none { background: none; }
@@ -88,8 +79,11 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   #names = new Map<string, string>();
   /** The types that stand at the top of a view, by view; asked for when first needed. */
   #kinds = new Map<string, Set<string>>();
-  #parts = { style: null as HTMLElement | null, bar: null as HTMLElement | null, view: null as HTMLElement | null, crumbs: null as HTMLElement | null, alert: null as HTMLElement | null, main: null as HTMLElement | null };
-  /** The address (without a search) whose node was last asked for; "" when none is. */
+  #parts = { tree: null as HTMLElement | null, alert: null as HTMLElement | null, main: null as HTMLElement | null, said: null as HTMLElement | null };
+  #tree: Tree | null = null;
+  /** The address bar as last read or written here. When it differs, the tree has moved on and its `select` follows. */
+  #at = "";
+  /** The address of the node last asked for (without file and search); "" when none is. */
   #loaded = "";
   /** The search shown, null without one; its parts are made once and stay. */
   #search: { q: string; all: boolean } | null = null;
@@ -102,11 +96,11 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   #abort: AbortController | null = null;
   #next: string | null = null;
   #listed = new Set<string>();
-  /** The search among the children shown, kept as long as its field stands there. */
-  #find: { stop: () => void } | null = null;
+  /** The files of the node shown, by name: their rows and the Markdown files; `all`: none is left out. */
+  #files: { rows: Map<string, HTMLElement>; texts: Texts["open"]; all: boolean } | null = null;
 
   #content = ((page) => new Content({
-    get api() { return page.api; }, get t() { return page.#t; }, get lang() { return page.lang; }, key: pageKey,
+    get api() { return page.api; }, get t() { return page.#t; }, get lang() { return page.lang; }, key: PAGE_KEY,
     go: (ad) => page.go(ad), children: (node) => page.#children(node), locate: (view, ids) => page.#locate(view, ids), keys: () => page.#me(),
     message: (s) => page.#bar(s), signedOut: () => page.#forget()
   }))(this);
@@ -114,7 +108,6 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   /** Drops everything seen with the current sign-in. */
   #forget() {
     this.#keys = null; this.#views = null;
-    this.#find?.stop();
     this.#content.forget(); this.#folders.clear(); this.#names.clear(); this.#kinds.clear();
   }
 
@@ -127,78 +120,88 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     if (this.#started) return;
     this.#started = true;
     this.setAttribute("data-module", "wiki");
-    this.#parts.style = el("style", {}, CSS);
-    this.#parts.bar = el("div", { class: "wiki-bar" });
+    this.#parts.tree = el("div", { class: "wiki-tree" });
     this.#parts.alert = el("div", { role: "alert" });
     this.#parts.main = el("div", { class: "wiki-main" });
-    this.#parts.view = el("div", { class: "wiki-view" });
-    this.#parts.crumbs = el("div", { class: "wiki-crumbs-box" });
+    this.#parts.said = el("p", { class: "wiki-said", role: "status" });
     // the form is made once and never moved, so that the field keeps focus and cursor
-    this.#parts.bar.append(this.#parts.view, this.#searchForm(), this.#parts.crumbs);
-    this.replaceChildren(this.#parts.style, this.#parts.bar, this.#parts.alert, this.#hitRegion(), this.#parts.main);
-    // a frame that passes the address to the page tells about changes without rebuilding it
-    this.addEventListener("context-change", () => this.#fromHash(location.hash));
-    // a link to an address of this page changes the hash; read it before the frame does
-    const onHash = () => {
-      if (!this.isConnected) return window.removeEventListener("hashchange", onHash, true);
-      if (!ours(location.hash)) return;
-      const p = parseAddress(location.hash);
-      if (p.ok && p.address && this.#address && formatAddress(pageKey, p.address) === formatAddress(pageKey, this.#address)) return;
-      this.#fromHash(location.hash);
-    };
-    window.addEventListener("hashchange", onHash, true);
-    // the address read before the frame rebuilt the page wins; the frame may have shortened it
-    const given = new URLSearchParams(pending?.slice(1) ?? "");
-    const early = pending && (given.has("a") || given.has("q")) ? pending : null;
-    const hash = early ?? location.hash;
-    pending = null;
-    if (early && early !== location.hash) history.replaceState(null, "", early);
-    this.#fromHash(hash);
+    this.replaceChildren(el("style", {}, CSS), this.#parts.tree,
+      el("div", { class: "wiki-page" }, this.#searchForm(), this.#parts.alert, this.#hitRegion(), this.#parts.main, this.#parts.said));
+    this.#read(null);
   }
 
   /** After another sign-in: nothing shown stays, also not the node behind the hits; all is asked for anew. */
   #again() {
     this.#seq++;
     this.#loaded = ""; this.#crumbs = []; this.#crumbsFailed = false;
-    this.#parts.main!.replaceChildren(); this.#parts.alert!.replaceChildren(); this.#parts.view!.replaceChildren(); this.#parts.crumbs!.replaceChildren();
-    if (this.#search) { this.#ask(this.#search.q, this.#search.all); this.#viewsOnly(); }
-    else if (this.#address) this.#load();
+    this.#parts.main!.replaceChildren(); this.#parts.alert!.replaceChildren(); this.#parts.said!.replaceChildren();
+    if (this.#search) this.#ask(this.#search.q, this.#search.all);
+    else if (this.#address) this.#load(null);
     else this.#start();
   }
 
   get #t(): T { return this.t ?? ((k: string) => k); }
 
-  #fromHash(hash: string) {
-    const p = parseAddress(hash);
-    const back = this.#search !== null;
-    if (!p.ok || !p.address) {
+  // ---- address and tree ------------------------------------------------------------------------
+  /** What the address bar names; null without a view or a search, or when it is invalid. */
+  #here(): Address | null {
+    const p = parseAddress((this.#at = location.hash));
+    return p.ok ? p.address : null;
+  }
+  /** Follows the address: at the start, and when the tree has moved it. */
+  #read(by: By) {
+    const ad = this.#here();
+    if (!ad?.a) {
       this.#closeSearch();
       this.#address = null;
-      return this.#start(p.ok ? undefined : "wiki-address-invalid");
+      return this.#start(parseAddress(this.#at).ok ? undefined : "wiki-address-invalid");
     }
-    this.#address = p.address;
-    const node = formatAddress(pageKey, withoutSearch(p.address));
-    if (p.address.q) {
+    if (this.#address && formatAddress(PAGE_KEY, ad) === formatAddress(PAGE_KEY, this.#address)) return;
+    this.#address = ad;
+    if (!this.#tree) this.#plant();
+    return this.#open(by);
+  }
+  /** Shows what the address names: the hits of a search, else the node, which is not loaded twice. */
+  #open(by: By, notice?: string) {
+    const ad = this.#address!, node = formatAddress(PAGE_KEY, nodeOf(ad));
+    if (ad.q) {
       // the hits stand first; the node of the address is loaded when the search ends
       if (this.#loaded !== node) { this.#seq++; this.#loaded = ""; this.#crumbs = []; this.#crumbsFailed = false; }
-      this.#input!.value = p.address.q;
-      this.#ask(p.address.q, p.address.all === true);
-      this.#viewsOnly();
-      return;
+      this.#input!.value = ad.q;
+      return this.#ask(ad.q, ad.all === true);
     }
     this.#closeSearch();
-    // back from the hits to the node they stood in for: it is still there
-    if (back && this.#loaded === node) return;
-    this.#load();
+    if (this.#loaded !== node) return this.#load(by, notice);
+    if (this.#files) { this.#parts.alert!.replaceChildren(); this.#toFile(); }
+  }
+  /**
+   * Puts the frame's tree beside the page. It takes its view from the address when it enters the
+   * document and would write its first one into an address without: so it waits until a view is chosen.
+   */
+  #plant() {
+    this.#tree = el("base-aspect-tree", { aspect: "*", detail: "none" }) as Tree;
+    this.#tree.addEventListener("select", () => {
+      this.#read("tree");
+      const a = this.#address?.a;
+      if (a) this.#me().then((keys) => settings.writeAspect(keys.aspect, a));
+    });
+    this.#parts.tree!.replaceChildren(this.#tree);
+  }
+  /** Writes the address, marked as the tree marks its own: Back and Forward to it then come as a `select`. */
+  #write(how: "pushState" | "replaceState", ad: Address | null) {
+    history[how]({ ...history.state, i3cmTree: PAGE_KEY }, "", formatAddress(PAGE_KEY, ad));
+    this.#at = location.hash;
   }
 
   /** A step to another address: one entry in the history, without the frame rebuilding the page. */
   go(ad: Address) {
-    if (this.#address && formatAddress(pageKey, ad) === formatAddress(pageKey, this.#address)) return;
+    const from = this.#address;
+    if (from && formatAddress(PAGE_KEY, ad) === formatAddress(PAGE_KEY, from)) return;
     this.#closeSearch();
-    history.pushState(null, "", formatAddress(pageKey, ad));
     this.#address = ad;
-    this.#load();
+    this.#write("pushState", ad);
+    this.#load("step");
+    if (from?.a !== ad.a || from.n !== ad.n || from.f) this.#tree?.select(ad.a, ad.n);
   }
 
   // ---- views ---------------------------------------------------------------------------------
@@ -248,58 +251,35 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   #pick(views: { name: string; builtin?: boolean }[], keys: { aspect: string }) {
     return settings.readAspect(keys.aspect, views.map((v) => v.name)) ?? views.find((v) => !v.builtin)?.name ?? views[0]?.name;
   }
-  /** While hits stand in for a node not loaded yet: the choice of views, without writing the address. */
-  async #viewsOnly() {
-    const seq = this.#seq;
-    try {
-      const [views, keys] = await Promise.all([this.#listViews(), this.#me()]);
-      if (seq === this.#seq && this.#search) this.#renderBar(this.#address?.a || this.#pick(views, keys));
-    } catch { /* the hits have their own errors; the views are asked for again with the node */ }
-  }
   /** Without an address: open a view. */
   async #start(notice?: string) {
     const seq = ++this.#seq;
+    this.#loaded = "";
     try {
       const [views, keys] = await Promise.all([this.#listViews(), this.#me()]);
-      // a page left meanwhile must not write the address of another
-      if (seq !== this.#seq || !this.isConnected) return;
+      // a page left meanwhile must not write the address of another, nor one the tree has moved on
+      if (seq !== this.#seq || !this.isConnected || location.hash !== this.#at) return;
       const pick = this.#pick(views, keys);
-      if (!pick) { this.#parts.main!.replaceChildren(el("p", { class: "wiki-muted" }, this.#t("wiki-no-views"))); this.#renderBar(); return; }
-      // a search begun meanwhile stays in the address
-      this.#address = { a: pick, n: "", v: null, q: "", ...this.#searchPart() };
-      history.replaceState(null, "", formatAddress(pageKey, this.#address));
-      await this.#load(notice);
+      if (!pick) { this.#parts.main!.replaceChildren(el("p", { class: "wiki-muted" }, this.#t("wiki-no-views"))); return; }
+      // a search in the address, also one begun meanwhile, stays there
+      const { q = "", all } = this.#here() ?? {};
+      this.#address = { a: pick, n: "", v: null, q, ...(all ? { all } : {}) };
+      this.#write("replaceState", this.#address);
+      if (this.#tree) this.#tree.select(pick, ""); else this.#plant();
+      if (!this.#search) await this.#open(null, notice);
     } catch (e) { if (seq === this.#seq) this.#fail(e); }
   }
 
-  #renderBar(chosen = this.#address?.a) {
-    const t = this.#t;
-    const views = this.#views ?? [];
-    const select = el("select", { "aria-label": t("wiki-view"), onchange: (ev: Event) => {
-      const a = (ev.target as HTMLSelectElement).value;
-      if (this.#keys) settings.writeAspect(this.#keys.aspect, a);
-      this.go({ a, n: "", v: null, q: "" });
-    } }, views.map((v) => el("option", { value: v.name, ...(v.name === chosen ? { selected: true } : {}) }, v.displayName || v.name)));
-    const crumbs = el("nav", { class: "wiki-crumbs", "aria-label": t("wiki-breadcrumbs") },
-      el("ol", {}, this.#crumbs.map((c, i) => {
-        const last = i === this.#crumbs.length - 1;
-        return el("li", {}, last
-          ? el("span", { "aria-current": "page" }, c.displayName || c.name || "")
-          : this.#content.link(c.displayName || c.name || "", { a: this.#address!.a, n: c.node, v: null, q: "" }));
-      })));
-    this.#parts.view!.replaceChildren(el("label", {}, t("wiki-view"), " ", select));
-    this.#parts.crumbs!.replaceChildren(this.#crumbsFailed ? this.#notLoaded() : crumbs);
-  }
-
   // ---- loading a node --------------------------------------------------------------------------
-  async #load(notice?: string) {
-    let ad = withoutSearch(this.#address!);
+  async #load(by: By, notice?: string) {
+    let ad = nodeOf(this.#address!);
     const seq = ++this.#seq;
     const t = this.#t;
-    this.#loaded = formatAddress(pageKey, ad);
+    this.#loaded = formatAddress(PAGE_KEY, ad);
     this.#parts.alert!.replaceChildren();
+    this.#parts.said!.replaceChildren();
     this.#folders.clear();
-    this.#find?.stop();
+    this.#files = null;
     this.#parts.main!.replaceChildren(el("p", { class: "wiki-muted", role: "status" }, t("wiki-loading")));
     try {
       const known = this.#names.get(`${ad.a}\n${ad.n}`);
@@ -315,18 +295,17 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
         // a state of its own already: a version would be one of the object of today
         ad = { ...ad, v: null };
         this.#address = { ...this.#address!, v: null };
-        this.#loaded = formatAddress(pageKey, ad);
-        history.replaceState(null, "", formatAddress(pageKey, this.#address));
+        this.#loaded = formatAddress(PAGE_KEY, ad);
+        if (location.hash === this.#at) this.#write("replaceState", this.#address);
       }
       this.#crumbs = Array.isArray(crumbs) ? crumbs : [];
       this.#crumbsFailed = crumbs === null;
-      this.#renderBar();
       if (notice) this.#bar({ key: notice, where: "bar", retry: false });
       // only an object has a page of its own; for the root and folders the kernel would make up a
-      // heading, so they show their children (the root its child `_index`)
+      // heading, so they show their files (the root its child `_index`)
       const text = node.id ? reads.index(this.api, ad.a, ad.n, pathOf(node), ad.v).catch((e) => (e?.status === 404 ? null : Promise.reject(e))) : null;
       const kids = this.#children(ad.n).catch((e) => { if (seq === this.#seq && this.isConnected && describe(e).where === "none") this.#forget(); return null; });
-      await this.#show(seq, node, await text, kids);
+      await this.#show(seq, by, node, await text, kids);
     } catch (e) { if (seq === this.#seq) this.#fail(e); }
   }
 
@@ -364,58 +343,54 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   #notLoaded() {
     const t = this.#t;
     return el("span", { class: "wiki-muted" }, t("wiki-part-failed"), " ",
-      el("button", { type: "button", onclick: () => this.#load() }, t("wiki-reload")));
+      el("button", { type: "button", onclick: () => this.#load("step") }, t("wiki-reload")));
   }
 
   /**
-   * Puts a node into the page, and the focus on it. The text of an object does not wait for the children,
-   * which follow below it; elsewhere they are the content, so both appear together.
+   * Puts a node into the page. The text of an object does not wait for the children, whose files follow
+   * below it; elsewhere they hold the content, so both appear together.
    */
-  async #show(seq: number, node: NodeOut, md: string | null, coming: Promise<Kids | null>) {
+  async #show(seq: number, by: By, node: NodeOut, md: string | null, coming: Promise<Kids | null>) {
     const kids = md == null ? await coming ?? [] : [];
     if (seq !== this.#seq) return;
-    const made = await this.#content.show({ address: withoutSearch(this.#address!), entry: node, path: this.#crumbsFailed ? null : this.#crumbs, md, kids, shown: () => seq === this.#seq && this.isConnected });
+    const made = await this.#content.show({ address: nodeOf(this.#address!), entry: node, path: this.#crumbsFailed ? null : this.#crumbs, md, kids, shown: () => seq === this.#seq && this.isConnected });
     if (!made || seq !== this.#seq || !this.isConnected) return;
-    const below = el("div", {}, el("p", { class: "wiki-muted", role: "status" }, this.#t("wiki-children-loading")));
+    const below = el("div", {}, el("p", { class: "wiki-muted", role: "status" }, this.#t("wiki-files-loading")));
     this.#parts.main!.replaceChildren(...made.parts, below);
     // who is typing a search stays in the field
-    if (!this.#search && document.activeElement !== this.#input) made.heading.focus();
+    if (by === "step" && !this.#search && document.activeElement !== this.#input) made.heading.focus();
+    if (by === "tree") this.#parts.said!.replaceChildren(node.displayName || node.name || this.#address!.a);
     made.links();
     // children that are there already take the place of the line before anything is drawn
     const then = await coming;
-    if (seq === this.#seq && this.isConnected) below.replaceChildren(...this.#below(made, then));
+    if (seq !== this.#seq || !this.isConnected) return;
+    below.replaceChildren(...this.#below(made, then));
+    this.#toFile();
   }
-  /** What stands below the text of a node: its Markdown files and the list of its children; null when these failed. */
-  #below(made: Made, kidsOrNull: Kids | null): Node[] {
-    const kids = kidsOrNull ?? [], texts = made.texts(kids), out: Node[] = texts ? [texts] : [];
-    // shortened before the first entry that may be read: the list says so, and its search goes on
-    if (kids.length || kids.truncated) out.push(this.#childList(kids));
-    if (!kidsOrNull) out.push(el("p", {}, this.#notLoaded()));
-    else if (!made.page && !kids.length && !kids.truncated) out.push(el("p", { class: "wiki-muted" }, this.#t("wiki-empty")));
+  /** What stands below the text of a node: its Markdown files and the list of all its files; null when these failed. */
+  #below(made: Made, kids: Kids | null): Node[] {
+    if (!kids) return [el("p", {}, this.#notLoaded())];
+    const t = this.#t, a = this.#address!.a, texts = made.texts(kids), files = kids.filter((k) => k.file), out: Node[] = texts ? [texts.element] : [];
+    const rows = files.map((k) => el("button", { type: "button", onclick: () => this.#content.download(a, k) }, k.displayName || k.name || ""));
+    this.#files = { rows: new Map(files.map((k, i) => [fileName(k), rows[i]])), texts: texts?.open ?? new Map(), all: !kids.truncated };
+    if (files.length) out.push(el("section", { class: "wiki-files", "aria-label": t("wiki-files") },
+      el("h3", {}, t("wiki-files")), el("ul", {}, rows.map((row) => el("li", {}, row)))));
+    if (kids.truncated) out.push(el("p", { class: "wiki-muted" }, t("wiki-truncated")));
+    if (made.page) return out;
+    if (files.length < kids.length || kids.truncated) out.push(el("p", { class: "wiki-muted" }, t("wiki-in-tree")));
+    else if (!kids.length) out.push(el("p", { class: "wiki-muted" }, t("wiki-empty")));
     return out;
   }
-
-  // ---- children ------------------------------------------------------------------------------------
-  #childList(kids: Kids) {
-    const t = this.#t, { a, n } = this.#address!;
-    // at the root `_index` is the start page
-    const shown = (k: NodeOut) => pathOf(k) !== "_index" || !!n;
-    const item = (k: NodeOut) => el("li", {},
-      k.file
-        ? el("button", { type: "button", onclick: () => this.#content.download(a, k) }, k.displayName || k.name || "")
-        : this.#content.link(k.displayName || k.name || "", { a, n: k.node, v: null, q: "" }),
-      k.type ? el("span", { class: "wiki-muted" }, ` (${k.type})`) : null);
-    const entries = kids.filter(shown);
-    const list = el("div", {}, el("ul", {}, entries.map(item)), kids.truncated ? el("p", { class: "wiki-muted" }, t("wiki-truncated")) : null);
-    this.#find?.stop();
-    const find = hasSearch(entries, kids.truncated)
-      ? childSearch({ api: this.api, t, aspect: a, node: n, list, item, signedOut: () => this.#forget(),
-        // finds carry no `pathName`: the start page is told by its name
-        shown: (k) => !!n || k.name !== "_index" })
-      : null;
-    this.#find = find;
-    return el("section", { class: "wiki-children", "aria-label": t("wiki-children") },
-      el("h3", {}, t("wiki-children")), find ? find.element : list);
+  /** The file the address names: a Markdown file is unfolded, any other marked in the list; none is downloaded. */
+  #toFile() {
+    const files = this.#files, f = this.#address?.f;
+    if (!files) return;
+    for (const row of files.rows.values()) row.removeAttribute("aria-current");
+    if (!f) return;
+    const text = files.texts.get(f), row = files.rows.get(f);
+    if (text) text().then((part) => { if (this.#files === files && this.#address?.f === f) part.scrollIntoView({ block: "start" }); });
+    else if (row) { row.setAttribute("aria-current", "true"); row.scrollIntoView({ block: "nearest" }); }
+    else if (files.all) this.#bar({ key: "wiki-file-not-found", where: "bar", retry: false });
   }
 
   // ---- search -----------------------------------------------------------------------------------
@@ -439,11 +414,6 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     h.region = el("div", { class: "wiki-hits", hidden: true }, h.notes, h.count, h.all, h.list, h.foot);
     return h.region;
   }
-  /** The search as part of an address. */
-  #searchPart(): Pick<Address, "q" | "all"> | null {
-    return this.#search && { q: this.#search.q, ...(this.#search.all ? { all: true as const } : {}) };
-  }
-
   #typed() {
     this.#stopTimer();
     const q = this.#input!.value;
@@ -464,10 +434,9 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
    * that Back returns to the node the search was started at.
    */
   #begin(text: string, all = text.trim() === this.#search?.q && this.#search.all) {
-    const q = text.trim(), had = !!this.#address?.q;
-    this.#address = { ...(this.#address ? withoutSearch(this.#address) : { a: "", n: "", v: null }), q, ...(all ? { all: true as const } : {}) };
-    const hash = formatAddress(pageKey, this.#address);
-    if (had) history.replaceState(null, "", hash); else history.pushState(null, "", hash);
+    const q = text.trim(), at = this.#here();
+    this.#address = { ...(at ? withoutSearch(at) : { a: "", n: "", v: null }), q, ...(all ? { all: true as const } : {}) };
+    this.#write(at?.q ? "replaceState" : "pushState", this.#address);
     this.#ask(q, all);
   }
   /** The first page of a search; the hits shown stay until its answer is there. */
@@ -550,7 +519,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     return links;
   }
   #lead(a: HTMLElement, ad: Address) {
-    a.setAttribute("href", formatAddress(pageKey, ad));
+    a.setAttribute("href", formatAddress(PAGE_KEY, ad));
     a.onclick = (ev: MouseEvent) => {
       if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
       ev.preventDefault(); this.go(ad);
@@ -583,16 +552,15 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   }
   /** The field was emptied: back to the node of the address, which is loaded if it was not yet. */
   #endSearch() {
-    const ad = this.#address, active = this.#search !== null;
+    const active = this.#search !== null;
     this.#closeSearch();
     if (!active) return;
-    this.#address = ad?.a ? withoutSearch(ad) : null;
-    const hash = formatAddress(pageKey, this.#address);
-    history.replaceState(null, "", hash);
-    if (!this.#address) this.#start();
-    else if (this.#loaded !== hash) this.#load();
+    const at = this.#here();
+    this.#address = at?.a ? withoutSearch(at) : null;
+    this.#write("replaceState", this.#address);
+    if (this.#address) this.#open(null); else this.#start();
   }
-  disconnectedCallback() { this.#dropHits(); this.#find?.stop(); }
+  disconnectedCallback() { this.#dropHits(); }
 
   // ---- errors ----------------------------------------------------------------------------------------
   #fail(e: unknown) {
@@ -600,7 +568,6 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     if (s.where === "none") { this.#forget(); return; }
     if (s.where === "address") { this.#start(s.key); return; }
     if (s.where === "inline") {
-      this.#renderBar();
       this.#parts.main!.replaceChildren(el("p", { role: "status" }, this.#t(s.key)));
       return;
     }
@@ -611,7 +578,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     const t = this.#t;
     this.#parts.alert!.replaceChildren(el("div", { class: "wiki-alert" }, t(s.key),
       s.hint ? el("div", { class: "wiki-muted" }, s.hint) : null,
-      s.retry ? el("button", { type: "button", onclick: () => (this.#address ? this.#load() : this.#start()) }, t("wiki-reload")) : null));
+      s.retry ? el("button", { type: "button", onclick: () => (this.#address?.a ? this.#load("step") : this.#start()) }, t("wiki-reload")) : null));
   }
 }
 

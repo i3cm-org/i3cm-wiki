@@ -49,6 +49,15 @@ test("address: formatted round trip and the lasting address of an object", () =>
   assert.equal(formatAddress("wiki", null), "#p=wiki");
 });
 
+test("address: a file counts only beside a node, as in the frame's tree", () => {
+  const file = { a: "docs", n: "o:1", f: "a b&c.pdf", v: null, q: "" };
+  assert.equal(formatAddress("wiki/main", file), "#p=wiki/main&a=docs&n=o:1&f=a%20b%26c.pdf");
+  assert.deepEqual(parseAddress(formatAddress("wiki/main", file)).address, file);
+  // at the root the node is written, empty: without it the tree would not read the file
+  assert.equal(formatAddress("wiki/main", { a: "docs", n: "", f: "x" }), "#p=wiki/main&a=docs&n=&f=x");
+  for (const h of ["#a=docs&f=x", "#a=docs&n=o:1&f="]) assert.equal("f" in parseAddress(h).address, false, h);
+});
+
 // a node is opaque: whatever the kernel names it comes back as it was
 const NODES = ["x".repeat(2000), "g:a/b/c", "o:1", "50%", "a%2Fb", "%zz", "a+b", "two words", "a&b=c", "a=b", "a#b", "a?b", "Übergröße ß", "📎 file"];
 

@@ -1,6 +1,6 @@
 // The content of one node: its heading, the bands, the object view, the body, the Markdown files, the
-// links in them and downloads. Which node is shown, the choice of views, the breadcrumbs and the list of
-// children belong to the page (wiki.ts), which hands over each node and puts the result in its place.
+// links in them and downloads. Which node is shown, the tree and the list of files belong to the page
+// (wiki.ts), which hands over each node and puts the result in its place.
 import * as ui from "@i3cm/ui";
 import { formatAddress, objectAddress, type Address } from "./address.ts";
 import { parseView, get, frontOf, needsOlder, type FrontMatter } from "./frontmatter.ts";
@@ -48,7 +48,11 @@ export type Given = {
  * `page`: the node has a page of its own; `texts` builds the Markdown files among its children;
  * `links` looks up the links of its body, once the parts are in the document.
  */
-export type Made = { heading: HTMLElement; parts: Node[]; page: boolean; texts: (kids: Kids) => HTMLElement | null; links: () => void };
+export type Made = { heading: HTMLElement; parts: Node[]; page: boolean; texts: (kids: Kids) => Texts | null; links: () => void };
+/** `open` unfolds the Markdown file of a name; its part of the page comes back once the text stands in it. */
+export type Texts = { element: HTMLElement; open: Map<string, () => Promise<HTMLElement>> };
+/** The name of a file as the frame's tree writes it into the address. */
+export const fileName = (k: NodeOut) => k.name ?? k.displayName ?? "";
 
 const { el } = ui as unknown as { el: (tag: string, attrs?: Record<string, unknown> | null, ...kids: unknown[]) => HTMLElement };
 /** The frame's Markdown renderer, once @i3cm/ui exports it; until then the body is shown as text. */
@@ -460,14 +464,14 @@ export class Content {
    * Markdown files of the node, rendered below its body: the first open, any further ones folded
    * and fetched when opened. They are fetched like every other file, only as text.
    */
-  #texts(at: Given, kids: Kids) {
+  #texts(at: Given, kids: Kids): Texts | null {
     const md = kids.filter((k) => k.file && /\.md$/i.test(pathOf(k) ?? ""));
     if (!md.length) return null;
     const aspect = at.address.a;
-    const fill = (host: HTMLElement, k: NodeOut) => {
+    const fill = async (host: HTMLElement, k: NodeOut) => {
       host.replaceChildren(el("p", { class: "wiki-muted", role: "status" }, this.#t("wiki-loading")));
       if ((k.size ?? 0) > TEXT_LIMIT) { host.replaceChildren(this.#tooLarge(aspect, k)); return; }
-      reads.file(this.#page.api, aspect, k.node, pathOf(k) ?? "").then((r) => r.text()).then(
+      await reads.file(this.#page.api, aspect, k.node, pathOf(k) ?? "").then((r) => r.text()).then(
         (text) => {
           if (!at.shown()) return;
           if (new Blob([text]).size > TEXT_LIMIT) return host.replaceChildren(this.#tooLarge(aspect, k));
@@ -476,16 +480,24 @@ export class Content {
         },
         () => { if (at.shown()) host.replaceChildren(this.#notLoadedText(host, k, fill)); });
     };
+    const open: Texts["open"] = new Map();
     const parts = md.map((k, i) => {
       const host = el("div");
+      let filled: Promise<void> | null = null;
+      const load = () => (filled ??= fill(host, k));
       const title = k.displayName || k.pathName || k.name || "";
-      if (i === 0) { fill(host, k); return el("section", { class: "wiki-text" }, el("h3", {}, title), host); }
-      let loaded = false;
+      if (i === 0) {
+        const s = el("section", { class: "wiki-text" }, el("h3", {}, title), host);
+        open.set(fileName(k), () => load().then(() => s));
+        load();
+        return s;
+      }
       const d = el("details", { class: "wiki-text" }, el("summary", {}, title), host) as HTMLDetailsElement;
-      d.addEventListener("toggle", () => { if (d.open && !loaded) { loaded = true; fill(host, k); } });
+      d.addEventListener("toggle", () => { if (d.open) load(); });
+      open.set(fileName(k), () => { d.open = true; return load().then(() => d); });
       return d;
     });
-    return el("div", { class: "wiki-texts" }, parts);
+    return { element: el("div", { class: "wiki-texts" }, parts), open };
   }
   #tooLarge(aspect: string, k: NodeOut) {
     const t = this.#t;

@@ -28,7 +28,7 @@ test("the routes of the views are named in one file", () => {
 });
 
 test("the content of a node knows neither the address bar nor the navigation around it", () => {
-  assert.doesNotMatch(new Map(ui).get("content.ts"), /location|history\.|wiki-(bar|crumbs|children)/);
+  assert.doesNotMatch(new Map(ui).get("content.ts"), /location|history\.|base-aspect-tree|wiki-(tree|page|files)/);
 });
 
 test("colours only as fallbacks of the frame's variables", () => {

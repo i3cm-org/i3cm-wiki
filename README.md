@@ -1,6 +1,6 @@
 # i3cm-wiki
 
-This repository is the wiki viewer 0.4 for i3cm, for the kernel version that brings `<base-aspect-tree>`. For kernel 0.12.8 or later use version 0.2.4.
+This repository is the wiki viewer 0.4 for i3cm, for kernel 0.13.0, from the pre-release 0.13.0-beta.1 on. For kernel 0.12.8 or later use version 0.2.4.
 
 **i3cm brings agentic work to systems of record.** AI agents are fast, flexible and productive. Business software has to be traceable, true to its data and reliable. i3cm joins the two. Every change is a transaction and creates a new version, nothing is overwritten, and every state can be traced and restored. That makes it safe to let agents work directly on the data a business depends on. The same base scales from one person's knowledge store to replacing an ERP.
 

@@ -25,7 +25,7 @@ jobs:
       fmt: false
       clippy: false
       typecat: true
-      kernel-ref: v0.13.0-alpha.3
+      kernel-ref: v0.13.0-beta.1
       module-wasm: none
       build-command: "true"
       test-command: >-

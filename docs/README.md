@@ -42,8 +42,8 @@ its own.
 How to read the words below:
 
 - **Built** — in the code of this repository, today.
-- **With the frame of kernel 0.12** — built in the module and working with the frame that comes with
-  kernel 0.12 and later; an older frame lacks the part, and the module falls back.
+- **With the frame of kernel 0.12** — built in the module with a part the frame has since kernel 0.12.
+  Every frame this version runs on has it.
 - **Planned in the frame / in the kernel** — a delivery of someone else that their own documentation
   names as planned and that does not exist yet.
 - **Wished of the frame / of the kernel** — something this module would use, asked for but not in
@@ -131,7 +131,7 @@ Not part of version 0.4: editing, static export, differences between versions, c
 
 ## Requires
 
-- **Kernel.** The module needs the kernel version that brings `<base-aspect-tree>`. It reads the routes listed under
+- **Kernel.** The module needs kernel 0.13.0, from the pre-release 0.13.0-beta.1 on. It reads the routes listed under
   [what the module reads](architecture.md#what-the-module-reads), which the kernel's
   [REST API](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md) describes.
   For kernel 0.12.8 or later there is version 0.2.4 of the module.
@@ -142,14 +142,14 @@ Not part of version 0.4: editing, static export, differences between versions, c
   frame hands to a component, and the building block
   [`<base-aspect-tree>`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#building-blocks), without
   which there is no navigation. Nothing else is required to run.
-- **Used when the frame has it** (the frame of kernel 0.13.0-alpha.3 has all of them): the Markdown renderer
+- **Used when the frame has it** (the frame of kernel 0.13.0-beta.1 has all of them): the Markdown renderer
   `renderMarkdown`, the renderer for descriptions `renderDescription`, the version list
 [`base-version-history`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#version-history)
   with its event `version-open`, and, for other
   modules, `pageHref`. With a frame that lacks the renderer, text is plain text; without the event,
   the version list works in its own form.
 
-Version 0.4 is built for the kernel version that brings `<base-aspect-tree>`. Its logic and its component are tested without a browser, the
+Version 0.4 is built for kernel 0.13.0, from the pre-release 0.13.0-beta.1 on. Its logic and its component are tested without a browser, the
 component against the code of that kernel's frame; release notes are in the
 [changelog](../CHANGELOG.md).
 
@@ -205,6 +205,5 @@ Code builds the first form with the frame's
 from `@i3cm/ui` (the frame of kernel 0.12)
 instead of assembling it: `pageHref("wiki", "main", { a: "_id", n: "o:" + id })`. It encodes `:`;
 the page reads that. The module exports no helper of its own. If the module is not active in the
-tenant, the frame shows that the page is not available. With an older frame that rewrites the
-address before the module is loaded, an address opened in a new tab can lose parameters. A readable
+tenant, the frame shows that the page is not available. A readable
 path form (`&path=/…`) may be added later; the two forms above stay valid.

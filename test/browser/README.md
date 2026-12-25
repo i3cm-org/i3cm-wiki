@@ -5,7 +5,7 @@ are not part of CI, which has no instance; run them before a release and against
 
 **You need**
 
-- an instance for testing, of the kernel version that brings `<base-aspect-tree>` or later, with its UI image, that accepts unsigned packages
+- an instance for testing, of kernel 0.13.0-beta.1 or later, with its UI image, that accepts unsigned packages
   (`I3CM_ALLOW_DEVELOPMENT` and `I3CM_ALLOW_UNSIGNED_PACKAGES`; never a production instance) and that
   people can sign in to over the address used here, for example `http://localhost:8090` as a
   single-user installation;

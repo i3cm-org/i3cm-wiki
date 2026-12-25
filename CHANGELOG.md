@@ -4,7 +4,7 @@ Release notes of the `wiki` module, newest first.
 
 ## 0.4.0 (unreleased)
 
-For the kernel version that brings `<base-aspect-tree>`. Upgrade the kernel first.
+For kernel 0.13.0, from the pre-release 0.13.0-beta.1 on. Upgrade the kernel first.
 
 **New**
 

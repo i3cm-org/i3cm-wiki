@@ -4,7 +4,7 @@ This page describes what the wiki page shows and how it behaves: address, loadin
 body, Markdown files, links, the tree and the files, versions, safety, errors and keyboard use. It describes
 version 0.4 and marks as **planned** what waits for a
 delivery of the frame or the kernel. "The frame of kernel 0.12" means the frame that comes with
-kernel 0.12 or later, which exports its Markdown renderer to modules; an older frame does not. The frame (the
+kernel 0.12 or later, which exports its Markdown renderer to modules. The frame (the
 browser interface of the kernel) and the rules for module pages are
 described in the kernel's
 [browser UI guide](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md). What the
@@ -304,7 +304,7 @@ the current state) show the line with name and types, without a message: it show
   through `@i3cm/ui`, the body is
   rendered by it (`renderMarkdown(body, { wiki: true, t })`), under the frame's rules (see
   [Safety](#safety)), and its links can be followed.
-- **With an older frame without that export**, the body is shown as plain text in a `<pre>`; links
+- **Without that export** (no frame this version runs on), the body is shown as plain text in a `<pre>`; links
   in it cannot be followed, and the reader moves through the tree. The page
   detects the export when it runs, so the same module works with both
   ([decision 0011](../decisions/0011-first-increment-with-fallbacks.md)).
@@ -508,9 +508,7 @@ by key.
   Without that component in the frame the button does nothing.
 - **With the frame of kernel 0.12**, the list in its selection mode only reports the chosen version
   (event `version-open`), and the page steps to `&v=<version>`.
-- **With an older frame**, the version list works in its own form: it shows the list, an older state
-  and the comparison itself and reports no selection to the page.
-- **An address with `&v=`** works with every frame. The page asks for the view file at that version
+- **An address with `&v=`**: the page asks for the view file at that version
   (`index?…&at=<version>`) and checks the `_version` in the answer
   ([decision 0007](../decisions/0007-versions-attributes-first.md)):
   - if it is the chosen version, the page shows that state completely, front matter and body;

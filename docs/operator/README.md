@@ -22,8 +22,8 @@ What is built is listed under [State](../README.md#state).
   `wiki-<version>.tar.gz.sig`. It holds the manifest, the page template, the browser code and the
   texts. There is no WebAssembly component. Packages are built from a tag `v<x.y.z>` and signed in
   the release pipeline with the key of i3cm-org.
-- **Kernel and frame.** The module requires `base` and the kernel version that brings `<base-aspect-tree>`. Upgrade the kernel first, then the module: kernels from 0.12.2 to
-  0.13.0-alpha.1 refuse to install it, with the error `module.bad_part`, because they do not know a
+- **Kernel and frame.** The module requires `base` and kernel 0.13.0, from the pre-release 0.13.0-beta.1 on. Upgrade the kernel first,
+  then the module: kernels from 0.12.2 to 0.13.0-alpha.1 refuse to install it, with the error `module.bad_part`, because they do not know a
   pre-release as smallest kernel. For kernel 0.12.8 or later stay with version 0.2.4. What it needs of
   the browser frame is listed under [Requires](../README.md#requires). On a frame
   without the tree the page says "This page needs a newer version of the application." in its place.

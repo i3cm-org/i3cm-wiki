@@ -4,7 +4,7 @@ import type { ColorDef, PageDef, ProfileDef } from "@i3cm/lib";
  * The wiki page: people read, in the browser, the wiki that agents keep on objects through the file
  * system. Optional module; it brings no types, views, operations or account and writes nothing.
  */
-export const module = { name: "wiki", requires: ["base"], minKernel: "0.13.0-alpha.3" };
+export const module = { name: "wiki", requires: ["base"], minKernel: "0.13.0-beta.1" };
 /** Where the module starts in the colour scheme. */
 export const color: ColorDef = { start: 7 };
 /** An empty room: it only makes the module visible to the people who may read it. */

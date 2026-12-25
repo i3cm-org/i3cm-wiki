@@ -41,6 +41,6 @@ address as soon as it enters the page. It does not remember a view.
 
 ## Consequences
 
-The module needs the kernel version that brings `<base-aspect-tree>`. Each choice in the tree costs one more
+The module needs kernel 0.13.0, from the pre-release 0.13.0-beta.1 on. Each choice in the tree costs one more
 request, as the frame reads the node before it reports it. The search in long lists is gone until the tree has
 one; the search over everything stays. What the tree does not find is shown without being selected.

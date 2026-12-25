@@ -111,7 +111,7 @@ own files.
 - `I3cmElement` and `el()` for the component and its DOM; the `api`, the texts (`t`) and the
   language the frame hands to the component.
 
-**Used when the frame has it** (the frame of kernel 0.13.0-alpha.3 has all; an older frame may not):
+**Used when the frame has it** (the frame of kernel 0.13.0-beta.1 has all):
 
 - `renderMarkdown(md, { wiki: true, t })`: rendering with the frame's sanitizer and wiki links,
   which hands node targets back to the page as `#link:` addresses. The page looks for the export

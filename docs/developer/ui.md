@@ -538,8 +538,10 @@ A band then says "As it was when "<name>" was frozen — to the current state"; 
 object's lasting address. The name is that of the breadcrumb with the id in `via`; without it the band
 says "the object above it".
 
-The kernel shows the object also when it has been deleted since. So the page asks once whether the object
-can be read today (`GET /v1/objects/{id}`) and looks at the status of the answer only. Nothing waits for it.
+The object may not be readable today, so the page asks once (`GET /v1/objects/{id}`) and looks at the status
+of the answer only. Nothing waits for it. The views of kernel 0.13.0-alpha.3 leave out an object deleted since,
+though the object API still gives its earlier state, so there this happens only when the object goes while its
+folder is open.
 On 403 and 404 "the current state cannot be read" takes the place of the link, and the focus if it stood
 there. The kernel does not tell whether the object was deleted, hidden or may no longer be read, so the page
 does not either. The object's own address is "Not found." then, like that of any object that is not there.

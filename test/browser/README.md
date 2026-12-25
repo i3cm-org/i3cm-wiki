@@ -43,6 +43,8 @@ whose tokens are valid for a day.
 - a person's own screen reader (the tests read the accessibility tree) and browsers other than Chromium;
 - errors a healthy instance does not give (tested without a browser in [`../ui/`](../ui/)), and a listing
   shortened after 5,000 entries (not tested at all);
+- an object deleted after what points to it was frozen: the views of kernel 0.13.0-alpha.3 do not list it (the
+  text in place of the link is tested with a made-up answer);
 - the search among the children of a frozen object;
 - the frame's version list, the versions button by keyboard, a hidden object, an object renamed after
   its address was shared;

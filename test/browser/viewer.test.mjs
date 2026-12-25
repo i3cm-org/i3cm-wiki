@@ -381,22 +381,23 @@ test("below a frozen object: what it points to in its state then, with the way t
   assert.deepEqual([mail.failed, mail.errors], [[], []]);
 });
 
-test("below a frozen object: a target deleted since keeps its state then, and a text stands in place of the link", async () => {
-  const today = `/v1/objects/${ids.gone}`, unavailable = "the current state cannot be read";
+// the kernel of this version no longer lists a target deleted since, so the answer about today is made up here
+test("below a frozen object: a text stands in place of the link when the current state cannot be read", async () => {
+  const today = `/v1/objects/${ids.moving}`, unavailable = "the current state cannot be read";
   /** The node, reached from the folder that lists it, with the answer about today held back until `answer`. */
   const visit = async () => {
     const page = await open("wide", at("_type", o("done")));
     await page.locator(".wiki-children a", { hasText: "concerns" }).click();
     await heading(page, "concerns");
     let answer; const wait = new Promise((r) => { answer = r; });
-    await page.route((url) => url.pathname === today, async (route) => { await wait; await route.continue(); });
-    await page.locator(".wiki-children a", { hasText: "Paper deleted later" }).click();
-    await heading(page, "Paper deleted later");
+    await page.route((url) => url.pathname === today, async (route) => { await wait; await route.fulfill({ status: 404, json: { error_id: "object.not_found", description: "object not found", params: {} } }); });
+    await page.locator(".wiki-children a", { hasText: "Paper as frozen" }).click();
+    await heading(page, "Paper as frozen");
     return { page, answer, band: page.locator(".wiki-band"), link: page.getByRole("link", { name: "to the current state" }) };
   };
   const { page, answer, band, link } = await visit();
   assert.match(await band.textContent(), /As it was when .Frozen task. was frozen — to the current state/);
-  assert.match(await page.locator(".wiki-object").textContent(), /Paper deleted later.*Version/s);
+  assert.match(await page.locator(".wiki-object").textContent(), /Paper as frozen.*Version/s);
   await link.focus();
   answer();
   await band.getByText(unavailable).waitFor();
@@ -407,7 +408,7 @@ test("below a frozen object: a target deleted since keeps its state then, and a 
   // the id is text to copy, not a link
   const head = page.locator(".wiki-object-head > button").first();
   if (await head.getAttribute("aria-expanded") === "false") await head.click();
-  assert.equal(await page.locator(".wiki-object-body code", { hasText: ids.gone }).count(), 1);
+  assert.equal(await page.locator(".wiki-object-body code", { hasText: ids.moving }).count(), 1);
   assert.equal(await page.locator(".wiki-object-body a").count(), 0);
   // whoever stands elsewhere is not moved
   const other = await visit();

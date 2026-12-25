@@ -58,8 +58,8 @@ Opening a node costs:
   its view file;
 - for an object one request each for its default views and for its state (frozen or not); neither for an
   earlier version;
-- for what a frozen object points to one request instead, whether it can be read today; for one deleted since
-  the kernel answers 404, which is no fault;
+- for what a frozen object points to one request instead, whether it can be read today; when it cannot, the
+  kernel answers 403 or 404, which is no fault;
 - small requests for the room name (per opened object) and for type descriptions (once per type and
   sign-in);
 - one request for the first Markdown file of the node, if it has one; further Markdown files are

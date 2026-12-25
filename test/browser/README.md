@@ -5,7 +5,7 @@ are not part of CI, which has no instance; run them before a release and against
 
 **You need**
 
-- an instance for testing, of kernel 0.13.0-alpha.3 or later with its UI image, that accepts unsigned packages
+- an instance for testing, of the kernel version that brings `<base-aspect-tree>` or later, with its UI image, that accepts unsigned packages
   (`I3CM_ALLOW_DEVELOPMENT` and `I3CM_ALLOW_UNSIGNED_PACKAGES`; never a production instance) and that
   people can sign in to over the address used here, for example `http://localhost:8090` as a
   single-user installation;
@@ -42,10 +42,10 @@ whose tokens are valid for a day.
 
 - a person's own screen reader (the tests read the accessibility tree) and browsers other than Chromium;
 - errors a healthy instance does not give (tested without a browser in [`../ui/`](../ui/)), and a listing
-  shortened after 5,000 entries (not tested at all);
+  shortened after 5,000 entries (tested without a browser);
 - an object deleted after what points to it was frozen: the views of kernel 0.13.0-alpha.3 do not list it (the
   text in place of the link is tested with a made-up answer);
-- the search among the children of a frozen object;
+- the frame's tree beyond what leads the page: "Load more", its arrow keys, a narrow screen;
 - the frame's version list, the versions button by keyboard, a hidden object, an object renamed after
   its address was shared;
 - relative links with `../`, and a node and a Markdown file of the same name (tested without a browser).

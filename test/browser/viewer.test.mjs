@@ -37,7 +37,16 @@ async function open(who, url, ready = "wiki-viewer h2", timeout = 10_000) {
   return page;
 }
 const heading = (page, text) => page.locator("wiki-viewer h2", { hasText: text }).waitFor();
-const field = (page) => page.getByRole("searchbox", { name: "Search the wiki" });
+const field = (page) => page.getByRole("searchbox", { name: "Search everywhere" });
+/** An entry of the tree beside the page, by the start of its name: an open one is named after what is below it, too. */
+const entry = (page, name) => page.locator("wiki-viewer").getByRole("tree").getByRole("treeitem", { name: new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) }).first();
+/** Chooses an entry; the click goes to its own line, not to the middle of what is open below it. */
+const choose = (page, name) => entry(page, name).click({ position: { x: 40, y: 8 } });
+/** Opens an entry without choosing it. */
+const unfold = async (page, name) => { await entry(page, name).focus(); await page.keyboard.press("ArrowRight"); };
+const inTree = (page) => page.evaluate(() => !!document.activeElement?.closest("base-aspect-tree"));
+/** What the page itself reads of the children of a node; the tree reads them in smaller pages. */
+const listed = (page, n) => page.asked.filter((r) => r.includes(`/children?node=${encodeURIComponent(n)}&limit=1000`)).length;
 const count = (page, text) => page.locator(".wiki-hit-count", { hasText: text }).waitFor();
 const hits = (page) => page.locator(".wiki-hit-list > li");
 
@@ -58,34 +67,38 @@ test("an object, a folder and the root of a view each show their page without a 
   assert.deepEqual(page.asked.filter((r) => r.includes("picture.png")), []);
   assert.deepEqual([page.failed, page.errors], [[], []]);
   const folder = await open("wide", at(box, "g:2026-11-02"));
-  await folder.locator(".wiki-children a", { hasText: "Papaya target" }).waitFor();
+  await folder.getByText("The entries are in the tree.").waitFor();
+  await unfold(folder, "2026-11-02");
+  await entry(folder, "Papaya target").waitFor();
   assert.ok(!folder.asked.some((r) => r.includes("/index?node=g")));
-  const root = await open("wide", at(box), ".wiki-children");
-  await root.locator(".wiki-children a", { hasText: "2026-11-04" }).waitFor();
+  const root = await open("wide", at(box));
+  await root.getByText("The entries are in the tree.").waitFor();
+  assert.equal(await root.locator("wiki-viewer").getByRole("combobox", { name: "Aspect" }).inputValue(), box);
   assert.deepEqual([folder.failed, root.failed, root.errors], [[], [], []]);
 });
 
-test("the text of an object stands there while its children are still on their way", async () => {
+test("the text of an object stands there while its files are still on their way", async () => {
   const page = await open("wide", at(box, "g:2026-11-02"));
   let answer; const wait = new Promise((r) => { answer = r; });
-  await page.route((url) => url.pathname.endsWith("/children") && url.searchParams.get("node") === o("page"), async (route) => { await wait; await route.continue(); });
-  await page.locator(`.wiki-children a[href$="&n=${o("page")}"]`).click();
+  await page.route((url) => url.pathname.endsWith("/children") && url.searchParams.get("node") === o("page") && url.searchParams.get("limit") === "1000", async (route) => { await wait; await route.continue(); });
+  await unfold(page, "2026-11-02");
+  await choose(page, "Guide");
   await page.locator(".wiki-main article .wiki-body").waitFor();
-  await page.getByText("Loading contents …").waitFor();
+  await page.getByText("Loading files …").waitFor();
   assert.equal(await page.locator(".wiki-object").count(), 1);
-  assert.equal(await page.locator(".wiki-children, .wiki-text").count(), 0);
-  assert.equal(await page.evaluate(() => document.activeElement?.tagName), "H2");
+  assert.equal(await page.locator(".wiki-files, .wiki-text").count(), 0);
+  assert.ok(await inTree(page), "a choice in the tree leaves the focus there");
   // the reader goes on to the button below the body; nothing moves it or the focus from there
   const source = page.getByRole("button", { name: "Source" });
   await source.focus();
   const place = await source.boundingBox();
   answer();
   await page.locator(".wiki-text h1", { hasText: "Guide" }).waitFor();
-  await page.locator(".wiki-children").waitFor();
-  assert.equal(await page.getByText("Loading contents …").count(), 0);
+  await page.locator(".wiki-files").waitFor();
+  assert.equal(await page.getByText("Loading files …").count(), 0);
   assert.deepEqual(await source.boundingBox(), place);
   assert.ok(await source.evaluate((e) => e === document.activeElement));
-  assert.equal(page.asked.filter((r) => r.includes(`/children?node=${encodeURIComponent(o("page"))}&`)).length, 1);
+  assert.equal(listed(page, o("page")), 1);
   assert.deepEqual([page.failed, page.errors], [[], []]);
 });
 
@@ -116,7 +129,7 @@ test("links: by path with an address of their own, dead and unreadable alike, by
     // told by its type, not because something could not be had
     assert.equal(page.asked.filter((r) => r.endsWith("/v1/types")).length, 1);
     assert.deepEqual(page.failed, []);
-    await page.locator(".wiki-children button", { hasText: "plain" }).waitFor();
+    await page.locator(".wiki-files button", { hasText: "plain" }).waitFor();
     // not there and not readable, by id: the same page
     const said = [];
     for (const name of ["unreadable", "dead"]) {
@@ -145,7 +158,7 @@ test("a link by id opens in a new tab, at the lasting address of the object", as
 test("files are downloaded, never opened as a page; Markdown files of a node stand below its body", async () => {
   const page = await open("wide", at("_type", o("corpus")));
   const seen = page.url();
-  const [download] = await Promise.all([page.waitForEvent("download"), page.locator(".wiki-children button", { hasText: "drawing.svg" }).click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.locator(".wiki-files button", { hasText: "drawing.svg" }).click()]);
   assert.equal(download.suggestedFilename(), "drawing.svg");
   assert.equal(page.url(), seen);
   const two = await open("wide", at("_type", o("page")));
@@ -202,23 +215,81 @@ test("an earlier version shows its values and a band; without the right to earli
   assert.ok(!(await other.locator("wiki-viewer").textContent()).includes("First subject"));
 });
 
-test("steps, Back and a new tab lead to the same node; a lasting address opens the object", async () => {
+test("the tree leads: a node, a link, another view, Back; the page is never built anew", async () => {
   const page = await open("wide", at(box, "g:2026-11-02"));
-  await page.locator(".wiki-children a", { hasText: "Papaya target" }).click();
+  const viewer = page.locator("wiki-viewer"), views = viewer.getByRole("combobox", { name: "Aspect" });
+  await viewer.evaluate((e) => { e.mark = 1; });
+  const steps = () => page.evaluate(() => history.length), before = await steps();
+  assert.equal(await viewer.locator(".wiki-page").getByRole("combobox").count(), 0);
+  await unfold(page, "2026-11-02");
+  await choose(page, "Guide");
+  await heading(page, "Guide");
+  assert.ok(page.url().endsWith(`&a=${box}&n=${o("page")}`));
+  assert.ok(await inTree(page));
+  await viewer.locator(".wiki-said", { hasText: "Guide" }).waitFor({ state: "attached" });
+  // a link in the text moves the tree and takes the focus to the heading
+  await page.locator(".wiki-text").getByText("the target", { exact: true }).click();
   await heading(page, "Papaya target");
+  await page.waitForFunction(() => document.activeElement?.tagName === "H2");
+  await page.waitForFunction((e) => e.selected, await entry(page, "Papaya target").elementHandle());
+  assert.equal(await steps(), before + 2, "one entry in the history for each step");
   const shared = page.url();
+  await views.selectOption("_type");
+  await page.waitForFunction(() => /&a=_type$/.test(location.hash));
+  await page.getByText("The entries are in the tree.").waitFor();
+  assert.equal(await steps(), before + 3);
+  await page.goBack(); await heading(page, "Papaya target");
+  assert.equal(await views.inputValue(), box);
+  await page.goBack(); await heading(page, "Guide");
   await page.goBack(); await heading(page, "2026-11-02");
-  await page.goForward(); await heading(page, "Papaya target");
+  await page.goForward(); await heading(page, "Guide");
+  assert.equal(await viewer.evaluate((e) => e.mark), 1);
+  assert.equal(await page.locator("#module-errors").textContent().then((s) => s.trim()), "");
+  assert.deepEqual([page.failed, page.errors], [[], []]);
   await heading(await open("wide", shared), "Papaya target");
   await heading(await open("wide", at("_id", o("target"))), "Papaya target");
 });
 
-test("a folder with more than 1000 entries is listed whole, over several pages of the listing", async () => {
+test("without a view in the address the page opens the one last used, in the tree as well", async () => {
+  const first = await open("wide", at(box));
+  const view = (page) => page.locator("wiki-viewer").getByRole("combobox", { name: "Aspect" });
+  await view(first).selectOption("_type");
+  await first.waitForFunction(() => Object.entries(localStorage).some(([k, v]) => k.startsWith("i3cm.wiki.") && k.endsWith(".aspect") && v === "_type"));
+  const page = await open("wide", `${base}/#p=wiki/main`);
+  await page.waitForFunction(() => location.hash === "#p=wiki/main&a=_type");
+  assert.equal(await view(page).inputValue(), "_type");
+  // neither the page nor the tree added a step: Back leaves the page
+  assert.equal(await page.evaluate(() => history.length), await first.evaluate(() => history.length) - 1);
+  // a link says which view it means
+  assert.equal(await view(await open("wide", at(box))).inputValue(), box);
+  assert.deepEqual([page.failed, page.errors], [[], []]);
+});
+
+test("a file chosen in the tree is shown at its node and not downloaded", async () => {
+  const page = await open("wide", at(box, o("corpus")));
+  const loads = []; page.on("download", (d) => loads.push(d.suggestedFilename()));
+  await unfold(page, "Corpus");
+  await choose(page, "drawing.svg");
+  await page.locator(".wiki-files button[aria-current='true']", { hasText: "drawing.svg" }).waitFor();
+  assert.ok(page.url().endsWith("&f=drawing.svg"));
+  await heading(page, "Corpus");
+  const two = await open("wide", at(box, o("page")));
+  await unfold(two, "Guide");
+  await choose(two, "Second.md");
+  await two.locator("details.wiki-text[open] h1", { hasText: "Second file" }).waitFor();
+  const lost = await open("wide", at(box, o("page"), "&f=nothing.pdf"));
+  await lost.getByText("The file named in the address is not here.").waitFor();
+  await heading(lost, "Guide");
+  await page.waitForTimeout(300);
+  assert.deepEqual([loads, page.errors, two.errors, lost.errors], [[], [], [], []]);
+});
+
+test("the files of a node with more than 1000 entries are looked for over several pages of the listing", async () => {
   // the kernel takes some milliseconds for each entry
   const page = await open("wide", at(box, "g:2026-11-04"), "wiki-viewer h2", 60_000);
-  await page.locator(".wiki-children li").nth(1004).waitFor();
-  assert.equal(await page.locator(".wiki-children li").count(), 1006);
-  assert.equal(page.asked.filter((r) => r.includes("/children?node=g")).length, 2);
+  await page.getByText("The entries are in the tree.").waitFor();
+  assert.equal(listed(page, "g:2026-11-04"), 2);
+  assert.equal(await page.getByText("Shortened:").count(), 0);
 });
 
 test("the kernel lists the page with its icon and serves the file without a token", async () => {
@@ -228,50 +299,6 @@ test("the kernel lists the page with its icon and serves the file without a toke
   const r = await fetch(base + icon);
   assert.equal(r.status, 200);
   assert.match(await r.text(), /viewBox="0 0 24 24"/);
-});
-
-test("a long list has a search of its own: by the start of a word, by keyboard, only what the person may read", async () => {
-  for (const [who, found] of [["wide", 2], ["narrow", 1]]) {
-    const page = await open(who, at(box, "g:2026-11-04"), "wiki-viewer h2", 60_000);
-    const list = page.locator(".wiki-children"), own = list.getByRole("searchbox", { name: "Search the entries below" });
-    await own.focus();
-    const before = page.asked.length;
-    await page.keyboard.type("1004", { delay: 20 });
-    await list.getByRole("status").filter({ hasText: `${found} found` }).waitFor();
-    assert.equal(await list.locator(".wiki-found li").count(), found);
-    assert.ok(await own.evaluate((e) => e === document.activeElement));
-    assert.ok(page.asked.slice(before).every((r) => /\/children\?.*&q=\d+&prefix=true/.test(r)), page.asked.slice(before).join("\n"));
-    // the start of a word finds more than one page
-    await own.fill("ro");
-    await list.getByRole("button", { name: "Go on searching" }).press("Enter");
-    await list.locator(".wiki-found li").nth(199).waitFor();
-    const names = await list.locator(".wiki-found li a").evaluateAll((all) => all.map((a) => a.getAttribute("href")));
-    assert.equal(new Set(names).size, 200);
-    assert.equal(await page.evaluate(() => document.activeElement.getAttribute("href")), names[100]);
-    // back to the list without a request, then out of the field
-    await own.focus();
-    const asked = page.asked.length;
-    await page.keyboard.press("Escape");
-    assert.equal(await own.inputValue(), "");
-    assert.equal(await list.locator(".wiki-found").isVisible(), false);
-    await page.keyboard.press("Escape");
-    assert.ok(await own.evaluate((e) => e !== document.activeElement));
-    assert.equal(page.asked.length, asked);
-    assert.deepEqual([page.failed, page.errors], [[], []]);
-  }
-  // a built-in view: beyond the first 200 objects of a type
-  const types = await open("wide", at("_type", "g:sample:Mail"), "wiki-viewer h2", 60_000);
-  const all = types.locator(".wiki-children");
-  await all.locator("li").nth(1005).waitFor();
-  // the order is that of the ids: any row beyond the first 200, by its number
-  const far = await all.locator("li a").evaluateAll((e) => e.slice(200).map((a) => [a.textContent.match(/Row (\d{3,})$/)?.[1], a.getAttribute("href")]).find(([row]) => row));
-  assert.ok(far, "no row beyond the first 200");
-  await all.getByRole("searchbox").fill(far[0]);
-  await all.locator(`.wiki-found li a[href="${far[1]}"]`).waitFor();
-  // a short list has none
-  const short = await open("wide", at(box, "g:2026-11-02"));
-  await short.locator(".wiki-children a").first().waitFor();
-  assert.equal(await short.locator(".wiki-children").getByRole("searchbox").count(), 0);
 });
 
 test("search: from three characters, with name, type and marked passage; pages without doubles", async () => {
@@ -314,7 +341,7 @@ test("search: a word only in a type without a default view; nothing of what may 
   await heading(page, "Notebook");
   // the view shown has no such object: its lasting address, where its text can be opened
   assert.match(page.url(), /&a=_id&/);
-  await page.locator(".wiki-children button", { hasText: "plain" }).waitFor();
+  await page.locator(".wiki-files button", { hasText: "plain" }).waitFor();
   const other = await open("narrow", at(box, "", "&q=kiwano"), ".wiki-hits");
   await count(other, "25 hits");
   await field(other).fill("kiwano secret");
@@ -388,9 +415,11 @@ test("an object opens in the application by a link in the object view, Back retu
 
 test("below a frozen object: what it points to in its state then, with the way to the state of today", async () => {
   const page = await open("wide", at("_type", o("done")));
-  await page.locator(".wiki-children a", { hasText: "concerns" }).click();
+  await unfold(page, "Frozen task");
+  await choose(page, "concerns");
   await heading(page, "concerns");
-  await page.locator(".wiki-children a", { hasText: "Paper as frozen" }).click();
+  await unfold(page, "concerns");
+  await choose(page, "Paper as frozen");
   await heading(page, "Paper as frozen");
   assert.ok(page.url().endsWith(`&n=p:${ids.done}:${ids.moving}`));
   const band = page.locator(".wiki-band");
@@ -409,8 +438,9 @@ test("below a frozen object: what it points to in its state then, with the way t
   assert.deepEqual([page.failed, page.errors], [[], []]);
   // in a view of a module, below a folder: an attachment of a frozen mail
   const mail = await open("wide", at(box, o("held")));
-  await mail.locator(".wiki-children a", { hasText: "Attachments" }).click();
-  await mail.locator(".wiki-children a", { hasText: "enclosed.txt" }).click();
+  await unfold(mail, "Held mail");
+  await unfold(mail, "Attachments");
+  await choose(mail, "enclosed.txt");
   await heading(mail, "enclosed.txt");
   assert.match(await mail.locator(".wiki-band").textContent(), /As it was when .*Held mail. was frozen/);
   assert.match(await mail.locator(".wiki-object").textContent(), /enclosed\.txt.*sample:MailAttachment/s);
@@ -423,11 +453,12 @@ test("below a frozen object: a text stands in place of the link when the current
   /** The node, reached from the folder that lists it, with the answer about today held back until `answer`. */
   const visit = async () => {
     const page = await open("wide", at("_type", o("done")));
-    await page.locator(".wiki-children a", { hasText: "concerns" }).click();
-    await heading(page, "concerns");
+    await unfold(page, "Frozen task");
+    await unfold(page, "concerns");
+    await entry(page, "Paper as frozen").waitFor();
     let answer; const wait = new Promise((r) => { answer = r; });
     await page.route((url) => url.pathname === today, async (route) => { await wait; await route.fulfill({ status: 404, json: { error_id: "object.not_found", description: "object not found", params: {} } }); });
-    await page.locator(".wiki-children a", { hasText: "Paper as frozen" }).click();
+    await choose(page, "Paper as frozen");
     await heading(page, "Paper as frozen");
     return { page, answer, band: page.locator(".wiki-band"), link: page.getByRole("link", { name: "to the current state" }) };
   };
@@ -448,22 +479,21 @@ test("below a frozen object: a text stands in place of the link when the current
   assert.equal(await page.locator(".wiki-object-body a").count(), 0);
   // whoever stands elsewhere is not moved
   const other = await visit();
-  await other.page.waitForFunction(() => document.activeElement?.tagName === "H2");
   other.answer();
   await other.band.getByText(unavailable).waitFor();
-  assert.equal(await other.page.evaluate(() => document.activeElement?.tagName), "H2");
+  assert.ok(await inTree(other.page));
   // its own address says no more than that of any object that is not there
   const own = await open("wide", at("_id", o("gone")), "wiki-viewer");
   await own.getByText("Not found.").waitFor();
 });
 
 test("a folder opened by its address in a new tab is shown; what the frame says above it is reported", async (t) => {
-  const page = await open("wide", at("_type", `f:${ids.done}:concerns`), ".wiki-children");
+  const page = await open("wide", at("_type", `f:${ids.done}:concerns`));
   await heading(page, "concerns");
-  await page.locator(".wiki-children a", { hasText: "Paper as frozen" }).waitFor();
+  await page.getByText("The entries are in the tree.").waitFor();
   await page.waitForTimeout(500);
   assert.deepEqual(page.errors, []);
-  // the frame asks for the node of an address too, and a folder is none to it: no fault of the page
+  // what the frame reads and says for a folder of an address is no fault of the page
   t.diagnostic(`failed requests: ${page.failed.join(", ") || "none"}; error bar of the frame: ${(await page.locator("#module-errors").textContent()).trim() || "empty"}`);
 });
 
@@ -490,24 +520,22 @@ test("icons are masks in the colour of the text, light and dark, and never fetch
     assert.equal(css.back, css.text); assert.equal(css.hidden, "true"); assert.ok(css.width > 8);
     colours.add(css.text);
     assert.ok(page.icons.length > 0 && page.icons.every((kind) => kind === "image"), page.icons.join());
-    assert.equal(await page.locator("wiki-viewer").locator("svg, img, object, iframe, use").count(), 0);
+    assert.equal(await page.locator(".wiki-page").locator("svg, img, object, iframe, use").count(), 0);
   }
   assert.equal(colours.size, 2, "the frame has two schemes, and the icon follows");
 });
 
 test("keyboard and screen reader: the search and the object view without a mouse", async () => {
   const page = await open("wide", at(box, o("target")));
-  assert.equal(await page.evaluate(() => document.activeElement?.tagName), "H2");
   await field(page).focus();
   await page.keyboard.type("kiwano", { delay: 30 });
   await count(page, "26 hits");
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("type")), "search");
   const tree = await page.locator("wiki-viewer").ariaSnapshot();
-  assert.match(tree, /search "Search the wiki"/);
+  assert.match(tree, /search "Search everywhere"/);
   assert.match(tree, /status: 26 hits/);
-  // the breadcrumbs of the node the search was started at stand between the field and the hits
-  const crumbs = await page.locator(".wiki-crumbs a").count();
-  for (let i = 0; i <= crumbs; i++) await page.keyboard.press("Tab");
+  assert.match(tree, /combobox "Aspect"/);
+  await page.keyboard.press("Tab");
   assert.equal(await page.evaluate(() => document.activeElement?.closest(".wiki-hit-list li") === document.querySelector(".wiki-hit-list li") && !!document.activeElement.closest(".wiki-hit-list")), true);
   await page.keyboard.press("Enter");
   await heading(page, "Kiwano note");

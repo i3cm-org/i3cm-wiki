@@ -38,14 +38,14 @@ The kernel's documentation explains the concepts these pages build on:
 
 ## State
 
-These pages describe version 0.2: the page of version 0.1 with the search and the default views of
-the types.
+These pages describe version 0.3: the page of version 0.2 with a search among the children of a node
+and an icon.
 
 How to read the words below:
 
 - **Built** — in the code of this repository, today.
 - **With the frame of kernel 0.12** — built in the module and working with the frame that comes with
-  kernel 0.12; an older frame lacks the part, and the module falls back.
+  kernel 0.12 and later; an older frame lacks the part, and the module falls back.
 - **Planned in the frame / in the kernel** — a delivery of someone else that their own documentation
   names as planned and that does not exist yet.
 - **Wished of the frame / of the kernel** — something this module would use, asked for but not in
@@ -125,36 +125,36 @@ module carries until then are recorded in
   one ([decision 0006](decisions/0006-visible-through-an-empty-room.md),
   [tenant administration](tenant-admin/README.md#who-sees-the-page)).
 
-Not part of version 0.2: editing, static export, differences between versions, comments.
+Not part of version 0.3: editing, static export, differences between versions, comments.
 
 ## Requires
 
-- **Kernel.** The module is built and tested against kernel 0.12.8. It reads the routes listed under
+- **Kernel.** The module needs kernel 0.13.0 and is built and tested against the pre-release
+  0.13.0-alpha.3. A kernel from 0.12.2 on that is older refuses to install it, except 0.13.0-alpha.1, which counts as 0.13.0
+  but ends some lists of children early: do not use that one. It reads the routes listed under
   [what the module reads](architecture.md#what-the-module-reads), which the kernel's
   [REST API](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md) describes.
-  The page declaration in the manifest (`pages`) needs
-  kernel 0.12.1; for the page to be offered by profile in the browser, the module needs
-  kernel 0.12.7 or later.
+  For kernel 0.12.8 or later there is version 0.2.4 of the module.
 - **Browser frame.** Through
   [`@i3cm/ui`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser)
   the module
   needs the base class for components (`I3cmElement`), `el()` and the `api`, texts and language the
   frame hands to a component. Nothing else is required to run.
-- **Used when the frame has it** (the frame of kernel 0.12.8 has all of them): the Markdown renderer
+- **Used when the frame has it** (the frame of kernel 0.13.0-alpha.3 has all of them): the Markdown renderer
   `renderMarkdown`, the renderer for descriptions `renderDescription`, the version list
 [`base-version-history`](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#version-history)
   with its event `version-open`, and, for other
   modules, `pageHref`. With a frame that lacks the renderer, text is plain text; without the event,
   the version list works in its own form.
 
-Version 0.2 is built for kernel 0.12.8. Its logic and its component are tested without a browser, the
+Version 0.3 is built for kernel 0.13.0. Its logic and its component are tested without a browser, the
 component against the code of that kernel's frame; release notes are in the
 [changelog](../CHANGELOG.md).
 
 ## Open questions
 
 - **A node context for pages (delivered in the frame of kernel 0.12.7, not yet used by the
-  page).** The frame passes the node for a view of any module the reader can read. Version 0.2
+  page).** The frame passes the node for a view of any module the reader can read. Version 0.3
   still reads the address itself; using the context is planned for a later version. Wished beyond
   that: an event on changes instead of rebuilding the page. An earlier wish for a page flag
   in the kernel is withdrawn ([decision 0017](decisions/0017-no-page-flag-for-other-views.md)).

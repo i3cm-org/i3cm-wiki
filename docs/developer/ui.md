@@ -2,9 +2,9 @@
 
 This page describes what the wiki page shows and how it behaves: address, loading, object view,
 body, Markdown files, links, children, versions, safety, errors and keyboard use. It describes
-version 0.2 and marks as **planned** what waits for a
+version 0.3 and marks as **planned** what waits for a
 delivery of the frame or the kernel. "The frame of kernel 0.12" means the frame that comes with
-kernel 0.12, which exports its Markdown renderer to modules; an older frame does not. The frame (the
+kernel 0.12 or later, which exports its Markdown renderer to modules; an older frame does not. The frame (the
 browser interface of the kernel) and the rules for module pages are
 described in the kernel's
 [browser UI guide](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md). What the
@@ -71,7 +71,7 @@ itself until the frame delivers more is recorded in
 
 **With the frame of kernel 0.12** an address opened as a link or typed in stays as given, and every
 change of the hash builds the page anew. Since kernel 0.12.7 a page opened for a node gets the node
-as `context`; version 0.2 does not use it and reads the address itself, as described.
+as `context`; version 0.3 does not use it and reads the address itself, as described.
 
 **With an older frame** that rewrites the address before the module file is loaded, an address
 opened from outside (new tab, bookmark) can lose parameters. Within the page no parameter is lost.
@@ -79,7 +79,7 @@ opened from outside (new tab, bookmark) can lose parameters. Within the page no 
 **Delivered in the frame of kernel 0.12.7, not yet used by the page.** A node context for pages
 ([addressing a
 page](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/ui.md#code-of-a-module-in-the-browser)),
-for a view of any module the reader can read. Version 0.2 still reads the address itself.
+for a view of any module the reader can read. Version 0.3 still reads the address itself.
 
 **Wished of the frame.** That the frame sends a `context-change` event instead of rebuilding the page. The page already listens
 for that event, should the frame send it; reading the address ahead of the frame is then no longer

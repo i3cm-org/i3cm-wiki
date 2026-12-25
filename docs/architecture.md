@@ -44,14 +44,13 @@ flowchart LR
 **The page in the manifest.** `pages` declares the page `main` on the level `work` (the level of
 pages for everyday work) with `requires: { profiles: ["reader"] }`, following the kernel's
 [rules for pages](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/modules.md#pages). The
-declaration needs kernel 0.12.1. The page is declared
+icon of the page needs kernel 0.13.0. The page is declared
 without a flag for views of other modules
 ([decision 0017](decisions/0017-no-page-flag-for-other-views.md)).
 
 **Planned for the manifest:** the module's first colour in the colour scheme.
 
-**Why a room and a profile without data (proposed, see [open
-questions](README.md#open-questions)).**
+**Why a room and a profile without data.**
 The profile `wiki:reader` decides who is listed the page; the room `wiki` stays empty and exists
 only so that the profile has something to grant, because the kernel does not count a profile that
 grants nothing. The kernel's list of pages (`GET /v1/ui/pages`,
@@ -105,7 +104,7 @@ own files.
 - `I3cmElement` and `el()` for the component and its DOM; the `api`, the texts (`t`) and the
   language the frame hands to the component.
 
-**Used when the frame has it** (the frame of kernel 0.12.8 has all; an older frame may not):
+**Used when the frame has it** (the frame of kernel 0.13.0-alpha.3 has all; an older frame may not):
 
 - `renderMarkdown(md, { wiki: true, t })`: rendering with the frame's sanitizer and wiki links,
   which hands node targets back to the page as `#link:` addresses. The page looks for the export

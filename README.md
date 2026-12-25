@@ -1,6 +1,6 @@
 # i3cm-wiki
 
-This repository is the wiki viewer 0.2 for i3cm, for kernel 0.12.8 or later.
+This repository is the wiki viewer 0.3 for i3cm, for kernel 0.13.0 (from the pre-release 0.13.0-alpha.3 on). For kernel 0.12.8 or later use version 0.2.4.
 
 **i3cm brings agentic work to systems of record.** AI agents are fast, flexible and productive. Business software has to be traceable, true to its data and reliable. i3cm joins the two. Every change is a transaction and creates a new version, nothing is overwritten, and every state can be traced and restored. That makes it safe to let agents work directly on the data a business depends on. The same base scales from one person's knowledge store to replacing an ERP.
 
@@ -29,8 +29,8 @@ links that lead on to the next object. Pages are read-only.
 The module brings no types and no storage of its own. It reads the same Markdown view with front
 matter that the file system shows, through the public API and with the reader's own rights.
 
-**State.** This is version 0.2: the viewer with a search and with the default views of the types. With
-the browser frame of kernel 0.12, which exports its Markdown renderer to modules, text is rendered and
+**State.** This is version 0.3: the viewer with a search over everything, a search in long lists and the
+default views of the types. With the browser frame of kernel 0.12 or later, which exports its Markdown renderer to modules, text is rendered and
 links can be followed; with an older frame the same module shows text as plain text. For parts the
 frame does not offer to this page, the module carries small fallbacks of its own. What is built and
 what is planned is listed in [docs/README.md](docs/README.md#state); release notes are in

@@ -4,7 +4,9 @@ Release notes of the `wiki` module, newest first.
 
 ## Unreleased
 
-For kernel 0.13.0 or later.
+For kernel 0.13.0, from the pre-release 0.13.0-alpha.3 on. Upgrade the kernel first: an older one refuses
+to install this version. For kernel 0.12.8 or later stay with 0.2.4. Do not use it with 0.13.0-alpha.1, which
+accepts it but ends some lists of children early.
 
 **New**
 

@@ -20,9 +20,8 @@ declares its page with the profile it requires, and the kernel lists the page on
 hold `wiki:reader`, directly or through a profile that includes it, in any room
 ([pages of the user
 interface](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#pages-of-the-user-interface)).
-Since kernel 0.12.7 the frame takes its pages from that list and offers the page "Wiki" as a button
-in its header only to the people listed. With an older kernel 0.12 the frame offers the page to
-every person of the tenant, whatever profile they hold.
+The frame takes its pages from that list and offers the page "Wiki" as a button
+in its header only to the people listed.
 
 This does not open any data: the page reads with the person's own session, and the server checks
 every request (see [What people see](#what-people-see)). A person without rights on any view sees
@@ -35,8 +34,7 @@ the page with nothing in it.
 Assign `wiki:reader` to that group once, and add new people to the group when you create their
 accounts. People outside the group are not offered the page.
 
-Guardians and tenant administrators are offered the page also without `wiki:reader` (since kernel
-0.12.7). Drones and agents a person invited need the profile like everyone else.
+Guardians and tenant administrators are offered the page also without `wiki:reader`. Drones and agents a person invited need the profile like everyone else.
 
 The profile is visibility, not a right: it decides who is offered the page and opens no data.
 

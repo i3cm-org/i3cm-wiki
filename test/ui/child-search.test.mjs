@@ -56,6 +56,8 @@ test("which lists have the field", { skip }, () => {
   assert.equal(mod.hasSearch(objects(20)), true);
   assert.equal(mod.hasSearch(objects(1), true), true);
   assert.equal(mod.hasSearch(groups, true), false);
+  assert.equal(mod.hasSearch([], true), true);
+  assert.equal(mod.hasSearch([]), false);
   assert.equal(mod.hasSearch([...groups, node(1)]), true);
   assert.equal(mod.hasSearch(groups.map((g) => ({ ...g, id: "1", file: true }))), false, "files carry an id too");
 });

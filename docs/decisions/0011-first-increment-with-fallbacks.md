@@ -61,7 +61,7 @@ The frame of kernel 0.12 exports `renderMarkdown`, `splitFrontMatter`, `pageHref
 | version list in its own form (point 8) | **replaced at run time**: the list only reports the choice, and the page steps to the version |
 | no helper for other modules that link here | **replaced**: `pageHref` of the frame |
 | own parser for the view file (point 4) | **stays**: `splitFrontMatter` only splits off the block; the page needs each line parsed and the lines that do not parse |
-| own paging of children (point 5) | **stays**, no longer as a fallback: `fetchAll` pages by position, children are paged by key |
+| own paging of children (point 5) | **stays**, no longer as a fallback: `fetchAll` pages by position, children by the marker `I3cm-Next` of the kernel (0.13.0) |
 | own address (point 3) | **stays** in 0.1; the frame passes a node context since kernel 0.12.7, and the page is to use it in a later version ([0017](0017-no-page-flag-for-other-views.md)) |
 | own object view (point 6), own error bar (point 7) | **stay** until the frame offers them to modules |
 

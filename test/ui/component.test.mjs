@@ -73,7 +73,8 @@ test("children: the marker of the kernel alone tells whether there is more, and 
       "GET /v1/aspects/docs/entry?node=": { body: { node: "", file: false, displayName: "Docs", name: "docs" } },
       "GET /v1/aspects/docs/path?node=": { body: [] }, ...pages });
     return { names: walk(v).filter((e) => e.localName === "a").map(text).filter((x) => x.startsWith("Entry")),
-      asked: api.calls.filter((c) => c.path.includes("/children")).length, short: /wiki-truncated/.test(text(v)) };
+      asked: api.calls.filter((c) => c.path.includes("/children")).length, short: /wiki-truncated/.test(text(v)),
+      ...(/wiki-empty/.test(text(v)) && { empty: true }), ...(/wiki-find/.test(text(v)) && { field: true }) };
   };
   const next = (m) => ({ headers: { "i3cm-next": m } });
   // a short page, an empty one, and a marker of a file: nothing of it is the end
@@ -83,8 +84,11 @@ test("children: the marker of the kernel alone tells whether there is more, and 
   const full = await at({ [K]: { body: Array.from({ length: 1000 }, (_, i) => kid(i)) } });
   assert.deepEqual([full.names.length, full.asked, full.short], [1000, 1, false]);
   // a marker that comes back, and a page that repeats itself
-  assert.deepEqual(await at({ [K]: { body: [kid(1)], ...next("m") }, [`${K}&after=m`]: { body: [], ...next("m") } }), { names: ["Entry 1"], asked: 2, short: true });
-  assert.deepEqual(await at({ [K]: { body: [kid(1)], ...next("m") }, [`${K}&after=m`]: { body: [kid(1)], ...next("n") } }), { names: ["Entry 1"], asked: 2, short: true });
+  assert.deepEqual(await at({ [K]: { body: [kid(1)], ...next("m") }, [`${K}&after=m`]: { body: [], ...next("m") } }), { names: ["Entry 1"], asked: 2, short: true, field: true });
+  assert.deepEqual(await at({ [K]: { body: [kid(1)], ...next("m") }, [`${K}&after=m`]: { body: [kid(1)], ...next("n") } }), { names: ["Entry 1"], asked: 2, short: true, field: true });
+  // nothing that may be read before the page stops: shortened, not empty, and the search goes on
+  assert.deepEqual(await at({ [K]: { body: [], ...next("m") }, [`${K}&after=m`]: { body: [], ...next("m") } }), { names: [], asked: 2, short: true, field: true });
+  assert.deepEqual(await at({ [K]: { body: [] } }), { names: [], asked: 1, short: false, empty: true });
   // never more than five requests
   let n = 0;
   const on = () => ({ body: [kid(++n)], ...next(`m${n}`) });

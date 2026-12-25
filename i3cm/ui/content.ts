@@ -78,8 +78,6 @@ export function entryLine(e: { icon: string | null; type: string; name: string }
 
 export class Content {
   #page: Viewer;
-  /** The node last handed over. */
-  #at!: Given;
   /** Object views built so far, for ids of their own. */
   #made = 0;
   /** Type descriptions as the signed-in account sees them. */
@@ -102,7 +100,6 @@ export class Content {
 
   /** Builds what the page shows of a node; null when another one was asked for meanwhile. */
   async show(at: Given): Promise<Made | null> {
-    this.#at = at;
     const t = this.#t, { address: ad, entry: node, kids } = at;
     const out: Node[] = [];
     const heading = el("h2", { tabindex: "-1" }, node.displayName || node.name || ad.a);
@@ -140,12 +137,12 @@ export class Content {
     }
     // below a frozen object: the node in its state then, of which the kernel tells nothing of today
     const pinned = node.pinned === true;
-    if (pinned) out.push(this.#pinnedBand(at, node));
-    if (front) out.push(await this.#objectView(front, node, ad.v == null && !pinned));
+    if (pinned) out.push(this.#pinnedBand(at));
+    if (front) out.push(await this.#objectView(at, front, ad.v == null && !pinned));
     if (!at.shown()) return null;
-    const article = view ? this.#body(view.body, view.source) : null;
+    const article = view ? this.#body(at, view.body, view.source) : null;
     if (article) out.push(article);
-    const texts = this.#texts(kids);
+    const texts = this.#texts(at);
     if (texts) out.push(texts);
     return { heading, parts: out, page: !!view, links: () => {
       const body = article?.querySelector(".wiki-body");
@@ -160,8 +157,8 @@ export class Content {
       ` — ${t("wiki-version-links-current")} — `, this.link(t("wiki-version-current"), { ...ad, v: null }));
   }
 
-  #pinnedBand(at: Given, node: NodeOut) {
-    const t = this.#t, by = at.path.find((c) => !!c.id && c.id === node.via);
+  #pinnedBand(at: Given) {
+    const t = this.#t, node = at.entry, by = at.path.find((c) => !!c.id && c.id === node.via);
     const name = by?.displayName || by?.name;
     // the way to today stands outside the status: when it changes, the band is not announced again
     return el("div", { class: "wiki-band" },
@@ -188,8 +185,8 @@ export class Content {
   }
 
   // ---- object view ------------------------------------------------------------------------------
-  async #objectView(front: FrontMatter, node: NodeOut, current: boolean) {
-    const t = this.#t;
+  async #objectView(at: Given, front: FrontMatter, current: boolean) {
+    const t = this.#t, node = at.entry;
     const types = get(front, "_type");
     const list = Array.isArray(types) ? types.filter((x): x is string => typeof x === "string") : [];
     const room = get(front, "_room"), oid = get(front, "_id");
@@ -228,7 +225,7 @@ export class Content {
     // the list of versions belongs to the object of today
     const versionList = el("div", { class: "wiki-versions" });
     const versions = m.id && m.version != null && !node.pinned
-      ? el("button", { type: "button", class: "wiki-versions-button", onclick: () => this.#versions(m.id!, versionList) }, t("wiki-versions")) : null;
+      ? el("button", { type: "button", class: "wiki-versions-button", onclick: () => this.#versions(at, m.id!, versionList) }, t("wiki-versions")) : null;
     return el("section", { class: "wiki-object", "aria-label": t("wiki-object-view") },
       el("div", { class: "wiki-object-head" }, toggle, versions), versionList, body);
   }
@@ -294,13 +291,13 @@ export class Content {
   }
 
   /** The versions of the object, from the frame's version list; a chosen version sets `v`. */
-  #versions(id: string, host: HTMLElement) {
+  #versions(at: Given, id: string, host: HTMLElement) {
     if (!customElements.get("base-version-history")) return;
     host.querySelector("base-version-history")?.remove();
     const h = document.createElement("base-version-history") as HTMLElement & Record<string, unknown>;
     h.addEventListener("version-open", (ev: Event) => {
       const v = Number((ev as CustomEvent).detail?.version);
-      if (Number.isInteger(v) && v > 0) this.#page.go({ ...this.#at.address, v });
+      if (Number.isInteger(v) && v > 0) this.#page.go({ ...at.address, v });
     });
     Object.assign(h, { api: this.#page.api, t: this.#t, lang: this.#page.lang, selectOnly: true });
     host.append(h);
@@ -309,7 +306,7 @@ export class Content {
 
   // ---- body and links -----------------------------------------------------------------------------
   /** Markdown as the page shows it, with its links taken over by the viewer. */
-  #markdown(md: string) {
+  #markdown(at: Given, md: string) {
     const t = this.#t;
     const content = el("div", { class: "md wiki-body" });
     let rendered: Node | null = null;
@@ -331,14 +328,14 @@ export class Content {
       // a resolved link opened in a new tab or copied keeps its own address
       if (a.hasAttribute("data-link") && (m.ctrlKey || m.metaKey || m.shiftKey || m.button !== 0)) return;
       ev.preventDefault();
-      this.#follow(a);
+      this.#follow(at, a);
     });
     return content;
   }
 
-  #body(md: string, source: string) {
+  #body(at: Given, md: string, source: string) {
     const t = this.#t;
-    const content = this.#markdown(md);
+    const content = this.#markdown(at, md);
     const src = el("pre", { class: "wiki-source", hidden: true }, source);
     const btn = el("button", { type: "button", "aria-expanded": "false", onclick: () => {
       src.hidden = !src.hidden; btn.setAttribute("aria-expanded", String(!src.hidden));
@@ -352,14 +349,14 @@ export class Content {
   }
 
   /** Resolves a path link; null when it leads nowhere. Kept per link while the node is shown. */
-  #resolve(a: Element): Promise<NodeOut | null> {
+  #resolve(at: Given, a: Element): Promise<NodeOut | null> {
     let p = this.#resolved.get(a);
     if (!p) {
       const c = classify(this.#target(a));
       if (c.kind !== "path") return Promise.resolve(null);
       // a link in a Markdown file of the node starts at the node that holds the file
       const inFile = !!(a as Element).closest?.(".wiki-text");
-      const { address, entry, path } = this.#at;
+      const { address, entry, path } = at;
       const parent = path.length > 1 ? path[path.length - 2].node : "";
       const start = c.from === "root" ? "" : inFile ? address.n : parent;
       const self = !inFile && address.n ? { node: address.n, name: pathOf(entry) ?? "" } : undefined;
@@ -374,16 +371,16 @@ export class Content {
   #resolveAhead(at: Given, scope: Element) {
     const links = [...scope.querySelectorAll("a[href^='#link:']")]
       .filter((a) => classify(this.#target(a)).kind === "path").slice(0, AHEAD);
-    for (const a of links) this.#resolve(a).then((hit) => { if (at.shown()) this.#mark(a, hit); });
+    for (const a of links) this.#resolve(at, a).then((hit) => { if (at.shown()) this.#mark(at, a, hit); });
   }
 
-  #mark(a: Element, hit: NodeOut | null) {
+  #mark(at: Given, a: Element, hit: NodeOut | null) {
     const t = this.#t;
     if (hit) {
       // the address of the target, for a new tab, the middle button and copying
       if (!hit.file) {
         a.setAttribute("data-link", (a.getAttribute("href") ?? "").slice("#link:".length));
-        a.setAttribute("href", formatAddress(this.#page.key, { a: this.#at.address.a, n: hit.node, v: null, q: "" }));
+        a.setAttribute("href", formatAddress(this.#page.key, { a: at.address.a, n: hit.node, v: null, q: "" }));
       }
       return;
     }
@@ -400,10 +397,10 @@ export class Content {
     if (!a.querySelector(".wiki-dead-note")) a.append(el("span", { class: "wiki-dead-note" }, ` (${t("wiki-not-found-short")})`));
   }
 
-  async #follow(a: Element) {
-    const at = this.#at, ad = at.address;
+  async #follow(at: Given, a: Element) {
+    const ad = at.address;
     const c = classify(this.#target(a));
-    if (c.kind === "dead") return this.#mark(a, null);
+    if (c.kind === "dead") return this.#mark(at, a, null);
     if (c.kind === "id") {
       try {
         const { chains, kinds } = await this.#page.locate(ad.a, [c.id]);
@@ -414,14 +411,14 @@ export class Content {
       if (!at.shown()) return;
       return this.#page.go({ a: "_id", n: `o:${c.id}`, v: null, q: "" });
     }
-    const hit = await this.#resolve(a);
+    const hit = await this.#resolve(at, a);
     if (!at.shown()) return;
     if (!hit) {
-      this.#mark(a, null);
+      this.#mark(at, a, null);
       if (!c.bare) this.#page.message({ key: "wiki-target-not-found", where: "bar", retry: false });
       return;
     }
-    if (hit.file) return this.download(hit);
+    if (hit.file) return this.download(ad.a, hit);
     this.#page.go({ a: ad.a, n: hit.node, v: null, q: "" });
   }
 
@@ -429,18 +426,18 @@ export class Content {
    * Markdown files of the node, rendered below its body: the first open, any further ones folded
    * and fetched when opened. They are fetched like every other file, only as text.
    */
-  #texts(kids: NodeOut[]) {
-    const md = kids.filter((k) => k.file && /\.md$/i.test(pathOf(k) ?? ""));
+  #texts(at: Given) {
+    const md = at.kids.filter((k) => k.file && /\.md$/i.test(pathOf(k) ?? ""));
     if (!md.length) return null;
-    const at = this.#at;
+    const aspect = at.address.a;
     const fill = (host: HTMLElement, k: NodeOut) => {
       host.replaceChildren(el("p", { class: "wiki-muted", role: "status" }, this.#t("wiki-loading")));
-      if ((k.size ?? 0) > TEXT_LIMIT) { host.replaceChildren(this.#tooLarge(k)); return; }
-      this.#fileText(k).then(
+      if ((k.size ?? 0) > TEXT_LIMIT) { host.replaceChildren(this.#tooLarge(aspect, k)); return; }
+      reads.file(this.#page.api, aspect, k.node, pathOf(k) ?? "").then((r) => r.text()).then(
         (text) => {
           if (!at.shown()) return;
-          if (new Blob([text]).size > TEXT_LIMIT) return host.replaceChildren(this.#tooLarge(k));
-          const shown = this.#markdown(text);
+          if (new Blob([text]).size > TEXT_LIMIT) return host.replaceChildren(this.#tooLarge(aspect, k));
+          const shown = this.#markdown(at, text);
           host.replaceChildren(shown); this.#resolveAhead(at, shown);
         },
         () => { if (at.shown()) host.replaceChildren(this.#notLoadedText(host, k, fill)); });
@@ -456,28 +453,23 @@ export class Content {
     });
     return el("div", { class: "wiki-texts" }, parts);
   }
-  #tooLarge(k: NodeOut) {
+  #tooLarge(aspect: string, k: NodeOut) {
     const t = this.#t;
     return el("p", { class: "wiki-muted" }, t("wiki-too-large"), " ",
-      el("button", { type: "button", onclick: () => this.download(k) }, t("wiki-download")));
+      el("button", { type: "button", onclick: () => this.download(aspect, k) }, t("wiki-download")));
   }
   #notLoadedText(host: HTMLElement, k: NodeOut, fill: (h: HTMLElement, k: NodeOut) => void) {
     const t = this.#t;
     return el("span", { class: "wiki-muted" }, t("wiki-part-failed"), " ",
       el("button", { type: "button", onclick: () => fill(host, k) }, t("wiki-reload")));
   }
-  async #fileText(k: NodeOut): Promise<string> {
-    const r = await reads.file(this.#page.api, this.#at.address.a, k.node, pathOf(k) ?? "");
-    return r.text();
-  }
 
   // ---- files ---------------------------------------------------------------------------------
   /** A file is fetched by script and offered as a download, never opened as a page. */
-  async download(node: NodeOut) {
-    const ad = this.#at.address;
+  async download(aspect: string, node: NodeOut) {
     try {
       // a file is listed with the node that holds it and its own name
-      const r = await reads.file(this.#page.api, ad.a, node.node, pathOf(node) ?? "");
+      const r = await reads.file(this.#page.api, aspect, node.node, pathOf(node) ?? "");
       // never shown by the browser itself: the bytes as a download only
       const url = URL.createObjectURL(new Blob([await r.blob()], { type: "application/octet-stream" }));
       const link = el("a", { href: url, download: pathOf(node) || "file" });

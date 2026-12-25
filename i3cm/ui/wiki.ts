@@ -392,7 +392,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     const shown = (k: NodeOut) => pathOf(k) !== "_index" || !!n;
     const item = (k: NodeOut) => el("li", {},
       k.file
-        ? el("button", { type: "button", onclick: () => this.#content.download(k) }, k.displayName || k.name || "")
+        ? el("button", { type: "button", onclick: () => this.#content.download(a, k) }, k.displayName || k.name || "")
         : this.#content.link(k.displayName || k.name || "", { a, n: k.node, v: null, q: "" }),
       k.type ? el("span", { class: "wiki-muted" }, ` (${k.type})`) : null);
     const entries = kids.filter(shown);

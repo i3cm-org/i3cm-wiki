@@ -2,6 +2,15 @@
 
 Release notes of the `wiki` module, newest first.
 
+## Unreleased
+
+For kernel 0.13.0, from the pre-release 0.13.0-alpha.3 on, like 0.3.1.
+
+**Changed**
+
+- A link to an object by its id (`/_id/<uuid>`) has the object's lasting address from the start, so a new tab,
+  the middle mouse button and "copy address" work. A plain click still looks in the view shown first.
+
 ## 0.3.1 (2026-12-25)
 
 For kernel 0.13.0, from the pre-release 0.13.0-alpha.3 on, like 0.3.0.

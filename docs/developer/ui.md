@@ -383,8 +383,10 @@ the fallback applies
   at most the first 50 of each Markdown file when it has been loaded. They are resolved segment by
   segment through the children, each folder requested once while the node is shown. The others are
   resolved when they are followed and look
-  neutral until then. Links to `/_id/<uuid>` are resolved when followed
+  neutral until then
   ([decision 0008](../decisions/0008-bounded-link-resolution.md)).
+- A link to `/_id/<uuid>` has the object's [lasting address](#stable-addresses-for-links) as `href` from the
+  start, without a request. A plain click looks for the object in the view shown first.
 - A resolved node link gets the address of its target as `href`, so "open in a new tab", the middle
   mouse button and "copy address" reach the node. A plain click is a step within the page.
 - **A link that leads nowhere is no link any more**

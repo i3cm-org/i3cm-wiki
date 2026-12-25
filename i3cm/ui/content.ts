@@ -319,13 +319,18 @@ export class Content {
         const alt = img.getAttribute("alt") || decodeSafe((img.getAttribute("src") ?? "").split(/[?#]/)[0].split("/").pop() ?? "");
         img.replaceWith(alt);
       }
+      // an object has a lasting address, known without a request
+      for (const a of (rendered as DocumentFragment).querySelectorAll("a[href^='#link:']")) {
+        const c = classify(this.#target(a));
+        if (c.kind === "id") this.#lead(a, objectAddress(this.#page.key, c.id));
+      }
       content.append(rendered);
     } else content.append(el("pre", { class: "wiki-source" }, md));
     content.addEventListener("click", (ev) => {
       const a = (ev.target as Element).closest?.("a[href^='#link:'], a[data-link][href]");
       if (!a) return;
       const m = ev as MouseEvent;
-      // a resolved link opened in a new tab or copied keeps its own address
+      // a link with an address of its own, opened in a new tab, is the browser's
       if (a.hasAttribute("data-link") && (m.ctrlKey || m.metaKey || m.shiftKey || m.button !== 0)) return;
       ev.preventDefault();
       this.#follow(at, a);
@@ -374,14 +379,16 @@ export class Content {
     for (const a of links) this.#resolve(at, a).then((hit) => { if (at.shown()) this.#mark(at, a, hit); });
   }
 
+  /** Gives a link the address of its target, for a new tab, the middle button and copying. */
+  #lead(a: Element, href: string) {
+    a.setAttribute("data-link", (a.getAttribute("href") ?? "").slice("#link:".length));
+    a.setAttribute("href", href);
+  }
+
   #mark(at: Given, a: Element, hit: NodeOut | null) {
     const t = this.#t;
     if (hit) {
-      // the address of the target, for a new tab, the middle button and copying
-      if (!hit.file) {
-        a.setAttribute("data-link", (a.getAttribute("href") ?? "").slice("#link:".length));
-        a.setAttribute("href", formatAddress(this.#page.key, { a: at.address.a, n: hit.node, v: null, q: "" }));
-      }
+      if (!hit.file) this.#lead(a, formatAddress(this.#page.key, { a: at.address.a, n: hit.node, v: null, q: "" }));
       return;
     }
     const c = classify(this.#target(a));

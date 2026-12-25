@@ -106,6 +106,18 @@ test("links: by path with an address of their own, dead and unreadable alike, by
   }
 });
 
+test("a link by id opens in a new tab, at the lasting address of the object", async () => {
+  const page = await open("wide", at(box, o("page")), ".wiki-text h1");
+  const seen = page.url(), link = page.locator(".wiki-text").getByText("the target", { exact: true });
+  assert.equal(await link.getAttribute("href"), `#p=wiki/main&a=_id&n=${o("target")}`);
+  const [tab] = await Promise.all([page.context().waitForEvent("page"), link.click({ modifiers: ["ControlOrMeta"] })]);
+  await heading(tab, "Papaya target");
+  assert.ok(tab.url().endsWith(`&a=_id&n=${o("target")}`));
+  assert.equal(page.url(), seen);
+  assert.ok(!page.asked.some((r) => r.endsWith("/locate")), "without looking for it");
+  assert.deepEqual([page.failed, page.errors], [[], []]);
+});
+
 test("files are downloaded, never opened as a page; Markdown files of a node stand below its body", async () => {
   const page = await open("wide", at("_type", o("corpus")));
   const seen = page.url();

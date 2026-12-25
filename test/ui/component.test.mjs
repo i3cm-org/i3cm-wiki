@@ -16,6 +16,13 @@ if (ui) {
   P.focus ??= function () {};
   P.removeAttribute ??= function (k) { this.attributes.delete(k); };
   P.hasAttribute ??= function (k) { return this.attributes.has(k); };
+  const plain = P.querySelectorAll;
+  P.querySelectorAll = function (sel) {
+    if (sel === "a[href^='#link:']") return walk(this).filter((e) => e.localName === "a" && e.getAttribute("href")?.startsWith("#link:"));
+    return sel.startsWith(".") ? byClass(this, sel.slice(1)) : plain.call(this, sel);
+  };
+  P.closest ??= function (sel) { for (let e = this; e; e = e.parentNode) if (byClass({ children: [e] }, sel.slice(1))[0] === e) return e; return null; };
+  Object.defineProperty(P, "classList", { get() { return { add: (c) => this.setAttribute("class", `${this.getAttribute("class") ?? ""} ${c}`.trim()) }; } });
   globalThis.location = { hash: "" };
   globalThis.history = { pushState: (_s, _t, h) => { location.hash = h; }, replaceState: (_s, _t, h) => { location.hash = h; } };
   globalThis.window = { heard: {}, addEventListener(t, f) { (this.heard[t] ??= []).push(f); }, removeEventListener(t, f) { this.heard[t] = this.heard[t].filter((x) => x !== f); } };
@@ -994,4 +1001,31 @@ test("a node that finishes loading after the page was removed is not put into it
   v.isConnected = false;
   await index.give();
   assert.equal(text(main), "wiki-loading");
+});
+
+/** The page at the node o:1 with links in its body, in a frame whose renderer makes them; `link` finds one by its target. */
+async function linked(targets, routes = {}, hash = undefined) {
+  if (!customElements.get("wiki-link-frame")) customElements.define("wiki-link-frame", (await import("../../i3cm/ui/wiki.ts?link-frame")).WikiViewer);
+  const p = await page({ "GET /v1/aspects/docs/index?node=o%3A1&name=Plan": { body: targets.map((x) => `[[${x}]]`).join(" ") }, ...routes }, hash, "wiki-link-frame");
+  const link = (to) => walk(byClass(p.v, "wiki-body")[0]).find((e) => e.localName === "a" && text(e).startsWith(to));
+  const click = async (to, ev = {}) => { const x = fire(byClass(p.v, "wiki-body")[0], "click", { target: { closest: () => link(to) }, ...ev }); await rest(); return x; };
+  return { ...p, link, click };
+}
+
+test("a link to an object has the lasting address at once; a plain click looks in the view shown first", { skip }, async () => {
+  const id = `/_id/${ID(1).replace(/^0/, "A")}`, lasting = `#p=wiki&a=_id&n=o:${ID(1).replace(/^0/, "a")}`;
+  const files = { "GET /v1/aspects/docs/children?node=o%3A1&limit=1000": { body: [{ node: "o:1", id: "1", file: true, name: "a.md" }] }, "GET /v1/aspects/docs/file?node=o%3A1&name=a.md": { body: `[[${id}]]` } };
+  const at = async (place) => linked([id, "/_id/none"], { ...files, "POST /v1/aspects/docs/locate": { body: { [ID(1).replace(/^0/, "a")]: place } } });
+  const { v, api, log, link, click } = await at([{ node: "g:1" }, { node: "o:here" }]);
+  assert.equal(link(id).getAttribute("href"), lasting);
+  assert.equal(walk(byClass(v, "wiki-text")[0]).find((e) => e.localName === "a").getAttribute("href"), lasting, "in a Markdown file too");
+  assert.equal(link("/_id/none").getAttribute("href"), "#link:%2F_id%2Fnone", "no id, no address");
+  assert.ok(!api.calls.some((c) => c.path.endsWith("/locate")), "without a request");
+  for (const ev of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { button: 1 }]) assert.equal((await click(id, ev)).prevented, false);
+  assert.deepEqual(log, []);
+  assert.equal((await click(id)).prevented, true);
+  assert.deepEqual(log, [["push", "#p=wiki&a=docs&n=o:here"]]);
+  const other = await at(null);
+  await other.click(id);
+  assert.deepEqual(other.log, [["push", lasting]]);
 });

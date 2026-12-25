@@ -812,7 +812,7 @@ test("a node of the address goes to the kernel as it is", { skip }, async () => 
 
 test("a node that finishes loading leaves the focus in the search field", { skip }, async () => {
   let give; const wait = new Promise((r) => { give = r; });
-  const { v } = await page({ "GET /v1/aspects/docs/children?node=o%3A1&limit=1000": async () => { await wait; return { body: [] }; } });
+  const { v } = await page({ "GET /v1/aspects/docs/index?node=o%3A1&name=Plan": async () => { await wait; return { body: "The plan." }; } });
   const P = HTMLElement.prototype, focus = P.focus;
   const seen = []; P.focus = function () { seen.push(this.localName); };
   document.activeElement = field(v);
@@ -1075,4 +1075,108 @@ test("a folder that fails does not make a link dead, one that may not be read do
   answer = { body: [{ node: "o:7", id: "7", name: "x" }] };
   await click("x");
   assert.deepEqual(log, [["push", "#p=wiki&a=docs&n=o:7"]]);
+});
+
+const LISTED = "GET /v1/aspects/docs/children?node=o%3A1&limit=1000";
+/** What takes the focus while `run` runs. */
+const focused = async (run) => {
+  const P = HTMLElement.prototype, focus = P.focus, seen = [];
+  P.focus = function () { seen.push(this); };
+  try { await run(seen); } finally { P.focus = focus; delete document.activeElement; }
+};
+
+test("the text of an object stands before its children are there; they follow below it and move nothing", { skip }, async () => {
+  await focused(async (seen) => {
+    const kids = held({ body: [{ node: "o:8", id: "8", name: "y", displayName: "Child y" }, { node: "o:1", id: "1", file: true, name: "a.md" }, { node: "o:1", id: "1", file: true, name: "c.pdf" }] });
+    const { v, api, main, link } = await linked(["Plan/y", "Plan/no/such"], { "GET /v1/aspects/docs/index?node=o%3A1&name=Plan": { body: `${FRONT} [[Plan/y]] [[Plan/no/such]]` }, [LISTED]: kids.route, "GET /v1/aspects/docs/file?node=o%3A1&name=a.md": { body: "[[y]]" } });
+    const before = [...main.children];
+    assert.deepEqual(before.slice(0, 3).map((e) => e.localName), ["h2", "section", "article"]);
+    assert.equal(text(before.at(-1)), "wiki-children-loading"); assert.equal(byRole(main, "status"), before.at(-1).children[0]);
+    assert.deepEqual([byClass(v, "wiki-children").length, byClass(v, "wiki-texts").length, seen], [0, 0, [before[0]]]);
+    assert.equal(link("Plan/y").getAttribute("href"), "#link:Plan%2Fy");
+    await kids.give();
+    assert.deepEqual(main.children, before, "all of it is the same");
+    assert.deepEqual(before.at(-1).children.map((e) => e.getAttribute("class")), ["wiki-texts", "wiki-children"]);
+    assert.match(text(byClass(v, "wiki-children")[0]), /Child y.*a\.md.*c\.pdf/);
+    assert.doesNotMatch(text(main), /wiki-children-loading/);
+    assert.equal(seen.length, 1);
+    // the links of the body and of the file wait for the same answer
+    assert.deepEqual([link("Plan/y").getAttribute("href"), link("Plan/no/such").getAttribute("class")], ["#p=wiki&a=docs&n=o:8", "wiki-dead"]);
+    assert.equal(api.calls.filter((c) => `GET ${c.path}` === LISTED).length, 1);
+  });
+});
+
+test("children that come after the reader went on are dropped", { skip }, async () => {
+  const kids = [{ node: "o:8", id: "8", name: "y", pathName: "y ~2" }];
+  for (const [what, end] of Object.entries({
+    step: async (v) => { v.go(ROOT); },
+    "another sign-in": async (v) => { v.api = fakeApi({ "GET /v1/aspects": { body: [{ name: "docs" }] } }); },
+    removed: async (v) => { v.isConnected = false; },
+  })) for (const answer of [{ body: [...kids, { node: "o:1", id: "1", file: true, name: "a.md" }] }, { status: 401, body: {} }]) {
+    const late = held(answer), { v, api, main } = await page({ [LISTED]: late.route });
+    await end(v); await rest();
+    const shown = text(main), now = v.__frame.api, asked = now.calls.length;
+    await late.give();
+    assert.equal(text(main), shown, what); assert.equal(now.calls.length, asked, what);
+    v.isConnected = true; v.go({ a: "docs", n: "o:8", v: null, q: "" }); await rest();
+    if (what === "another sign-in") assert.ok(now.calls.some((c) => c.path === "/v1/aspects/docs/entry?node=o%3A8"), "no name of the old sign-in");
+    assert.equal(api.calls.filter((c) => c.path === "/v1/aspects").length, 1, what);
+    assert.ok(!api.calls.some((c) => c.path.includes("/file?")), what);
+  }
+  // a folder left while its children load
+  const late = held({ body: [{ node: "o:i", id: "i", name: "_index" }] });
+  const { v, api, main } = await page({ "GET /v1/aspects/docs/children?node=&limit=1000": late.route, "GET /v1/aspects/_id/entry?node=": { body: { node: "", name: "_id" } }, "GET /v1/aspects/_id/children?node=&limit=1000": { body: [] } }, "#p=wiki&a=docs");
+  assert.equal(text(main), "wiki-loading", "a folder shows nothing before them");
+  v.go({ a: "_id", n: "", v: null, q: "" }); await rest(); await late.give();
+  assert.ok(!api.calls.some((c) => c.path.includes("name=_index"))); assert.equal(text(main), "_idwiki-empty");
+});
+
+test("children that fail after the text is there: a button in their place; a 401 drops what is kept", { skip }, async () => {
+  for (const status of [500, 401]) {
+    let answer = held({ status, body: {} });
+    const { v, api, main } = await page({ [LISTED]: () => answer.route() });
+    await answer.give();
+    assert.match(text(main), /The plan\..*wiki-part-failed wiki-reload$/); assert.equal(byClass(v, "wiki-alert").length, 0);
+    answer = held({ body: [{ node: "o:8", id: "8", name: "y" }] });
+    fire(button(main, "wiki-reload"), "click"); await answer.give();
+    assert.match(text(main), /The plan\..*wiki-childreny$/);
+    assert.equal(api.calls.filter((c) => c.path === "/v1/aspects").length, status === 401 ? 2 : 1);
+  }
+  // without a view file the children are the content
+  const alone = held({ body: [{ node: "o:8", id: "8", name: "y" }] });
+  const { main } = await page({ "GET /v1/aspects/docs/index?node=o%3A1&name=Plan": { status: 404, body: {} }, [LISTED]: alone.route });
+  assert.equal(text(main), "wiki-loading");
+  await alone.give();
+  assert.equal(text(main), "Planwiki-childreny");
+});
+
+test("children that come while a search is typed or shown leave the field and the hits alone", { skip }, async () => {
+  const kids = held({ body: [{ node: "o:8", id: "8", name: "y" }] });
+  const { v, api, main, region } = await page({ [LISTED]: kids.route, [S("plan")]: { body: { hits: [hit(1)], total: 1 } } });
+  await focused(async (seen) => {
+    document.activeElement = field(v);
+    type(v, "plan"); await kids.give();
+    assert.deepEqual([seen, field(v).value, searched(api).length], [[], "plan", 0]);
+    await pause(200); await rest();
+    assert.equal(searched(api).length, 1); assert.match(text(region), /Hit 1/);
+  });
+  // the hits first, then the children
+  const late = held({ body: [{ node: "o:8", id: "8", name: "y" }] });
+  const p = await page({ [LISTED]: late.route, [S("plan")]: { body: { hits: [hit(1)], total: 1 } } });
+  await enter(p.v, "plan"); await late.give();
+  assert.deepEqual([p.main.hidden, p.region.hidden], [true, false]);
+  type(p.v, "");
+  assert.match(text(p.main), /The plan\..*wiki-childreny$/);
+  assert.equal(p.api.calls.filter((c) => `GET ${c.path}` === LISTED).length, 1);
+  assert.match(text(main), /wiki-childreny$/);
+});
+
+test("below a frozen object: the band and the state then do not wait for the children", { skip }, async () => {
+  const kids = held({ body: [] });
+  const { v, main } = await page({ ...pinnedRoutes(), [`GET /v1/aspects/docs/children?node=${PINNED.at}&limit=1000`]: kids.route, "GET /v1/objects/bbbb": { status: 404, body: {} } }, PINNED.hash);
+  const band = byClass(v, "wiki-band")[0], said = "wiki-pinned-band — wiki-pinned-unavailable";
+  assert.equal(text(band), said); assert.match(text(main), /Paper as frozen[^]*wiki-children-loading$/);
+  await kids.give();
+  assert.equal(byClass(v, "wiki-band")[0], band); assert.equal(text(band), said);
+  assert.doesNotMatch(text(main), /wiki-children|wiki-empty/);
 });

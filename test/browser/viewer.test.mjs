@@ -65,6 +65,30 @@ test("an object, a folder and the root of a view each show their page without a 
   assert.deepEqual([folder.failed, root.failed, root.errors], [[], [], []]);
 });
 
+test("the text of an object stands there while its children are still on their way", async () => {
+  const page = await open("wide", at(box, "g:2026-11-02"));
+  let answer; const wait = new Promise((r) => { answer = r; });
+  await page.route((url) => url.pathname.endsWith("/children") && url.searchParams.get("node") === o("page"), async (route) => { await wait; await route.continue(); });
+  await page.locator(`.wiki-children a[href$="&n=${o("page")}"]`).click();
+  await page.locator(".wiki-main article .wiki-body").waitFor();
+  await page.getByText("Loading contents …").waitFor();
+  assert.equal(await page.locator(".wiki-object").count(), 1);
+  assert.equal(await page.locator(".wiki-children, .wiki-text").count(), 0);
+  assert.equal(await page.evaluate(() => document.activeElement?.tagName), "H2");
+  // the reader goes on to the button below the body; nothing moves it or the focus from there
+  const source = page.getByRole("button", { name: "Source" });
+  await source.focus();
+  const place = await source.boundingBox();
+  answer();
+  await page.locator(".wiki-text h1", { hasText: "Guide" }).waitFor();
+  await page.locator(".wiki-children").waitFor();
+  assert.equal(await page.getByText("Loading contents …").count(), 0);
+  assert.deepEqual(await source.boundingBox(), place);
+  assert.ok(await source.evaluate((e) => e === document.activeElement));
+  assert.equal(page.asked.filter((r) => r.includes(`/children?node=${encodeURIComponent(o("page"))}&`)).length, 1);
+  assert.deepEqual([page.failed, page.errors], [[], []]);
+});
+
 test("links: by path with an address of their own, dead and unreadable alike, by id on a click", async () => {
   for (const [who, readable] of [["wide", true], ["narrow", false]]) {
     const page = await open(who, at(box, o("page")));

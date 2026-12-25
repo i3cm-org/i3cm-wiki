@@ -151,7 +151,8 @@ None of these parts exists yet.
 
 The component asks for the node's entry and its breadcrumbs, then, in parallel, for the view file
 (objects only) and the children. From these it shows the heading, the object view, the body, the
-Markdown files found among the children, and the list of children. Each step carries a counter;
+Markdown files found among the children, and the list of children. The text of an object does not wait for
+its children: these follow below it. Each step carries a counter;
 answers to an older step are dropped. A part that fails leaves the rest
 ([decision 0020](decisions/0020-a-part-that-fails-leaves-the-rest.md)). The details are in
 [the wiki page](developer/ui.md#loading-a-node).

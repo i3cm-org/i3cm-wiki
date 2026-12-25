@@ -18,6 +18,7 @@ wiki-yes = ja
 wiki-no = nein
 wiki-source = Quelltext
 wiki-children = Inhalt
+wiki-children-loading = Inhalt wird geladen …
 wiki-truncated = Gekürzt, weitere Einträge nicht gezeigt.
 wiki-download = Herunterladen
 wiki-name-ref = Verweis auf einen Namen, noch nicht auflösbar

@@ -180,6 +180,13 @@ titles or content. Without browser storage the page works the same, only without
    [body](#body), the node's [Markdown files](#markdown-files-of-a-node), and the
    [children](#children).
 
+**The text does not wait for the children.** An object with a view file appears as soon as that and the object
+view are there: heading, bands, object view and body, and the focus goes to the heading. Below stands "Loading
+contents …" until the children are there; then the Markdown files and the list take its place. Nothing above
+moves, and neither does the focus. Links that lead through the node use the same request for its children. The
+root, groups, folders and an object without a view file appear together with their children, which are their
+content.
+
 If the kernel answers 404 for the view file of an object whose entry was just there, the page shows
 the children alone. A node with neither page nor children says "This node has no page and no
 children."
@@ -600,13 +607,14 @@ The page never stays empty without a message and never uses a dialog box.
   is a button with `aria-expanded` and `aria-controls` that works with Enter and Space and says its
   state as text ("object view, folded"); the button
   "Versions" follows it in the tab order. No control lies inside another.
-- After a step to another node, the focus moves to the node's heading. Breadcrumbs are a `nav` with
+- After a step to another node, the focus moves to the node's heading, once: children that come later leave it
+  where it is. Breadcrumbs are a `nav` with
   a
   label; the last entry carries `aria-current="page"`.
 - Links in the page carry a real address as `href`; clicks with Ctrl, Shift or the middle button are
   left to the browser. A link that leads nowhere has no `href`, so it cannot be focused or followed,
   and says "(not found)" as visible text, not only in a tooltip.
-- The error bar is announced (`role="alert"`), the version band and "Loading …" are a status
+- The error bar is announced (`role="alert"`), the version band, "Loading …" and "Loading contents …" are a status
   (`role="status"`). Neither takes the focus away. In the band [below a frozen object](#versions) only the
   sentence is a status, not the link next to it, so that the band is not read out again when the link gives way.
 - After a step the focus stays in the search field if it is there. See [Search](#search) for its keys.
@@ -634,7 +642,7 @@ its object view and error bar.
   addresses, search, settings, older versions.
 - [`test/ui/component.test.mjs`](../../test/ui/component.test.mjs) tests the component against the
   frame's browser code (start page, object view, default views, search, partial failures, Markdown
-  files, downloads, another sign-in, the exact requests of each kind of node and step). It needs the frame's `ui/` directory in `I3CM_FRAME_UI` and is skipped without
+  files, links with a renderer of the test, downloads, late answers, another sign-in, the exact requests of each kind of node and step). It needs the frame's `ui/` directory in `I3CM_FRAME_UI` and is skipped without
   it.
 - [`test/ui/child-search.test.mjs`](../../test/ui/child-search.test.mjs) tests the search among the
   children the same way.

@@ -18,6 +18,7 @@ wiki-yes = yes
 wiki-no = no
 wiki-source = Source
 wiki-children = Contents
+wiki-children-loading = Loading contents …
 wiki-truncated = Shortened, further entries not shown.
 wiki-download = Download
 wiki-name-ref = Reference to a name, not resolvable yet

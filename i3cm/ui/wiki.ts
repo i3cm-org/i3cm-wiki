@@ -8,7 +8,7 @@ import { kindsOf, pathOf } from "./links.ts";
 import { describe, lostMarker, type Shown } from "./errors.ts";
 import { searchPath, searches, nextMarker, hitsOf, countLine, notesOf, hitTarget, WAIT, type Hit, type Note } from "./search.ts";
 import { childSearch, hasSearch } from "./child-search.ts";
-import { Content, entryLine, type Kids, type T } from "./content.ts";
+import { Content, entryLine, type Kids, type Made, type T } from "./content.ts";
 import * as reads from "./reads.ts";
 import type { Api, NodeOut, View } from "./reads.ts";
 import * as settings from "./settings.ts";
@@ -324,10 +324,9 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       if (notice) this.#bar({ key: notice, where: "bar", retry: false });
       // only an object has a page of its own; for the root and folders the kernel would make up a
       // heading, so they show their children (the root its child `_index`)
-      const [md, kids] = await Promise.all([
-        node.id ? reads.index(this.api, ad.a, ad.n, pathOf(node), ad.v).catch((e) => (e?.status === 404 ? null : Promise.reject(e))) : Promise.resolve(null),
-        this.#children(ad.n).catch(() => null),
-      ]);
+      const text = node.id ? reads.index(this.api, ad.a, ad.n, pathOf(node), ad.v).catch((e) => (e?.status === 404 ? null : Promise.reject(e))) : null;
+      const kids = this.#children(ad.n).catch((e) => { if (seq === this.#seq && this.isConnected && describe(e).where === "none") this.#forget(); return null; });
+      const md = await text;
       if (seq !== this.#seq) return;
       await this.#show(seq, node, md, kids);
     } catch (e) { if (seq === this.#seq) this.#fail(e); }
@@ -337,17 +336,17 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   #children(node: string): Promise<Kids> {
     let p = this.#folders.get(node);
     if (!p) {
-      const a = this.#address!.a;
+      const a = this.#address!.a, api = this.api;
       p = (async () => {
         const out: Kids = [];
         let next: string | null = null;
         for (let i = 0; i < MAX_PAGES; i++) {
           // the kernel leaves out what may not be read after it has cut the page, so a page may be short
           // or empty and not the last: only the marker tells
-          const { nodes: page, next: then }: reads.Page = await reads.children(this.api, a, node, PAGE, next);
+          const { nodes: page, next: then }: reads.Page = await reads.children(api, a, node, PAGE, next);
           const seen = new Set(out.map((c) => `${c.node}\n${c.file ? pathOf(c) : ""}`));
           const fresh = page.filter((c) => !seen.has(`${c.node}\n${c.file ? pathOf(c) : ""}`));
-          for (const c of fresh) if (!c.file) this.#names.set(`${a}\n${c.node}`, pathOf(c) ?? "");
+          for (const c of fresh) if (!c.file && api === this.api) this.#names.set(`${a}\n${c.node}`, pathOf(c) ?? "");
           out.push(...fresh);
           if (!then) return out;
           // a marker that comes back, or a page that only repeats what is there, leads nowhere
@@ -370,20 +369,32 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       el("button", { type: "button", onclick: () => this.#load() }, t("wiki-reload")));
   }
 
-  /** Puts a node with its children below it into the page, and the focus on it. */
-  async #show(seq: number, node: NodeOut, md: string | null, kidsOrNull: Kids | null) {
-    const kids = kidsOrNull ?? [];
+  /**
+   * Puts a node into the page, and the focus on it. The text of an object does not wait for the children,
+   * which follow below it; elsewhere they are the content, so both appear together.
+   */
+  async #show(seq: number, node: NodeOut, md: string | null, coming: Promise<Kids | null>) {
+    const kids = md == null ? await coming ?? [] : [];
+    if (seq !== this.#seq) return;
     const made = await this.#content.show({ address: withoutSearch(this.#address!), entry: node, path: this.#crumbsFailed ? null : this.#crumbs, md, kids, shown: () => seq === this.#seq });
     if (!made || seq !== this.#seq || !this.isConnected) return;
-    const out = made.parts;
+    const below = el("div", {}, el("p", { class: "wiki-muted", role: "status" }, this.#t("wiki-children-loading")));
+    this.#parts.main!.replaceChildren(...made.parts, below);
+    // who is typing a search stays in the field
+    if (!this.#search && document.activeElement !== this.#input) made.heading.focus();
+    made.links();
+    // children that are there already take the place of the line before anything is drawn
+    const then = await coming;
+    if (seq === this.#seq && this.isConnected) below.replaceChildren(...this.#below(made, then));
+  }
+  /** What stands below the text of a node: its Markdown files and the list of its children; null when these failed. */
+  #below(made: Made, kidsOrNull: Kids | null): Node[] {
+    const kids = kidsOrNull ?? [], texts = made.texts(kids), out: Node[] = texts ? [texts] : [];
     // shortened before the first entry that may be read: the list says so, and its search goes on
     if (kids.length || kids.truncated) out.push(this.#childList(kids));
     if (!kidsOrNull) out.push(el("p", {}, this.#notLoaded()));
     else if (!made.page && !kids.length && !kids.truncated) out.push(el("p", { class: "wiki-muted" }, this.#t("wiki-empty")));
-    this.#parts.main!.replaceChildren(...out);
-    // who is typing a search stays in the field
-    if (!this.#search && document.activeElement !== this.#input) made.heading.focus();
-    made.links();
+    return out;
   }
 
   // ---- children ------------------------------------------------------------------------------------

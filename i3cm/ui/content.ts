@@ -41,12 +41,16 @@ export type Given = {
   path: NodeOut[] | null;
   /** Its view file, null without one. */
   md: string | null;
+  /** Its children, needed for the start page of a view; empty while they are not there yet. */
   kids: Kids;
   /** Whether this node is still the one shown. */
   shown: () => boolean;
 };
-/** `page`: the node has a page of its own; `links` looks up its links, once the parts are in the document. */
-export type Made = { heading: HTMLElement; parts: Node[]; page: boolean; links: () => void };
+/**
+ * `page`: the node has a page of its own; `texts` builds the Markdown files among its children;
+ * `links` looks up the links of its body, once the parts are in the document.
+ */
+export type Made = { heading: HTMLElement; parts: Node[]; page: boolean; texts: (kids: Kids) => HTMLElement | null; links: () => void };
 
 const { el } = ui as unknown as { el: (tag: string, attrs?: Record<string, unknown> | null, ...kids: unknown[]) => HTMLElement };
 /** The frame's Markdown renderer, once @i3cm/ui exports it; until then the body is shown as text. */
@@ -139,12 +143,9 @@ export class Content {
     const pinned = node.pinned === true;
     if (pinned) out.push(this.#pinnedBand(at));
     if (front) out.push(await this.#objectView(at, front, ad.v == null && !pinned));
-    if (!at.shown()) return null;
     const article = view ? this.#body(at, view.body, view.source) : null;
     if (article) out.push(article);
-    const texts = this.#texts(at);
-    if (texts) out.push(texts);
-    return { heading, parts: out, page: !!view, links: () => {
+    return { heading, parts: out, page: !!view, texts: (kids) => this.#texts(at, kids), links: () => {
       const body = article?.querySelector(".wiki-body");
       if (body) this.#resolveAhead(at, body);
     } };
@@ -456,8 +457,8 @@ export class Content {
    * Markdown files of the node, rendered below its body: the first open, any further ones folded
    * and fetched when opened. They are fetched like every other file, only as text.
    */
-  #texts(at: Given) {
-    const md = at.kids.filter((k) => k.file && /\.md$/i.test(pathOf(k) ?? ""));
+  #texts(at: Given, kids: Kids) {
+    const md = kids.filter((k) => k.file && /\.md$/i.test(pathOf(k) ?? ""));
     if (!md.length) return null;
     const aspect = at.address.a;
     const fill = (host: HTMLElement, k: NodeOut) => {

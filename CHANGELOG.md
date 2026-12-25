@@ -8,6 +8,8 @@ For kernel 0.13.0, from the pre-release 0.13.0-alpha.3 on, like 0.3.1.
 
 **Changed**
 
+- The text of an object appears as soon as it is there and no longer waits for the list of its children. Until
+  that arrives, "Loading contents …" stands below the text.
 - A link to an object by its id (`/_id/<uuid>`) has the object's lasting address from the start, so a new tab,
   the middle mouse button and "copy address" work. A plain click still looks in the view shown first.
 

@@ -2,6 +2,13 @@
 
 Release notes of the `wiki` module, newest first.
 
+## Unreleased
+
+**Added**
+
+- What a frozen object points to is shown as it was when that object was frozen. The page now says so
+  and links to the current state, and no longer mixes in the default views of today.
+
 ## 0.2.3 (2026-12-24)
 
 **Added**

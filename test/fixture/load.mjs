@@ -40,7 +40,13 @@ for (const p of fixture.persons) {
     await call("POST", "/v1/assignments", { profile: a.profile, carrier: ids[p.ref], ...(a.room && { room: ids[a.room] }) });
   }
 }
-for (const o of fixture.objects) ids[o.ref] = await create(o.room, o.types);
+// "links": an object may point to one listed before it, as an attachment does to its mail
+for (const o of fixture.objects) {
+  const ops = Object.entries(o.links ?? {}).map(([reference, to]) => ({ op: "link", reference, from: "new", to: ids[to] }));
+  if (!ops.length) { ids[o.ref] = await create(o.room, o.types); continue; }
+  ops.unshift({ op: "create", ref: "new", room: ids[o.room], types: o.types });
+  ids[o.ref] = (await call("POST", "/v1/orders", { ops })).created.new;
+}
 // texts and contents after all objects exist: they name each other
 for (const o of fixture.objects) {
   for (const [type, text] of Object.entries(o.texts ?? {})) await call("PUT", `/v1/objects/${ids[o.ref]}/texts/${type}`, fill(text));
@@ -51,6 +57,8 @@ for (const o of fixture.objects) {
 for (const u of fixture.updates) await call("PATCH", `/v1/objects/${ids[u.ref]}`, { types: u.types });
 // after every change to these objects: a frozen object takes no more
 for (const ref of fixture.freeze) await call("POST", `/v1/objects/${ids[ref]}/freeze`);
+// what a frozen object points to moves on
+for (const u of fixture.afterFreeze) await call("PATCH", `/v1/objects/${ids[u.ref]}`, { types: u.types });
 for (const r of fixture.repeat) {
   const op = (n) => ({ op: "create", ref: `r${n}`, room: ids[r.room], types: JSON.parse(JSON.stringify(r.types).replaceAll("{{n}}", String(n))) });
   for (let from = 1; from <= r.count; from += 100) {

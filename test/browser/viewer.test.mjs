@@ -43,7 +43,7 @@ const hits = (page) => page.locator(".wiki-hit-list > li");
 
 before(async () => {
   browser = await chromium.launch({ executablePath: I3CM_CHROMIUM });
-  for (const p of ["wide", "narrow", "outside"]) people[p] = await signIn(p);
+  for (const p of ["wide", "narrow", "outside", "chief"]) people[p] = await signIn(p);
 });
 after(() => browser?.close());
 
@@ -144,7 +144,8 @@ test("what a person may not read does not exist; the page is listed only for rea
   const page = await open("narrow", at("_id", o("secret")), "wiki-viewer");
   await page.getByText("Not found.").waitFor();
   assert.ok(!(await page.locator("wiki-viewer").textContent()).includes("Kiwano"));
-  for (const [who, listed] of [["wide", 1], ["narrow", 1], ["outside", 0]]) {
+  // the administrator holds no profile of the wiki
+  for (const [who, listed] of [["wide", 1], ["narrow", 1], ["outside", 0], ["chief", 1]]) {
     const home = await open(who, base, null);
     // the header names the person once the frame knows who is signed in and which pages it lists
     await home.locator("header #user", { hasText: /\S/ }).waitFor();
@@ -272,6 +273,34 @@ test("default view: icon, name and type in the first line; description, further 
   assert.equal(await none.locator(".wiki-object-head .wiki-frozen").count(), 1);
   assert.equal(await page.locator(".wiki-object-head .wiki-frozen").count(), 0);
   assert.deepEqual([page.failed, none.failed], [[], []]);
+});
+
+test("below a frozen object: what it points to in its state then, with the way to the state of today", async () => {
+  const page = await open("wide", at("_type", o("done")));
+  await page.locator(".wiki-children a", { hasText: "concerns" }).click();
+  await heading(page, "concerns");
+  await page.locator(".wiki-children a", { hasText: "Paper as frozen" }).click();
+  await heading(page, "Paper as frozen");
+  assert.ok(page.url().endsWith(`&n=p:${ids.done}:${ids.moving}`));
+  const band = page.locator(".wiki-band");
+  assert.match(await band.textContent(), /As it was when .Frozen task. was frozen/);
+  assert.ok(!(await page.locator(".wiki-main").textContent()).includes("Paper of today"));
+  assert.equal(await page.locator(".wiki-versions-button, .wiki-frozen").count(), 0);
+  assert.ok(!page.asked.some((r) => r.includes(`/v1/objects/${ids.moving}`)));
+  await band.getByRole("link", { name: "to the current state" }).click();
+  await heading(page, "Paper of today");
+  assert.equal(await page.locator(".wiki-band").count(), 0);
+  assert.equal(await page.locator(".wiki-versions-button").count(), 1);
+  assert.deepEqual([page.failed, page.errors], [[], []]);
+});
+
+test("drones are listed the page only with the profile of the wiki", async () => {
+  for (const [name, more, listed] of [["without", [], 0], ["with", ["wiki:reader"], 1]]) {
+    const made = await (await fetch(`${base}/v1/drones`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ name: `${name}-${Date.now()}`, profiles: ["base:reader", ...more], ttl: 1 }) })).json();
+    const pages = await (await fetch(`${base}/v1/ui/pages`, { headers: { Authorization: `Bearer ${made.token.token}` } })).json();
+    assert.equal(pages.filter((p) => p.module === "wiki").length, listed, name);
+  }
 });
 
 test("icons are masks in the colour of the text, light and dark, and never fetched by script", async () => {

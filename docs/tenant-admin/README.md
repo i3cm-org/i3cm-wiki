@@ -15,7 +15,7 @@ empty) and the profile `wiki:reader`. It brings no types, no account and no data
 ## Who sees the page
 
 **People who hold `wiki:reader`, and guardians and tenant administrators**
-([decision 0006](../decisions/0006-visible-through-an-empty-room.md), status proposed). The module
+([decision 0006](../decisions/0006-visible-through-an-empty-room.md)). The module
 declares its page with the profile it requires, and the kernel lists the page only for people who
 hold `wiki:reader`, directly or through a profile that includes it, in any room
 ([pages of the user

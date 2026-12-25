@@ -1,6 +1,6 @@
 # 0006 — The module becomes visible through an empty room and a reader profile
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-06
 
 ## Context
@@ -96,5 +96,9 @@ confirmed on a running instance.
   page whose `requires` names `profiles` is listed for them also when they hold none of the
   profiles. Drones and agents a person invited still need `wiki:reader`. The question left open on
   2026-12-08 is settled with this.
-- **Remaining step:** the arrangement is not yet confirmed on a running instance. Until then this
-  record stays proposed.
+
+**Confirmed (2026-12-25).** On a running instance of kernel 0.12.10 the page is offered to a person with
+`wiki:reader` and to an administrator (`base:admin`, guardian and tenant administrator in one) without
+it, and not to a person without it; `GET /v1/ui/pages` lists it for a drone with `wiki:reader` and not
+for one without. The [browser tests](../../test/browser/viewer.test.mjs) check this. Not tried: a tenant
+administrator who is no guardian, and agents a person invited. This record is accepted.

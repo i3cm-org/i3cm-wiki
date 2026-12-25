@@ -2,7 +2,7 @@
 
 Release notes of the `wiki` module, newest first.
 
-## Unreleased
+## 0.3.0 (2026-12-25)
 
 For kernel 0.13.0, from the pre-release 0.13.0-alpha.3 on. Upgrade the kernel first: kernels from 0.12.2 on
 that are older refuse to install this version. For kernel 0.12.8 or later stay with 0.2.4.

@@ -6,7 +6,7 @@ import * as ui from "@i3cm/ui";
 import { parseAddress, formatAddress, objectAddress, withoutSearch, PAGE_KEYS, type Address } from "./address.ts";
 import { parseView, get, frontOf, needsOlder, type FrontMatter } from "./frontmatter.ts";
 import { kindsOf, placed, classify, walk, type Child } from "./links.ts";
-import { describe, type Shown } from "./errors.ts";
+import { describe, lostMarker, type Shown } from "./errors.ts";
 import { buildModel, defaultViews, typeInfo, showValue, type Entry, type TypeInfo, type ObjectModel } from "./object-view-model.ts";
 import { searchPath, searches, nextMarker, hitsOf, countLine, notesOf, hitTarget, WAIT, type Hit, type Note } from "./search.ts";
 import { childSearch, hasSearch } from "./child-search.ts";
@@ -864,7 +864,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       const s = describe(e, "search");
       if (s.where === "none") { this.#forget(); this.#dropHits(); return; }
       if (!after) this.#clearHits();
-      const again = s.retry && (!after || (e as { error_id?: string }).error_id === "search.bad_cursor");
+      const again = s.retry && (!after || lostMarker(e));
       h.foot!.replaceChildren(
         el("div", { class: "wiki-alert", role: "alert" }, s.text ?? t(s.key), s.hint ? el("div", { class: "wiki-muted" }, s.hint) : null),
         again ? el("button", { type: "button", onclick: () => { this.#input!.focus(); this.#ask(search.q, search.all); } }, t("wiki-search-again")) : after ? this.#moreButton() : "");

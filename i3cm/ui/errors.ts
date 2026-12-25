@@ -36,6 +36,12 @@ export function describe(err: unknown, during: "node" | "version" | "search" = "
   return { key: "wiki-error-server", where: "bar", retry: true, ...(e?.hint ? { hint: e.hint } : {}) };
 }
 
+/** The kernel no longer knows the marker (of the search, of a list): sending it again fails again. */
+export function lostMarker(err: unknown): boolean {
+  const id = (err as Failure)?.error_id;
+  return id === "search.bad_cursor" || id === "after.unknown";
+}
+
 /** A failed search: said in place of the hits, the node is not affected. */
 function describeSearch(e: Failure, status: number | null): Shown {
   const hint = e?.hint ? { hint: e.hint } : {};
@@ -44,7 +50,7 @@ function describeSearch(e: Failure, status: number | null): Shown {
   if (status === 401) return { key: "wiki-error-signed-out", where: "none", retry: false };
   // the query is refused in the server's words; the reader changes it. A marker that no longer fits
   // starts again from the first page
-  if (status === 400) return { key: "wiki-search-refused", where: "search", retry: e?.error_id === "search.bad_cursor", ...(e?.description ? { text: e.description } : {}), ...hint };
+  if (status === 400) return { key: "wiki-search-refused", where: "search", retry: lostMarker(e), ...(e?.description ? { text: e.description } : {}), ...hint };
   if (status === 404 && e?.error_id === "request.unknown_path") return { key: "wiki-search-missing", where: "search", retry: false };
   if (status === 403 || status === 404) return { key: "wiki-search-denied", where: "search", retry: false };
   if (status === 503) return { key: "wiki-search-unavailable", where: "search", retry: true };

@@ -135,6 +135,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     this.#seq++;
     this.#loaded = ""; this.#crumbs = []; this.#crumbsFailed = false;
     this.#parts.main!.replaceChildren(); this.#parts.alert!.replaceChildren(); this.#parts.said!.replaceChildren();
+    this.#tree = null; this.#parts.tree!.replaceChildren();
+    if (this.#address?.a) this.#plant();
     if (this.#search) this.#ask(this.#search.q, this.#search.all);
     else if (this.#address) this.#load(null);
     else this.#start();
@@ -157,6 +159,9 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       return this.#start(parseAddress(this.#at).ok ? undefined : "wiki-address-invalid");
     }
     if (this.#address && formatAddress(PAGE_KEY, ad) === formatAddress(PAGE_KEY, this.#address)) return;
+    // the focus is not lost with what stood there, as after Back from an older version
+    const on = document.activeElement;
+    if (by === "tree" && on !== this.#input && this.contains(on) && !this.#tree?.contains(on)) by = "step";
     this.#address = ad;
     if (!this.#tree) this.#plant();
     return this.#open(by);
@@ -172,6 +177,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     }
     this.#closeSearch();
     if (this.#loaded !== node) return this.#load(by, notice);
+    if (by === "step") (this.#parts.main!.querySelector("h2") as HTMLElement | null)?.focus();
     if (this.#files) { this.#parts.alert!.replaceChildren(); this.#toFile(); }
   }
   /**
@@ -179,6 +185,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
    * document and would write its first one into an address without: so it waits until a view is chosen.
    */
   #plant() {
+    if (!customElements.get("base-aspect-tree")) return this.#parts.tree!.replaceChildren(el("p", { class: "wiki-muted" }, this.#t("wiki-no-tree")));
     this.#tree = el("base-aspect-tree", { aspect: "*", detail: "none" }) as Tree;
     this.#tree.addEventListener("select", () => {
       this.#read("tree");
@@ -189,19 +196,22 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
   }
   /** Writes the address, marked as the tree marks its own: Back and Forward to it then come as a `select`. */
   #write(how: "pushState" | "replaceState", ad: Address | null) {
-    history[how]({ ...history.state, i3cmTree: PAGE_KEY }, "", formatAddress(PAGE_KEY, ad));
+    const kept = typeof history.state === "object" ? history.state : null;
+    history[how]({ ...kept, i3cmTree: PAGE_KEY }, "", formatAddress(PAGE_KEY, ad));
     this.#at = location.hash;
   }
 
   /** A step to another address: one entry in the history, without the frame rebuilding the page. */
   go(ad: Address) {
-    const from = this.#address;
+    // the tree may have moved the address and not said so yet
+    const from = location.hash === this.#at ? this.#address : this.#here();
     if (from && formatAddress(PAGE_KEY, ad) === formatAddress(PAGE_KEY, from)) return;
     this.#closeSearch();
     this.#address = ad;
     this.#write("pushState", ad);
     this.#load("step");
-    if (from?.a !== ad.a || from.n !== ad.n || from.f) this.#tree?.select(ad.a, ad.n);
+    if (!this.#tree) this.#plant();
+    else if (from?.a !== ad.a || from.n !== ad.n || from.f) this.#tree.select(ad.a, ad.n);
   }
 
   // ---- views ---------------------------------------------------------------------------------
@@ -259,7 +269,9 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       const [views, keys] = await Promise.all([this.#listViews(), this.#me()]);
       // a page left meanwhile must not write the address of another, nor one the tree has moved on
       if (seq !== this.#seq || !this.isConnected || location.hash !== this.#at) return;
-      const pick = this.#pick(views, keys);
+      // a node that is not valid is left for the root of its view; a root that is not, for another view
+      const last = this.#address?.n ? this.#address.a : "";
+      const pick = views.some((v) => v.name === last) ? last : this.#pick(views, keys);
       if (!pick) { this.#parts.main!.replaceChildren(el("p", { class: "wiki-muted" }, this.#t("wiki-no-views"))); return; }
       // a search in the address, also one begun meanwhile, stays there
       const { q = "", all } = this.#here() ?? {};
@@ -411,7 +423,8 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     h.all = el("div");
     h.list = el("ul", { class: "wiki-hit-list", "aria-label": this.#t("wiki-search-hits") });
     h.foot = el("div");
-    h.region = el("div", { class: "wiki-hits", hidden: true }, h.notes, h.count, h.all, h.list, h.foot);
+    h.region = el("div", { class: "wiki-hits", hidden: true },
+      el("button", { type: "button", onclick: () => this.#endSearch("step") }, this.#t("wiki-search-close")), h.notes, h.count, h.all, h.list, h.foot);
     return h.region;
   }
   #typed() {
@@ -550,15 +563,15 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     if (this.#hits.region) this.#hits.region.hidden = true;
     if (this.#parts.main) this.#parts.main.hidden = false;
   }
-  /** The field was emptied: back to the node of the address, which is loaded if it was not yet. */
-  #endSearch() {
+  /** The field was emptied or the search closed: back to the node of the address, which is loaded if it was not yet. */
+  #endSearch(by: By = null) {
     const active = this.#search !== null;
     this.#closeSearch();
     if (!active) return;
     const at = this.#here();
     this.#address = at?.a ? withoutSearch(at) : null;
     this.#write("replaceState", this.#address);
-    if (this.#address) this.#open(null); else this.#start();
+    if (this.#address) this.#open(by); else this.#start();
   }
   disconnectedCallback() { this.#dropHits(); }
 

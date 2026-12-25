@@ -17,6 +17,7 @@ if (ui) {
   P.focus ??= function () {};
   P.removeAttribute ??= function (k) { this.attributes.delete(k); };
   P.hasAttribute ??= function (k) { return this.attributes.has(k); };
+  P.contains ??= function (e) { return !!e && (e === this || walk(this).includes(e)); };
   const plain = P.querySelectorAll;
   P.querySelectorAll = function (sel) {
     if (sel === "a[href^='#link:']") return walk(this).filter((e) => e.localName === "a" && e.getAttribute("href")?.startsWith("#link:"));
@@ -396,12 +397,12 @@ test("another sign-in: a list of views asked for before it is not kept", { skip 
   const { v } = await open("#p=wiki/main&q=plan", { "GET /v1/aspects": async () => { await wait; return { body: [{ name: "old", displayName: "Old view" }] }; }, [S("plan")]: { body: { hits: [], total: 0 } } });
   v.api = fakeApi({ "GET /v1/me": { body: { id: "other", _tenant: { id: "t1" } } }, "GET /v1/aspects": { body: [{ name: "new", displayName: "New view" }] }, [S("plan")]: { body: { hits: [], total: 0 } } });
   await rest();
-  assert.equal(location.hash, "#p=wiki/main&a=new&q=plan");
+  assert.equal(location.hash, "#p=wiki/main&a=new&n=&q=plan");
   give(); await rest();
-  assert.equal(location.hash, "#p=wiki/main&a=new&q=plan");
+  assert.equal(location.hash, "#p=wiki/main&a=new&n=&q=plan");
   // a start of the present sign-in picks from its own list
   await moved(v, "#p=wiki/main");
-  assert.equal(location.hash, "#p=wiki/main&a=new");
+  assert.equal(location.hash, "#p=wiki/main&a=new&n=");
 });
 
 test("search: an address with q asks at once and loads the node only when the search ends", { skip }, async () => {
@@ -415,9 +416,9 @@ test("search: an address with q asks at once and loads the node only when the se
   assert.equal(main.hidden, false); assert.match(text(main), /The plan\./);
   // without a view one is chosen, and the search stays
   const second = await page({ [S("pl")]: { body: { hits: [], total: 0 } } }, "#p=wiki/main&q=pl");
-  assert.deepEqual([second.log, second.tree.met, searched(second.api).length], [[["replace", "#p=wiki/main&a=docs&q=pl"]], "#p=wiki/main&a=docs&q=pl", 1]);
+  assert.deepEqual([second.log, second.tree.met, searched(second.api).length], [[["replace", "#p=wiki/main&a=docs&n=&q=pl"]], "#p=wiki/main&a=docs&n=&q=pl", 1]);
   type(second.v, ""); await rest();
-  assert.equal(location.hash, "#p=wiki/main&a=docs");
+  assert.equal(location.hash, "#p=wiki/main&a=docs&n=");
 });
 
 test("search: a newer request gives up the older one, whose answer or failure shows nothing", { skip }, async () => {
@@ -905,7 +906,7 @@ test("a link that is resolved after the reader went on leads nowhere", { skip },
   const { v, log } = await page({ "GET /v1/aspects/docs/children?node=g%3A1&limit=1000": folder.route });
   await follow(v, "x");
   v.go(ROOT); await rest(); await folder.give();
-  assert.deepEqual(log, [["push", "#p=wiki/main&a=docs"]]);
+  assert.deepEqual(log, [["push", "#p=wiki/main&a=docs&n="]]);
 });
 
 test("the text of a Markdown file that comes after the reader went on is dropped", { skip }, async () => {
@@ -999,7 +1000,7 @@ test("without the path a link that begins above the node stays a link, and a cli
     const late = held(answer); let n = 0;
     const p = await linked(["x"], { "GET /v1/aspects/docs/path?node=o%3A1": () => (n++ ? late.route() : { status: 500, body: {} }), [kids("g:1")]: { body: [{ node: "o:7", id: "7", name: "x" }] } });
     await p.click("x"); p.v.go(ROOT); await rest(); await late.give();
-    assert.deepEqual(p.log, [["push", "#p=wiki/main&a=docs"]]); assert.equal(byClass(p.v, "wiki-alert").length, 0);
+    assert.deepEqual(p.log, [["push", "#p=wiki/main&a=docs&n="]]); assert.equal(byClass(p.v, "wiki-alert").length, 0);
   }
 });
 
@@ -1158,7 +1159,7 @@ test("an object located after the reader went on leads nowhere", { skip }, async
   const { v, log } = await page({ "POST /v1/aspects/docs/locate": where.route });
   await follow(v, "/_id/" + ID(1));
   v.go(ROOT); await rest(); await where.give();
-  assert.deepEqual(log, [["push", "#p=wiki/main&a=docs"]]);
+  assert.deepEqual(log, [["push", "#p=wiki/main&a=docs&n="]]);
 });
 
 // ---- the tree of the frame ------------------------------------------------------------------------
@@ -1205,7 +1206,7 @@ test("without a view in the address the tree waits until the one last used is wr
     const { v, api, log, main } = await page({ "GET /v1/aspects": list.route, ...node("", "Mail", [], "mail:all") }, "#p=wiki/main");
     assert.deepEqual([treeOf(v), log], [undefined, []]);
     await list.give();
-    assert.deepEqual([treeOf(v).met, log, treeOf(v).asked], [`#p=wiki/main&a=${view}`, [["replace", `#p=wiki/main&a=${view}`]], []]);
+    assert.deepEqual([treeOf(v).met, log, treeOf(v).asked], [`#p=wiki/main&a=${view}&n=`, [["replace", `#p=wiki/main&a=${view}&n=`]], []]);
     assert.deepEqual([history.state, entries(api), kept.get(VIEW)], [OWN, [""], before]);
     assert.match(text(main), view === "docs" ? /^Docs/ : /^Mail/);
   });
@@ -1284,7 +1285,7 @@ test("an address the tree has moved on is not overwritten before its event comes
 test("an invalid address with the tree there moves the tree to the start of a view", { skip }, async () => {
   const { v, log, tree } = await page();
   await moved(v, `${AT}&n=o:1&v=x`);
-  assert.deepEqual([log, tree.asked], [[["replace", AT]], [["docs", ""]]]);
+  assert.deepEqual([log, tree.asked], [[["replace", `${AT}&n=`]], [["docs", ""]]]);
   assert.match(text(byClass(v, "wiki-alert")[0]), /wiki-address-invalid/);
   // also when that start is what is shown
   await moved(v, `${AT}&v=x`);
@@ -1355,7 +1356,7 @@ test("with the frame's tree: one entry per step, one load per node, no loop, Bac
       /** What the browser does on Back and Forward: address and state first, then the event. */
       const travel = async (i) => { [location.hash, history.state] = trail[i]; await nav.popstate(); await rest(); };
       // the view last used, not the first one of the tree; the entry is completed, none is added
-      assert.deepEqual([location.hash, p.log.every(([how]) => how === "replace"), nav.aspect, nav.owns()], ["#p=wiki/main&a=mail:all", true, "mail:all", true]);
+      assert.deepEqual([location.hash, p.log.every(([how]) => how === "replace"), nav.aspect, nav.owns()], ["#p=wiki/main&a=mail:all&n=", true, "mail:all", true]);
       p.log.length = 0;
       await nav.switchTo("docs"); await rest(); note();
       await nav.choose("docs", { node: "g:1", displayName: "Folder" }); await rest(); note();
@@ -1368,6 +1369,74 @@ test("with the frame's tree: one entry per step, one load per node, no loop, Bac
       await travel(3); assert.match(text(p.main), /The plan\./);
       await travel(0); assert.match(text(p.main), /^Mail/);
       assert.deepEqual([p.log, tree.selects, entries(p.api).length], [[], 5, 7]);
+      // the root is written so that the tree finds it again on the way back
+      p.v.go(ROOT); await rest(); note();
+      await travel(3); await travel(4);
+      assert.deepEqual([location.hash, nav.context?.node?.node], [`${AT}&n=`, ""]);
+      // while the tree still asks for the node chosen: a step at the node shown, and one to the node chosen
+      for (const [to, log, chosen] of [[{ a: "docs", n: "", v: 2, q: "" }, ["push", `${AT}&n=&v=2`], ""], [{ a: "docs", n: "g:1", v: null, q: "" }, null, "g:1"]]) {
+        await travel(4); p.log.length = 0;
+        const choice = nav.choose("docs", { node: "g:1", displayName: "Folder" });
+        p.v.go(to); await choice; await rest();
+        assert.deepEqual([p.log.slice(1), nav.current.node], [log ? [log] : [], chosen]);
+      }
     });
   } finally { customElements.define("base-aspect-tree", plain); document.connect = connect; }
+});
+
+test("a frame without the tree: the page says so and still leads on", { skip }, async () => {
+  const get = customElements.get;
+  customElements.get = function (name) { return name === "base-aspect-tree" ? undefined : get.call(this, name); };
+  try {
+    const { v, main } = await page(node("g:1", "Folder"));
+    assert.equal(treeOf(v), undefined);
+    assert.equal(text(byClass(v, "wiki-tree")[0]), "wiki-no-tree"); assert.match(text(main), /The plan\./);
+    v.go({ a: "docs", n: "g:1", v: null, q: "" }); await rest();
+    assert.equal(text(main), "Folderwiki-empty");
+  } finally { customElements.get = get; }
+});
+
+test("a start that failed: the first step puts the tree beside the page", { skip }, async () => {
+  const { v } = await page({ "GET /v1/aspects": { status: 500, body: {} } }, "#p=wiki/main");
+  assert.equal(treeOf(v), undefined);
+  v.go({ a: "docs", n: "o:1", v: null, q: "" }); await rest();
+  assert.deepEqual([treeOf(v).met, treeOf(v).asked], [`${AT}&n=o:1`, []]);
+});
+
+test("Back and Forward: the focus goes to the heading when it stood in the page, and stays in the tree and the field", { skip }, async () => {
+  for (const [where, moves] of [["main", true], ["tree", false], ["field", false], [null, false]]) await focused(async (seen) => {
+    const { v, tree, main } = await page(node("g:1", "Folder"));
+    document.activeElement = { main: main.children[0], tree, field: field(v) }[where];
+    await moved(v, `${AT}&n=g:1`);
+    assert.deepEqual([seen, text(byClass(v, "wiki-said")[0])], moves ? [[main.children[0]], ""] : [[], "Folder"], String(where));
+  });
+});
+
+test("search: a button above the hits closes it, and the focus goes to the heading", { skip }, async () => {
+  await focused(async (seen) => {
+    const { v, log, main } = await page({ [S("plan")]: { body: { hits: [hit(1)], total: 1 } } });
+    await enter(v, "plan");
+    seen.length = 0; document.activeElement = button(v, "wiki-search-close");
+    fire(button(v, "wiki-search-close"), "click"); await rest();
+    assert.deepEqual([field(v).value, main.hidden, byClass(v, "wiki-hits")[0].hidden, log.at(-1)], ["", false, true, ["replace", `${AT}&n=o:1`]]);
+    assert.deepEqual(seen, [main.children[0]]);
+  });
+});
+
+test("a node that is not valid is left for the root of its own view", { skip }, async () => {
+  await stored({ [VIEW]: "docs" }, async () => {
+    const { log } = await page({ "GET /v1/aspects": { body: [{ name: "docs" }, { name: "mail:all" }] }, ...node("", "Mail", [], "mail:all"),
+      "GET /v1/aspects/mail%3Aall/entry?node=bogus": { status: 400, body: { error_id: "aspect.bad_node" } } }, "#p=wiki/main&a=mail:all&n=bogus");
+    assert.deepEqual(log, [["replace", "#p=wiki/main&a=mail:all&n="]]);
+  });
+});
+
+test("another sign-in gets a tree of its own; a state that is no object is not taken apart", { skip }, async () => {
+  const { v, api, tree } = await page(node("g:1", "Folder"));
+  v.api = (...a) => api(...a); await rest();
+  assert.ok(treeOf(v) && treeOf(v) !== tree);
+  assert.equal(walk(v).filter((e) => e.localName === "base-aspect-tree").length, 1);
+  history.state = "ab";
+  v.go({ a: "docs", n: "g:1", v: null, q: "" }); await rest();
+  assert.deepEqual(history.state, OWN);
 });

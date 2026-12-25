@@ -17,9 +17,7 @@ rendered, and the list of its files. The frame's tree of all views beside it, wi
 lead on to the next node. The page reads through the public API with the reader's own session, so a person sees
 exactly what they may read. The module stores nothing and writes nothing.
 
-With the frame of kernel 0.12, which exports its Markdown renderer to
-modules, text is rendered as Markdown and links can be followed; with an older frame the same module
-shows text as plain text. A table of contents and images are planned. What is built
+Text is rendered with the Markdown renderer of the frame, and links can be followed. A table of contents and images are planned. What is built
 and what waits for whom is listed under [State](#state) and [Requires](#requires).
 
 | You want to | Read |

@@ -46,7 +46,8 @@ export function formatAddress(page: string, ad: Partial<Address> | null): string
   const out = [`p=${put(page)}`];
   if (ad?.a) {
     out.push(`a=${put(ad.a)}`);
-    if (ad.n || ad.f) out.push(`n=${put(ad.n ?? "")}`);
+    // the root is written, too: without `n` the frame's tree selects nothing
+    out.push(`n=${put(ad.n ?? "")}`);
     if (ad.f) out.push(`f=${put(ad.f)}`);
     if (ad.v != null) out.push(`v=${ad.v}`);
   }

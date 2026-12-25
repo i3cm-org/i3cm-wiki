@@ -13,6 +13,7 @@ For the kernel version that brings `<base-aspect-tree>`. Upgrade the kernel firs
 - A file chosen in the tree is shown at its node: a Markdown file is unfolded, any other marked in the list. It is
   not downloaded by itself.
 - After a choice in the tree the focus stays there, and the name of the new node is announced.
+- "Close search" above the hits leads back to the node.
 
 **Changed**
 

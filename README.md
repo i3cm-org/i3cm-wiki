@@ -30,8 +30,7 @@ The module brings no types and no storage of its own. It reads the same Markdown
 matter that the file system shows, through the public API and with the reader's own rights.
 
 **State.** This is version 0.4: the viewer beside the frame's tree, with a search over everything and the
-default views of the types. With the browser frame of kernel 0.12 or later, which exports its Markdown renderer to modules, text is rendered and
-links can be followed; with an older frame the same module shows text as plain text. For parts the
+default views of the types. Text is rendered with the Markdown renderer of the browser frame, and links can be followed. For parts the
 frame does not offer to this page, the module carries small fallbacks of its own. What is built and
 what is planned is listed in [docs/README.md](docs/README.md#state); release notes are in
 [CHANGELOG.md](CHANGELOG.md).

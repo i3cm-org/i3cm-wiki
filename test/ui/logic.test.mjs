@@ -181,7 +181,7 @@ test("address: a search with and without a view, all types only beside it", () =
   assert.equal(parseAddress("#q=x&n=o:1").ok, false);
   for (const ad of [{ a: "", n: "", v: null, q: "a/b & c", all: true }, { a: "docs", n: "o:1", v: 3, q: "x" }])
     assert.deepEqual(parseAddress(formatAddress("wiki/main", ad)), { ok: true, address: ad });
-  assert.equal(formatAddress("wiki", { a: "docs", q: "", all: true }), "#p=wiki&a=docs");
+  assert.equal(formatAddress("wiki", { a: "docs", q: "", all: true }), "#p=wiki&a=docs&n=");
 });
 
 test("search: the request carries the words as typed and nothing it does not need", () => {

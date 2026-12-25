@@ -70,7 +70,8 @@ Opening a node costs:
 
 The frame's tree beside the page makes requests of its own: the node chosen, the path to it, and the entries of
 each opened node, 50 at a time. So the children of a node may be read twice, once for the tree and once for the
-files and links of the page.
+files and links of the page. For a lasting address (`a=_id`) the tree looks for the object among the entries of
+that view, with up to 20 requests; the page does not wait for them.
 
 The bounds ([decision 0010](../decisions/0010-bounded-lists-little-caching.md),
 [decision 0008](../decisions/0008-bounded-link-resolution.md)):

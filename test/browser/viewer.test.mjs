@@ -38,8 +38,8 @@ async function open(who, url, ready = "wiki-viewer h2", timeout = 10_000) {
 }
 const heading = (page, text) => page.locator("wiki-viewer h2", { hasText: text }).waitFor();
 const field = (page) => page.getByRole("searchbox", { name: "Search everywhere" });
-/** An entry of the tree beside the page, by the start of its name: an open one is named after what is below it, too. */
-const entry = (page, name) => page.locator("wiki-viewer").getByRole("tree").getByRole("treeitem", { name: new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) }).first();
+/** An entry of the tree beside the page, by its own text; its role is set by the element itself, where Playwright does not see it. */
+const entry = (page, name) => page.locator(`xpath=//wiki-viewer//fluent-tree-item[contains(text()[1], "${name}")]`).first();
 /** Chooses an entry; the click goes to its own line, not to the middle of what is open below it. */
 const choose = (page, name) => entry(page, name).click({ position: { x: 40, y: 8 } });
 /** Opens an entry without choosing it. */
@@ -73,7 +73,7 @@ test("an object, a folder and the root of a view each show their page without a 
   assert.ok(!folder.asked.some((r) => r.includes("/index?node=g")));
   const root = await open("wide", at(box));
   await root.getByText("The entries are in the tree.").waitFor();
-  assert.equal(await root.locator("wiki-viewer").getByRole("combobox", { name: "Aspect" }).inputValue(), box);
+  assert.equal(await root.locator("wiki-viewer").getByRole("combobox", { name: "View" }).inputValue(), box);
   assert.deepEqual([folder.failed, root.failed, root.errors], [[], [], []]);
 });
 
@@ -217,7 +217,7 @@ test("an earlier version shows its values and a band; without the right to earli
 
 test("the tree leads: a node, a link, another view, Back; the page is never built anew", async () => {
   const page = await open("wide", at(box, "g:2026-11-02"));
-  const viewer = page.locator("wiki-viewer"), views = viewer.getByRole("combobox", { name: "Aspect" });
+  const viewer = page.locator("wiki-viewer"), views = viewer.getByRole("combobox", { name: "View" });
   await viewer.evaluate((e) => { e.mark = 1; });
   const steps = () => page.evaluate(() => history.length), before = await steps();
   assert.equal(await viewer.locator(".wiki-page").getByRole("combobox").count(), 0);
@@ -243,6 +243,10 @@ test("the tree leads: a node, a link, another view, Back; the page is never buil
   await page.goBack(); await heading(page, "Guide");
   await page.goBack(); await heading(page, "2026-11-02");
   await page.goForward(); await heading(page, "Guide");
+  // the focus is not lost with the heading it stood on
+  await viewer.locator("h2").first().focus();
+  await page.goBack(); await heading(page, "2026-11-02");
+  await page.waitForFunction(() => document.activeElement?.tagName === "H2");
   assert.equal(await viewer.evaluate((e) => e.mark), 1);
   assert.equal(await page.locator("#module-errors").textContent().then((s) => s.trim()), "");
   assert.deepEqual([page.failed, page.errors], [[], []]);
@@ -252,11 +256,11 @@ test("the tree leads: a node, a link, another view, Back; the page is never buil
 
 test("without a view in the address the page opens the one last used, in the tree as well", async () => {
   const first = await open("wide", at(box));
-  const view = (page) => page.locator("wiki-viewer").getByRole("combobox", { name: "Aspect" });
+  const view = (page) => page.locator("wiki-viewer").getByRole("combobox", { name: "View" });
   await view(first).selectOption("_type");
   await first.waitForFunction(() => Object.entries(localStorage).some(([k, v]) => k.startsWith("i3cm.wiki.") && k.endsWith(".aspect") && v === "_type"));
   const page = await open("wide", `${base}/#p=wiki/main`);
-  await page.waitForFunction(() => location.hash === "#p=wiki/main&a=_type");
+  await page.waitForFunction(() => location.hash === "#p=wiki/main&a=_type&n=");
   assert.equal(await view(page).inputValue(), "_type");
   // neither the page nor the tree added a step: Back leaves the page
   assert.equal(await page.evaluate(() => history.length), await first.evaluate(() => history.length) - 1);
@@ -265,18 +269,17 @@ test("without a view in the address the page opens the one last used, in the tre
   assert.deepEqual([page.failed, page.errors], [[], []]);
 });
 
-test("a file chosen in the tree is shown at its node and not downloaded", async () => {
+test("a file chosen in the tree or named in the address is shown at its node and not downloaded", async () => {
   const page = await open("wide", at(box, o("corpus")));
   const loads = []; page.on("download", (d) => loads.push(d.suggestedFilename()));
   await unfold(page, "Corpus");
-  await choose(page, "drawing.svg");
-  await page.locator(".wiki-files button[aria-current='true']", { hasText: "drawing.svg" }).waitFor();
-  assert.ok(page.url().endsWith("&f=drawing.svg"));
+  await choose(page, "mail.eml");
+  await page.locator(".wiki-files button[aria-current='true']", { hasText: "mail.eml" }).waitFor();
+  assert.ok(page.url().endsWith("&f=mail.eml"));
   await heading(page, "Corpus");
-  const two = await open("wide", at(box, o("page")));
-  await unfold(two, "Guide");
-  await choose(two, "Second.md");
-  await two.locator("details.wiki-text[open] h1", { hasText: "Second file" }).waitFor();
+  // a Markdown file the page folds; the view by type lists it
+  const two = await open("wide", at("_type", o("page"), "&f=mail.md"));
+  await two.locator("details.wiki-text[open] h1", { hasText: "Guide" }).waitFor();
   const lost = await open("wide", at(box, o("page"), "&f=nothing.pdf"));
   await lost.getByText("The file named in the address is not here.").waitFor();
   await heading(lost, "Guide");
@@ -534,7 +537,9 @@ test("keyboard and screen reader: the search and the object view without a mouse
   const tree = await page.locator("wiki-viewer").ariaSnapshot();
   assert.match(tree, /search "Search everywhere"/);
   assert.match(tree, /status: 26 hits/);
-  assert.match(tree, /combobox "Aspect"/);
+  assert.match(tree, /combobox "View"/);
+  await page.keyboard.press("Tab");
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Close search");
   await page.keyboard.press("Tab");
   assert.equal(await page.evaluate(() => document.activeElement?.closest(".wiki-hit-list li") === document.querySelector(".wiki-hit-list li") && !!document.activeElement.closest(".wiki-hit-list")), true);
   await page.keyboard.press("Enter");
@@ -552,4 +557,8 @@ test("keyboard and screen reader: the search and the object view without a mouse
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("type")), "search");
   await page.keyboard.press("Escape");
   assert.notEqual(await page.evaluate(() => document.activeElement?.getAttribute("type")), "search");
+  await field(page).focus(); await page.keyboard.type("kiwano"); await count(page, "26 hits");
+  await page.getByRole("button", { name: "Close search" }).press("Enter");
+  await page.waitForFunction(() => document.activeElement?.tagName === "H2" && !location.hash.includes("q="));
+  assert.equal(await field(page).inputValue(), "");
 });

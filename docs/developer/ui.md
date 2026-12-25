@@ -60,7 +60,9 @@ itself until the frame delivers more is recorded in
   are ignored.
 - **Written form.** The page writes values encoded as `encodeURIComponent` does, but leaves `/` and
   `:` as they are: `#p=wiki/main&a=_id&n=o:<uuid>`. That holds for every address it writes,
-  including the `href` of its links. It reads both forms, with `/` and `:` encoded or not.
+  including the `href` of its links. It reads both forms, with `/` and `:` encoded or not. The root of a view is
+  written as an empty `n=`, as the tree does for a root that was chosen; without `n` the page shows the root too, but
+  the tree marks nothing.
 - **The address leads** ([decision 0025](../decisions/0025-the-tree-of-the-frame.md)). The page reads it at the
   start and whenever the tree dispatches `select`: after a choice in the tree, another view, Back and Forward.
   It loads only when the address names another node or version than the one shown; another file of the same
@@ -79,7 +81,7 @@ itself until the frame delivers more is recorded in
   write over that address when an older answer arrives; a search begun in between belongs to the new node.
 - A link elsewhere to an address of this page changes the hash, and the frame builds the page anew.
 - An address that is not valid (a version that is not a positive whole number, `n` or `v` without
-  `a`, or a node the kernel rejects as malformed) opens a view with the notice "The address is not
+  `a`, or a node the kernel rejects as malformed; then the view of the address is kept) opens a view with the notice "The address is not
   valid; the page opens a view instead."
 - A newer step makes the answers to older steps void: only the latest step changes the page.
 
@@ -103,9 +105,10 @@ read, whatever view is shown ([decision 0021](../decisions/0021-one-search-over-
   being built or a language setting is missing, so that few hits do not read as "nothing there".
 - **Types without a default view** are not searched at first. When nothing is found, the page says so
   and offers "Search all types".
-- **The end.** An empty field, Escape, a hit or a choice in the tree ends the search. After an
-  empty field or Escape the node is back; it is loaded only if that has not happened yet, for
-  example because the page began with the search.
+- **The end.** An empty field, Escape, "Close search" above the hits, a hit or the choice of another entry in
+  the tree ends the search; the entry chosen already does not. After an empty field, Escape or "Close search"
+  the node is back; it is loaded only if that has not happened yet, for example because the page began with the
+  search. "Close search" moves the focus to the node's heading.
 - **Address and history.** The address carries the words (`&q=`) and, for all types, `&all=1`, so a
   search can be shared. A search makes one entry in the history, however much is typed: Back from the
   hits returns to the node, Back from an opened hit returns to the hits.
@@ -152,7 +155,7 @@ exports nothing to other modules.
   only at the root; deeper down `_index` is a child like any other.
 
 The browser remembers two conveniences per tenant and account (taken from `GET /v1/me`): whether the
-object view is open, and the view last used in the tree. A link that opens a view does not count. Nothing else is stored, never names,
+object view is open, and the view last shown after a choice in the tree, Back or Forward. A link that opens a view does not count by itself. Nothing else is stored, never names,
 titles or content. Without browser storage the page works the same, only without memory
 ([decision 0009](../decisions/0009-two-browser-settings.md)).
 
@@ -585,7 +588,8 @@ The page never stays empty without a message and never uses a dialog box.
   "Versions" follows it in the tab order. No control lies inside another.
 - After a step in the page (a link, a hit, a version, "Load again") the focus moves to the node's heading, once:
   files that come later leave it where it is. A choice in the tree leaves the focus in the tree, so that the arrow
-  keys go on; the name of the new node is announced (`role="status"`). Neither happens when the page opens.
+  keys go on; the name of the new node is announced (`role="status"`). The same holds for Back and Forward, unless
+  the focus stood in the page: then it goes to the heading. Neither happens when the page opens.
 - Links in the page carry a real address as `href`; clicks with Ctrl, Shift or the middle button are
   left to the browser. A link that leads nowhere has no `href`, so it cannot be focused or followed,
   and says "(not found)" as visible text, not only in a tooltip.

@@ -497,8 +497,10 @@ by key.
 [Earlier versions](https://github.com/i3cm-org/i3cm-base/blob/main/docs/developer/api.md#earlier-versions)).
 A band then says "As it was when "<name>" was frozen — to the current state"; the link leads to the
 object's lasting address. The name is that of the breadcrumb with the id in `via`; without it the band
-says "the object above it". Nothing of today is mixed in: the page asks neither for the default views
-nor whether the object is frozen, and there is no button "Versions".
+says "the object above it". The page asks neither for the default views nor whether the object is frozen,
+as both tell of today, there is no button "Versions", and a `v` in the address is dropped. The room is
+the one of today: the kernel does not keep the earlier one. Such a node has no body, no files and no
+children, only the object view.
 
 **Later:** frozen states and states that arrive through git appear in the same list.
 

@@ -309,7 +309,7 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
 
   // ---- loading a node --------------------------------------------------------------------------
   async #load(notice?: string) {
-    const ad = withoutSearch(this.#address!);
+    let ad = withoutSearch(this.#address!);
     const seq = ++this.#seq;
     const t = this.#t;
     this.#loaded = formatAddress(pageKey, ad);
@@ -328,6 +328,13 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
       this.#views = views.length ? views : this.#views;
       const node: NodeOut = entry;
       this.#node = node;
+      if (node.pinned === true && ad.v != null) {
+        // a state of its own already: a version would be one of the object of today
+        ad = { ...ad, v: null };
+        this.#address = { ...this.#address!, v: null };
+        this.#loaded = formatAddress(pageKey, ad);
+        history.replaceState(null, "", formatAddress(pageKey, this.#address));
+      }
       this.#crumbs = Array.isArray(crumbs) ? crumbs : [];
       this.#crumbsFailed = crumbs === null;
       this.#renderBar();

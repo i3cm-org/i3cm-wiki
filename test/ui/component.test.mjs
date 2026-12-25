@@ -535,6 +535,12 @@ test("below a frozen object: a node in its state then says so and shows nothing 
   assert.doesNotMatch(text(v), /Paper of today|wiki-frozen/);
   assert.equal(byClass(v, "wiki-versions-button").length, 0);
   assert.ok(!api.calls.some((c) => c.path.startsWith("/v1/objects/bbbb")));
+  // a version in the address belongs to the object of today: it goes, and nobody asks for it
+  const old = await page(routes(), `${hash}&v=3`);
+  assert.equal(byClass(old.v, "wiki-band").length, 1);
+  assert.match(text(byClass(old.v, "wiki-object-head")[0]), /wiki-version 7/);
+  assert.ok(!old.api.calls.some((c) => c.path.startsWith("/v1/objects/bbbb") || c.path.includes("&at=")));
+  assert.deepEqual(old.log, [["replace", "#p=wiki&a=docs&n=p:aaaa:bbbb"]]);
   // the frozen object is not among the breadcrumbs, or there are none
   for (const crumbs of [[entry], null]) {
     const r = routes({}, crumbs);

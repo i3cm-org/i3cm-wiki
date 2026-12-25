@@ -4,10 +4,14 @@ Release notes of the `wiki` module, newest first.
 
 ## Unreleased
 
+For kernel 0.12.8 or later.
+
 **Added**
 
 - What a frozen object points to is shown as it was when that object was frozen. The page now says so
   and links to the current state, and no longer mixes in the default views of today.
+- [Decision 0006](docs/decisions/0006-visible-through-an-empty-room.md) (who is offered the page) is
+  accepted: confirmed on a running instance, and part of the browser tests.
 
 ## 0.2.3 (2026-12-24)
 

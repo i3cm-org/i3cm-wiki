@@ -284,6 +284,7 @@ test("below a frozen object: what it points to in its state then, with the way t
   assert.ok(page.url().endsWith(`&n=p:${ids.done}:${ids.moving}`));
   const band = page.locator(".wiki-band");
   assert.match(await band.textContent(), /As it was when .Frozen task. was frozen/);
+  assert.match(await page.locator(".wiki-object").textContent(), /Paper as frozen.*Version/s);
   assert.ok(!(await page.locator(".wiki-main").textContent()).includes("Paper of today"));
   assert.equal(await page.locator(".wiki-versions-button, .wiki-frozen").count(), 0);
   assert.ok(!page.asked.some((r) => r.includes(`/v1/objects/${ids.moving}`)));
@@ -292,6 +293,14 @@ test("below a frozen object: what it points to in its state then, with the way t
   assert.equal(await page.locator(".wiki-band").count(), 0);
   assert.equal(await page.locator(".wiki-versions-button").count(), 1);
   assert.deepEqual([page.failed, page.errors], [[], []]);
+  // in a view of a module, below a folder: an attachment of a frozen mail
+  const mail = await open("wide", at(box, o("held")));
+  await mail.locator(".wiki-children a", { hasText: "Attachments" }).click();
+  await mail.locator(".wiki-children a", { hasText: "enclosed.txt" }).click();
+  await heading(mail, "enclosed.txt");
+  assert.match(await mail.locator(".wiki-band").textContent(), /As it was when .*Held mail. was frozen/);
+  assert.match(await mail.locator(".wiki-object").textContent(), /enclosed\.txt.*sample:MailAttachment/s);
+  assert.deepEqual([mail.failed, mail.errors], [[], []]);
 });
 
 test("drones are listed the page only with the profile of the wiki", async () => {

@@ -13,6 +13,11 @@ For kernel 0.13.0 or later.
   folders, groups or files.
 - The wiki page has an icon.
 
+**Changed**
+
+- The list of children follows the marker of the kernel (`I3cm-Next`). A page the kernel answers short,
+  because it leaves out what the reader may not read, no longer ends the list.
+
 ## 0.2.3 (2026-12-24)
 
 **Added**

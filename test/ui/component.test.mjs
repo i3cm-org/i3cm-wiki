@@ -65,6 +65,33 @@ test("the root of a view is read as an entry; its child _index is the start page
   assert.ok(!links.includes("Start"), "_index is not listed at the root");
 });
 
+test("children: the marker of the kernel alone tells whether there is more, and goes back unchanged", { skip }, async () => {
+  const K = "GET /v1/aspects/docs/children?node=&limit=1000";
+  const kid = (n) => ({ node: `o:${n}`, file: false, displayName: `Entry ${n}`, name: `Entry ${n}`, id: String(n) });
+  const at = async (pages) => {
+    const { v, api } = await open("#p=wiki&a=docs", {
+      "GET /v1/aspects/docs/entry?node=": { body: { node: "", file: false, displayName: "Docs", name: "docs" } },
+      "GET /v1/aspects/docs/path?node=": { body: [] }, ...pages });
+    return { names: walk(v).filter((e) => e.localName === "a").map(text).filter((x) => x.startsWith("Entry")),
+      asked: api.calls.filter((c) => c.path.includes("/children")).length, short: /wiki-truncated/.test(text(v)) };
+  };
+  const next = (m) => ({ headers: { "i3cm-next": m } });
+  // a short page, an empty one, and a marker of a file: nothing of it is the end
+  assert.deepEqual(await at({ [K]: { body: [kid(1)], ...next("o:9") }, [`${K}&after=o%3A9`]: { body: [], ...next("o:9#2") }, [`${K}&after=o%3A9%232`]: { body: [kid(2)] } }),
+    { names: ["Entry 1", "Entry 2"], asked: 3, short: false });
+  // a full page without a marker is the end
+  const full = await at({ [K]: { body: Array.from({ length: 1000 }, (_, i) => kid(i)) } });
+  assert.deepEqual([full.names.length, full.asked, full.short], [1000, 1, false]);
+  // a marker that comes back, and a page that repeats itself
+  assert.deepEqual(await at({ [K]: { body: [kid(1)], ...next("m") }, [`${K}&after=m`]: { body: [], ...next("m") } }), { names: ["Entry 1"], asked: 2, short: true });
+  assert.deepEqual(await at({ [K]: { body: [kid(1)], ...next("m") }, [`${K}&after=m`]: { body: [kid(1)], ...next("n") } }), { names: ["Entry 1"], asked: 2, short: true });
+  // never more than five requests
+  let n = 0;
+  const on = () => ({ body: [kid(++n)], ...next(`m${n}`) });
+  const many = await at({ [K]: on, ...Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`${K}&after=m${i + 1}`, on])) });
+  assert.deepEqual([many.names.length, many.asked, many.short], [5, 5, true]);
+});
+
 test("an object shows its object view with attributes in the order of its type", { skip }, async () => {
   const md = '---\n_id: "2"\n_type: ["docs:Page"]\n_version: 4\nzeta: 1\ntitle: "Plan"\n---\nBody text';
   const { v } = await open("#p=wiki&a=docs&n=o%3A2", {

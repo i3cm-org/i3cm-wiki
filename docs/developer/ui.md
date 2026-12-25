@@ -468,7 +468,8 @@ by key.
 **Search among the children** ([`child-search.ts`](../../i3cm/ui/child-search.ts),
 [decision 0024](../decisions/0024-a-search-of-its-own-for-long-lists.md)):
 
-- A list has the field "Search the entries below" when it holds an object and either has 20 or more
+- A list that was shortened before its first readable entry has the field "Search the entries below". Any
+  other list has it when it holds an object and either has 20 or more
   entries or is shortened. The kernel searches (`q` and `prefix` at the same route, 100 per page), so
   the search also reaches what the list leaves out. It finds objects only; the page says so.
 - Typing searches from two characters on, 150 ms after the last key; Enter searches at once. The finds

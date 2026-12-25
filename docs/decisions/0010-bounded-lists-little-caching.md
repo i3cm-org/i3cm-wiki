@@ -31,3 +31,7 @@ another.
 
 Above 5,000 children part of the list is missing, and the page says so. Every step costs one request
 for the view file.
+
+*(Note of 2026-12-25: from kernel 0.13.0 on the page follows the marker `I3cm-Next`. The 5,000 then
+count what the kernel read, entries the reader may not read included, so a shortened list can show
+fewer.)*

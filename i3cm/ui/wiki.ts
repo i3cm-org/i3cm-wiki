@@ -431,9 +431,10 @@ export class WikiViewer extends (I3cmElement as unknown as { new (): HTMLElement
     if (view) out.push(this.#body(view.body, view.source));
     const texts = this.#texts(kids);
     if (texts) out.push(texts);
-    if (kids.length) out.push(this.#childList(kids));
+    // shortened before the first entry that may be read: the list says so, and its search goes on
+    if (kids.length || kids.truncated) out.push(this.#childList(kids));
     if (!kidsOrNull) out.push(el("p", {}, this.#notLoaded()));
-    else if (!view && !kids.length) out.push(el("p", { class: "wiki-muted" }, t("wiki-empty")));
+    else if (!view && !kids.length && !kids.truncated) out.push(el("p", { class: "wiki-muted" }, t("wiki-empty")));
     if (!this.isConnected) return;
     this.#parts.main!.replaceChildren(...out);
     // who is typing a search stays in the field

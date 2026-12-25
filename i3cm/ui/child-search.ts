@@ -12,6 +12,8 @@ export const FROM = 20, TYPED_CHILDREN = 2, FOUND = 100, IN_A_ROW = 5;
 
 /** Whether a list has the field: long or shortened, and with an object in it, as the kernel finds only these. */
 export function hasSearch(kids: Child[], truncated = false): boolean {
+  // shortened before anything that may be read: nobody knows what follows
+  if (truncated && !kids.length) return true;
   // a file carries the id of the object that holds it
   return (truncated || kids.length >= FROM) && kids.some((k) => !!k.id && !k.file);
 }

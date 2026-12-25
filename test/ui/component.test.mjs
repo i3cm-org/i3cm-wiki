@@ -923,3 +923,15 @@ test("default views without a view to open say nothing about the application", {
   assert.match(text(byClass(v, "wiki-object-body")[0]), /Text\./);
   assert.doesNotMatch(text(v), /wiki-open-in-app/);
 });
+test("a link by name starts at the folder above the node; without breadcrumbs at the root of the view", { skip }, async () => {
+  const kidsOf = (n) => `GET /v1/aspects/docs/children?node=${encodeURIComponent(n)}&limit=1000`;
+  const there = { body: [{ node: "o:7", id: "7", name: "x" }] }, entry = { "GET /v1/aspects/docs/entry?node=o%3A7&name=x": { body: { node: "o:7", id: "7", name: "x" } } };
+  const asked = async (routes) => { const { v, api } = await page({ ...entry, ...routes }); const n = api.calls.length; await follow(v, "x"); return api.calls.slice(n).map((c) => `${c.method} ${c.path}`).slice(0, 2); };
+  assert.deepEqual(await asked({ [kidsOf("g:1")]: there }), [kidsOf("g:1"), "GET /v1/aspects/docs/entry?node=o%3A7&name=x"]);
+  assert.deepEqual(await asked({ "GET /v1/aspects/docs/path?node=o%3A1": { status: 500, body: {} }, [kidsOf("")]: there }), [kidsOf(""), "GET /v1/aspects/docs/entry?node=o%3A7&name=x"]);
+});
+test("an earlier version that fails otherwise is reported in the bar", { skip }, async () => {
+  const { v, main } = await page({ "GET /v1/aspects/docs/index?node=o%3A1&name=Plan&at=3": { body: '---\n_id: "1"\n_type: ["docs:Page"]\n_version: 4\n---\nBody' }, "GET /v1/objects/1?at=3": { status: 500, body: {} } }, "#p=wiki&a=docs&n=o:1&v=3");
+  assert.equal(byClass(v, "wiki-alert").length, 1);
+  assert.equal(text(main), "");
+});

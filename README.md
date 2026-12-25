@@ -47,6 +47,9 @@ everything the reader may read, and each hit leads to the object shown as a wiki
 - [`i3cm/module.ts`](i3cm/module.ts) — module manifest
 - [`i3cm/ui/wiki.html`](i3cm/ui/wiki.html) — the page template
 - [`i3cm/ui/wiki.ts`](i3cm/ui/wiki.ts) — the `<wiki-viewer>` component
+- [`i3cm/ui/content.ts`](i3cm/ui/content.ts) — the content of one node: heading, bands, object view, body, Markdown
+  files, links, downloads
+- [`i3cm/ui/reads.ts`](i3cm/ui/reads.ts) — every request to the views, one function per route, without state
 - [`address.ts`](i3cm/ui/address.ts), [`frontmatter.ts`](i3cm/ui/frontmatter.ts),
   [`links.ts`](i3cm/ui/links.ts), [`object-view-model.ts`](i3cm/ui/object-view-model.ts),
   [`search.ts`](i3cm/ui/search.ts), [`child-search.ts`](i3cm/ui/child-search.ts), [`errors.ts`](i3cm/ui/errors.ts),

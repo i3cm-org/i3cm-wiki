@@ -12,9 +12,9 @@ Release notes of the `wiki` module, newest first.
 **Changed**
 
 - What a frozen object points to may have been deleted since. The page then says "the current state cannot be
-  read" in place of the link to the current state, which led to "Not found.". This takes one more request for
-  such a node.
-- The id of such a node is text to copy, no longer a link to the object of today.
+  read" in place of the link to the current state, which led to "Not found.". For every node below a frozen
+  object the page asks once more whether the object can be read today.
+- The id of a node below a frozen object is text to copy, no longer a link to the object of today.
 
 ## 0.3.0 (2026-12-25)
 

@@ -935,3 +935,63 @@ test("an earlier version that fails otherwise is reported in the bar", { skip },
   assert.equal(byClass(v, "wiki-alert").length, 1);
   assert.equal(text(main), "");
 });
+
+/** An answer held back until `give`. */
+const held = (answer) => { let give; const wait = new Promise((r) => { give = r; }); return { route: async () => { await wait; return answer; }, give: async () => { give(); await rest(); } }; };
+const ROOT = { a: "docs", n: "", v: null, q: "" };
+
+test("a node left while its object view or its start page is read asks for nothing further", { skip }, async () => {
+  const views = held({ body: { entries: [] } }), files = { body: [{ node: "o:1", id: "1", file: true, name: "a.md" }] };
+  const { v, api } = await page({ "GET /v1/aspects/docs/index?node=o%3A1&name=Plan": { body: FRONT }, "GET /v1/objects/1/default-views": views.route, "GET /v1/aspects/docs/children?node=o%3A1&limit=1000": files });
+  v.go(ROOT); await rest(); await views.give();
+  assert.ok(!api.calls.some((c) => c.path.includes("/file?")));
+  assert.equal(text(byClass(v, "wiki-main")[0]), "Docswiki-empty");
+  const start = held({ body: FRONT });
+  const root = await page({ "GET /v1/aspects/docs/children?node=&limit=1000": { body: [{ node: "o:i", id: "i", name: "_index" }] }, "GET /v1/aspects/docs/index?node=o%3Ai&name=_index": start.route }, "#p=wiki&a=docs");
+  root.v.go({ a: "docs", n: "o:1", v: null, q: "" }); await rest(); await start.give();
+  assert.ok(!root.api.calls.some((c) => c.path.startsWith("/v1/types/")));
+  assert.match(text(root.main), /The plan\./);
+});
+
+test("a link that is resolved after the reader went on leads nowhere", { skip }, async () => {
+  const folder = held({ body: [{ node: "o:7", id: "7", name: "x" }] });
+  const { v, log } = await page({ "GET /v1/aspects/docs/children?node=g%3A1&limit=1000": folder.route });
+  await follow(v, "x");
+  v.go(ROOT); await rest(); await folder.give();
+  assert.deepEqual(log, [["push", "#p=wiki&a=docs"]]);
+});
+
+test("the text of a Markdown file that comes after the reader went on is dropped", { skip }, async () => {
+  const file = held({ body: "Late text" });
+  const { v } = await page({ "GET /v1/aspects/docs/children?node=o%3A1&limit=1000": { body: [{ node: "o:1", id: "1", file: true, name: "a.md" }] }, "GET /v1/aspects/docs/file?node=o%3A1&name=a.md": file.route });
+  const part = byClass(v, "wiki-text")[0];
+  v.go(ROOT); await rest(); await file.give();
+  assert.equal(text(part), "a.mdwiki-loading");
+});
+
+test("a download answered 401 drops what is kept and says nothing", { skip }, async () => {
+  const { v, api } = await page({ "GET /v1/aspects/docs/children?node=o%3A1&limit=1000": { body: [{ node: "o:1", id: "1", file: true, name: "c.pdf" }] }, "GET /v1/aspects/docs/file?node=o%3A1&name=c.pdf": { status: 401, body: {} } });
+  const views = () => api.calls.filter((c) => c.path === "/v1/aspects").length;
+  fire(button(v, "c.pdf"), "click"); await rest();
+  assert.equal(byClass(v, "wiki-alert").length, 0); assert.equal(views(), 1);
+  v.go(ROOT); await rest();
+  assert.equal(views(), 2);
+});
+
+test("a version chosen in the frame's list is a step to the same node at that version", { skip }, async () => {
+  if (!customElements.get("base-version-history")) customElements.define("base-version-history", class extends HTMLElement {});
+  const { v, log } = await page({ "GET /v1/aspects/docs/index?node=o%3A1&name=Plan": { body: FRONT } });
+  fire(button(v, "wiki-versions"), "click");
+  const list = byClass(v, "wiki-versions")[0].children[0];
+  assert.deepEqual([list.localName, list.objectId, list.selectOnly], ["base-version-history", "1", true]);
+  list.dispatchEvent({ type: "version-open", detail: { version: 3 } }); await rest();
+  assert.deepEqual(log, [["push", "#p=wiki&a=docs&n=o:1&v=3"]]);
+});
+
+test("a node that finishes loading after the page was removed is not put into it", { skip }, async () => {
+  const index = held({ body: "The plan." });
+  const { v, main } = await page({ "GET /v1/aspects/docs/index?node=o%3A1&name=Plan": index.route });
+  v.isConnected = false;
+  await index.give();
+  assert.equal(text(main), "wiki-loading");
+});

@@ -531,7 +531,7 @@ says "the object above it".
 
 The object may not be readable today, so the page asks once (`GET /v1/objects/{id}`) and looks at the status
 of the answer only. Nothing waits for it. An object deleted since is still listed below the
-frozen one, in its state of then.
+frozen one, in its state of then, until it is removed for good.
 On 403 and 404 "the current state cannot be read" takes the place of the link, and the focus if it stood
 there. The kernel does not tell whether the object was deleted, hidden or may no longer be read, so the page
 does not either. The object's own address is "Not found." then, like that of any object that is not there.

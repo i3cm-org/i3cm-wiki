@@ -119,7 +119,7 @@ module carries until then are recorded in
   then `name` ([decision 0018](decisions/0018-names-in-paths-from-the-kernel.md)).
 - **Search and marker in the list of children (0.13.0-alpha.3).** `children` takes words (`q`, `prefix`), and
   every listing goes on by the header `I3cm-Next`. The page uses the marker; the words are for the tree.
-- **An icon for each `work` page (0.13.0-alpha.3).** The module declares one; the frame does not show it yet.
+- **An icon for each `work` page (0.13.0-alpha.3).** The module declares one; the frame shows it since 0.13.0-beta.1.
 - **The frame places the pages from that list (0.12.7).** The frame reads `GET /v1/ui/pages` at its
   start and offers `work` pages as buttons in its header, so the wiki page is offered only to the
   people the kernel lists it for. Guardians and tenant administrators are listed a page that

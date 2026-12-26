@@ -450,7 +450,23 @@ test("below a frozen object: what it points to in its state then, with the way t
   assert.deepEqual([mail.failed, mail.errors], [[], []]);
 });
 
-// the kernel of this version no longer lists a target deleted since, so the answer about today is made up here
+test("below a frozen object: a target deleted since is shown as it was, without a link to today", async () => {
+  const page = await open("wide", at("_type", o("done")));
+  await unfold(page, "Frozen task");
+  await unfold(page, "concerns");
+  await choose(page, "Paper deleted later");
+  await heading(page, "Paper deleted later");
+  assert.ok(page.url().endsWith(`&n=p:${ids.done}:${ids.gone}`));
+  const band = page.locator(".wiki-band");
+  await band.getByText("the current state cannot be read").waitFor();
+  assert.match(await band.textContent(), /As it was when .Frozen task. was frozen/);
+  assert.doesNotMatch(await band.textContent(), /deleted/i);
+  assert.equal(await page.getByRole("link", { name: "to the current state" }).count(), 0);
+  assert.match(await page.locator(".wiki-object").textContent(), /Paper deleted later.*Version/s);
+  assert.deepEqual([page.failed, page.errors], [[`404 /v1/objects/${ids.gone}`], []]);
+});
+
+// the answer about today is held back and made up here, to see the change while the reader looks on
 test("below a frozen object: a text stands in place of the link when the current state cannot be read", async () => {
   const today = `/v1/objects/${ids.moving}`, unavailable = "the current state cannot be read";
   /** The node, reached from the folder that lists it, with the answer about today held back until `answer`. */
@@ -490,14 +506,21 @@ test("below a frozen object: a text stands in place of the link when the current
   await own.getByText("Not found.").waitFor();
 });
 
-test("a folder opened by its address in a new tab is shown; what the frame says above it is reported", async (t) => {
+test("a folder opened by its address in a new tab is shown, and the frame reports no error", async () => {
   const page = await open("wide", at("_type", `f:${ids.done}:concerns`));
   await heading(page, "concerns");
   await page.getByText("The entries are in the tree.").waitFor();
   await page.waitForTimeout(500);
   assert.deepEqual(page.errors, []);
-  // what the frame reads and says for a folder of an address is no fault of the page
-  t.diagnostic(`failed requests: ${page.failed.join(", ") || "none"}; error bar of the frame: ${(await page.locator("#module-errors").textContent()).trim() || "empty"}`);
+  assert.deepEqual([page.failed, (await page.locator("#module-errors").textContent()).trim()], [[], ""]);
+});
+
+test("the frame draws the icon of the wiki page", async () => {
+  const page = await open("wide", at("_type", o("plain")));
+  const icon = page.locator(".page-icon").first();
+  await icon.waitFor({ state: "attached" });
+  assert.match(await icon.evaluate((e) => e.style.getPropertyValue("--page-icon")), /url\(/);
+  assert.deepEqual([page.failed, page.errors], [[], []]);
 });
 
 test("drones are listed the page only with the profile of the wiki", async () => {
